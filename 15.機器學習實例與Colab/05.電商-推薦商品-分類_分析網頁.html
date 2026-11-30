@@ -1,0 +1,2574 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>電商商品推薦 KNN｜全景教學（StandardScaler × KNN × SHAP/LIME × FastAPI × iPAS 全對應）</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- KaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+    :root {
+      --bg-page: #f4f7f9;
+      --navy-deep: #0b162c;
+      --navy-card: #112240;
+      --tech-blue: #0284c7;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Selectable SVG text */
+    svg text, svg tspan {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .flow-node {
+      cursor: pointer;
+      transition: transform 0.18s ease, filter 0.18s ease;
+    }
+    .flow-node:hover {
+      filter: drop-shadow(0 6px 14px rgba(2, 132, 199, 0.22));
+    }
+    .flow-node.active-node rect.node-box {
+      stroke-width: 3.5;
+      stroke: #0284c7;
+      filter: drop-shadow(0 8px 18px rgba(2, 132, 199, 0.28));
+    }
+
+    .timeline-rail {
+      position: absolute;
+      left: 1.25rem;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: linear-gradient(180deg, #0284c7 0%, #10b981 55%, #f59e0b 100%);
+      border-radius: 999px;
+    }
+
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.25rem 0;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-100 selection:text-sky-950">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
+    <i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-400"></i>
+    <span id="toast-msg">已複製到剪貼簿</span>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- STICKY TOP WHITE NAVBAR (對齊 ipas-ai-note 頂部品牌 + 6章節 + 捷徑) -->
+  <!-- ================================================================= -->
+  <header class="glass-nav sticky top-0 z-40 border-b border-slate-200/90 shadow-xs">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <!-- Left Brand -->
+      <a href="#sec-topview" class="flex items-center gap-3 shrink-0">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-teal-500 text-sm font-black tracking-tight text-white shadow-sm">
+          ML
+        </span>
+        <div class="leading-tight">
+          <p class="text-sm font-black text-slate-900 sm:text-base">電商商品推薦 KNN｜全景教學</p>
+          <p class="hidden text-[11px] font-medium text-slate-500 sm:block">StandardScaler × KNN × SHAP/LIME × FastAPI</p>
+        </div>
+      </a>
+
+      <!-- Center 6 Section Links -->
+      <nav class="hidden items-center gap-1 xl:flex" aria-label="主導覽列">
+        <a href="#sec-topview" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">1. 全景導讀</a>
+        <a href="#sec-why" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">2. 為什麼這麼做</a>
+        <a href="#sec-5w1h" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">3. 5W1H 拆解</a>
+        <a href="#sec-results" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">4. 解讀結果</a>
+        <a href="#sec-transfer" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">5. 遷移套用</a>
+        <a href="#sec-ipas" class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-sky-50 hover:text-sky-700">6. iPAS全對應</a>
+      </nav>
+
+      <!-- Right Action Pills -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <a href="../index.html" title="返回知識庫首頁" class="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          <span class="hidden sm:inline">返回首頁</span>
+        </a>
+        <a href="05.電商-推薦商品-分類-KNN.html" class="hidden sm:inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition">01. 實戰教學</a>
+        <a href="05.電商-推薦商品-分類-KNN_訓練資料.html" class="hidden sm:inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition">02. 訓練資料</a>
+        <a href="#sec-sim" class="hidden items-center gap-1.5 rounded-full bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 sm:inline-flex">
+          <i data-lucide="flask-conical" class="h-3.5 w-3.5"></i>
+          模擬實驗室
+        </a>
+        <button id="mobile-menu-btn" type="button" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 xl:hidden" aria-label="展開選單">
+          <i data-lucide="menu" class="h-5 w-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-menu" class="hidden border-t border-slate-200 bg-white px-4 py-3 xl:hidden">
+      <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+        <a href="#sec-topview" class="mobile-nav-link rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">1. 全景導讀</a>
+        <a href="#sec-why" class="mobile-nav-link rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">2. 為什麼這麼做</a>
+        <a href="#sec-sim" class="mobile-nav-link rounded-lg bg-sky-50 px-3 py-2 text-sky-700">🧪 六階段模擬實驗室</a>
+        <a href="#sec-5w1h" class="mobile-nav-link rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">3. 5W1H 拆解</a>
+        <a href="#sec-results" class="mobile-nav-link rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">4. 解讀結果</a>
+        <a href="#sec-transfer" class="mobile-nav-link rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-sky-50 hover:text-sky-700">5. 遷移套用</a>
+        <a href="#sec-ipas" class="mobile-nav-link col-span-2 rounded-lg bg-purple-50 px-3 py-2 text-center text-purple-800">6. iPAS 全 50 項對應圖鑑</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-16 px-4 py-8 sm:px-6 sm:py-10">
+
+    <!-- ================================================================= -->
+    <!-- HERO TOP BIG PICTURE + SECTION 1: 全景導讀                         -->
+    <!-- ================================================================= -->
+    <section id="sec-topview" class="scroll-mt-20 space-y-8">
+      <!-- Deep Navy Hero Card -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b162c] via-[#0f2547] to-[#0a192f] p-6 text-white shadow-xl sm:p-10">
+        <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-sky-500/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-24 left-12 h-64 w-64 rounded-full bg-teal-400/15 blur-3xl"></div>
+
+        <div class="relative z-10 space-y-6">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span class="rounded-full bg-sky-500/25 px-3 py-1 text-sky-200 ring-1 ring-sky-400/40">TOP VIEW 全景導讀</span>
+            <span class="rounded-full bg-emerald-500/20 px-3 py-1 text-emerald-200 ring-1 ring-emerald-400/40">監督式二元分類 × KNN × XAI</span>
+            <span class="rounded-full bg-purple-500/25 px-3 py-1 text-purple-200 ring-1 ring-purple-400/40">對齊 iPAS AI 初／中級 50 細項</span>
+          </div>
+
+          <h1 class="text-2xl font-black leading-tight tracking-tight sm:text-4xl">
+            看懂「電商 KNN 商品推薦」的底層邏輯
+          </h1>
+
+          <!-- Big Picture Box -->
+          <div class="rounded-2xl border border-sky-400/30 bg-white/10 p-4 backdrop-blur-sm sm:p-5">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-300">一句話看懂整件事 (BIG PICTURE)</p>
+            <p class="mt-1.5 text-base leading-relaxed text-slate-100 sm:text-lg">
+              把 5,000 筆「用戶 × 商品」互動紀錄先按時間鎖住考卷，再透過<strong>交叉特徵工程＋Z-Score 統一度量</strong>壓成 15 維空間，讓 <strong>KNN（K=19 距離加權）</strong>直接問「最像你的 19 位老鄰居買不買」，最後用 <strong>SHAP／LIME</strong> 開出白話行銷處方箋並打包成 <strong>FastAPI</strong> 上線！
+            </p>
+          </div>
+
+          <!-- 4 Key KPI Cards -->
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold text-sky-300">模擬資料集</p>
+              <p class="mt-1 text-2xl font-black text-white">5,000 筆</p>
+              <p class="mt-0.5 text-xs text-slate-300">500 用戶 × 200 商品（時間切分 80/20）</p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold text-teal-300">特徵工程濃縮</p>
+              <p class="mt-1 text-2xl font-black text-white">8 → 15 維</p>
+              <p class="mt-0.5 text-xs text-slate-300">3 交叉特徵＋StandardScaler＋One-Hot</p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold text-amber-300">核心演算法</p>
+              <p class="mt-1 text-2xl font-black text-white">KNN (K=19)</p>
+              <p class="mt-0.5 text-xs text-slate-300">歐氏距離＋距離反比加權投票</p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold text-emerald-300">測試集實測</p>
+              <p class="mt-1 text-2xl font-black text-emerald-300">AUC = 0.9525</p>
+              <p class="mt-0.5 text-xs text-slate-300">Precision@10 = 100%｜Recall = 96.08%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reading Route Switcher (對齊參考網頁 3 路線頁籤) -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 space-y-4">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-sky-600">READING ROADMAP</span>
+            <h2 class="mt-0.5 text-xl font-black text-slate-900">1. 如何讀這個網頁？先選你的閱讀路線</h2>
+          </div>
+          <div id="route-tabs" class="inline-flex flex-wrap gap-1.5 rounded-2xl bg-slate-100 p-1">
+            <button type="button" data-route="fast" class="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-sky-700 shadow-xs transition">⚡ 5 分鐘速覽</button>
+            <button type="button" data-route="deep" class="rounded-xl px-3.5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition">🧠 15 分鐘精讀</button>
+            <button type="button" data-route="ipas" class="rounded-xl px-3.5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition">🎯 iPAS 備考路線</button>
+          </div>
+        </div>
+        <div id="route-panel" class="rounded-2xl border border-sky-100 bg-sky-50/50 p-4 text-sm leading-relaxed text-slate-700"></div>
+      </div>
+
+      <!-- Bird's-Eye Interactive Flowchart -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-sky-600">
+              <i data-lucide="git-branch" class="h-4 w-4"></i> INTERACTIVE OVERVIEW FLOWCHART
+            </span>
+            <h2 class="mt-1 text-xl font-black text-slate-900 sm:text-2xl">鳥瞰全景互動流程圖（點擊任一階段查看生活比喻與核心任務）</h2>
+          </div>
+          <span class="text-xs font-medium text-slate-500">點擊圖中 Step 1～6 節點即時連動說明</span>
+        </div>
+
+        <div class="mt-5 overflow-x-auto rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
+          <svg id="master-flow-svg" viewBox="0 0 1020 186" class="mx-auto w-full min-w-[760px] h-auto" role="img" aria-label="電商 KNN 全景互動流程圖">
+            <defs>
+              <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+            </defs>
+            <line x1="162" y1="93" x2="178" y2="93" stroke="#64748b" stroke-width="2.5" marker-end="url(#flow-arrow)" />
+            <line x1="330" y1="93" x2="346" y2="93" stroke="#64748b" stroke-width="2.5" marker-end="url(#flow-arrow)" />
+            <line x1="498" y1="93" x2="514" y2="93" stroke="#64748b" stroke-width="2.5" marker-end="url(#flow-arrow)" />
+            <line x1="666" y1="93" x2="682" y2="93" stroke="#64748b" stroke-width="2.5" marker-end="url(#flow-arrow)" />
+            <line x1="834" y1="93" x2="850" y2="93" stroke="#64748b" stroke-width="2.5" marker-end="url(#flow-arrow)" />
+
+            <!-- Step 1 -->
+            <g class="flow-node active-node" data-stage="0" transform="translate(10, 20)">
+              <rect class="node-box" width="150" height="146" rx="16" fill="#f0f9ff" stroke="#38bdf8" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#0284c7" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 1</text>
+              <text x="75" y="58" text-anchor="middle" fill="#0c4a6e" font-size="15.5" font-weight="900">資料收集</text>
+              <text x="75" y="79" text-anchor="middle" fill="#0369a1" font-size="11" font-weight="700">5,000 筆互動表</text>
+              <text x="75" y="96" text-anchor="middle" fill="#475569" font-size="10.5">時間切分 80 / 20</text>
+              <rect x="12" y="110" width="126" height="24" rx="12" fill="#fef3c7" />
+              <text x="75" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">🍜 比喻：餐廳舊菜單</text>
+            </g>
+
+            <!-- Step 2 -->
+            <g class="flow-node" data-stage="1" transform="translate(178, 20)">
+              <rect class="node-box" width="150" height="146" rx="16" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#0d9488" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 2</text>
+              <text x="75" y="58" text-anchor="middle" fill="#134e4a" font-size="15.5" font-weight="900">特徵工程</text>
+              <text x="75" y="79" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">3 交叉＋StandardScaler</text>
+              <text x="75" y="96" text-anchor="middle" fill="#475569" font-size="10.5">轉成 15 維標準空間</text>
+              <rect x="12" y="110" width="126" height="24" rx="12" fill="#fef3c7" />
+              <text x="75" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">📏 比喻：統一身高尺</text>
+            </g>
+
+            <!-- Step 3 -->
+            <g class="flow-node" data-stage="2" transform="translate(346, 20)">
+              <rect class="node-box" width="150" height="146" rx="16" fill="#eff6ff" stroke="#60a5fa" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#2563eb" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 3</text>
+              <text x="75" y="58" text-anchor="middle" fill="#1e3a8a" font-size="15.5" font-weight="900">演算法選擇</text>
+              <text x="75" y="79" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="700">KNN 距離加權</text>
+              <text x="75" y="96" text-anchor="middle" fill="#475569" font-size="10.5">歐氏距離 1/(d+ε)</text>
+              <rect x="12" y="110" width="126" height="24" rx="12" fill="#fef3c7" />
+              <text x="75" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">🏘️ 比喻：問隔壁鄰居</text>
+            </g>
+
+            <!-- Step 4 -->
+            <g class="flow-node" data-stage="3" transform="translate(514, 20)">
+              <rect class="node-box" width="150" height="146" rx="16" fill="#faf5ff" stroke="#c084fc" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#9333ea" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 4</text>
+              <text x="75" y="58" text-anchor="middle" fill="#3b0764" font-size="15.5" font-weight="900">模型訓練</text>
+              <text x="75" y="79" text-anchor="middle" fill="#7e22ce" font-size="11" font-weight="700">掃描 K = 1..19</text>
+              <text x="75" y="96" text-anchor="middle" fill="#475569" font-size="10.5">選出黃金 K = 19</text>
+              <rect x="12" y="110" width="126" height="24" rx="12" fill="#fef3c7" />
+              <text x="75" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">🗳️ 比喻：問卷黃金人數</text>
+            </g>
+
+            <!-- Step 5 -->
+            <g class="flow-node" data-stage="4" transform="translate(682, 20)">
+              <rect class="node-box" width="150" height="146" rx="16" fill="#fffbeb" stroke="#fbbf24" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#d97706" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 5</text>
+              <text x="75" y="58" text-anchor="middle" fill="#78350f" font-size="15.5" font-weight="900">驗證評估</text>
+              <text x="75" y="79" text-anchor="middle" fill="#b45309" font-size="11" font-weight="700">對決無腦基準線</text>
+              <text x="75" y="96" text-anchor="middle" fill="#475569" font-size="10.5">AUC 0.9525 PASS</text>
+              <rect x="12" y="110" width="126" height="24" rx="12" fill="#fef3c7" />
+              <text x="75" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">📝 比喻：拒盲猜陷阱</text>
+            </g>
+
+            <!-- Step 6 -->
+            <g class="flow-node" data-stage="5" transform="translate(850, 20)">
+              <rect class="node-box" width="160" height="146" rx="16" fill="#ecfdf5" stroke="#34d399" stroke-width="2" />
+              <rect x="12" y="12" width="58" height="22" rx="11" fill="#059669" />
+              <text x="41" y="27" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">Step 6</text>
+              <text x="80" y="58" text-anchor="middle" fill="#064e3b" font-size="15.5" font-weight="900">XAI 與 API 部署</text>
+              <text x="80" y="79" text-anchor="middle" fill="#047857" font-size="11" font-weight="700">SHAP/LIME + FastAPI</text>
+              <text x="80" y="96" text-anchor="middle" fill="#475569" font-size="10.5">Joblib 封裝上線</text>
+              <rect x="12" y="110" width="136" height="24" rx="12" fill="#fef3c7" />
+              <text x="80" y="126" text-anchor="middle" fill="#92400e" font-size="10.5" font-weight="800">🩺 比喻：醫生處方＋開店</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bidirectional Live Detail Panel -->
+        <div id="flow-detail-card" class="mt-4 rounded-2xl border border-sky-200/80 bg-sky-50/50 p-5"></div>
+      </div>
+
+      <!-- 3 Core Formulas Strip -->
+      <div class="grid gap-4 md:grid-cols-3">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-extrabold text-teal-700">公式 1｜Z-Score 標準化</span>
+            <span>📏</span>
+          </div>
+          <div class="my-2.5 text-center">$$z = \frac{x - \mu}{\sigma}$$</div>
+          <p class="text-xs leading-relaxed text-slate-600"><strong>生活比喻：</strong>換算成「班上贏過幾個人」。實例：$x=2500, \mu=3120, \sigma=1658 \Rightarrow z = -0.374$。</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-700">公式 2｜15 維歐氏距離</span>
+            <span>🗺️</span>
+          </div>
+          <div class="my-2.5 text-center">$$d(p, q) = \sqrt{\sum_{i=1}^{15}(p_i - q_i)^2}$$</div>
+          <p class="text-xs leading-relaxed text-slate-600"><strong>生活比喻：</strong>拿直尺量兩位顧客在空間中的直線距離。實例：兩維皆差 0.5 時 $d = 0.707$。</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-purple-50 px-2.5 py-1 text-xs font-extrabold text-purple-700">公式 3｜距離反比加權</span>
+            <span>📣</span>
+          </div>
+          <div class="my-2.5 text-center">$$w_j = \frac{1}{d_j + \epsilon}$$</div>
+          <p class="text-xs leading-relaxed text-slate-600"><strong>生活比喻：</strong>隔壁鄰居講話最大聲！$d=0.5 \Rightarrow w=2.0$，而 $d=2.0 \Rightarrow w=0.5$（差 4 倍）。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 2｜深度因果剖析 + 附屬深色「六階段端到端互動模擬實驗室」       -->
+    <!-- ================================================================= -->
+    <section id="sec-why" class="scroll-mt-20 space-y-8">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-800">
+          SECTION 2｜深度因果剖析
+        </span>
+        <h2 class="text-2xl font-black text-slate-900 sm:text-3xl">為什麼這麼做？從資料到 XAI 的每一步理由與生活比喻</h2>
+        <p class="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          每張卡片固定採<strong>左文右圖雙欄</strong>：左側講清楚「為什麼這麼做」、「如果不這麼做（紅框警示）」與「生活化比喻（黃框）」，右側附上該步驟的視覺圖解。
+        </p>
+      </div>
+
+      <!-- Vertical Timeline -->
+      <div class="relative space-y-7 pl-10 sm:pl-12">
+        <div class="timeline-rail"></div>
+
+        <!-- Step 1 -->
+        <article id="step-1" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-sky-600 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">1</span>
+          <span class="text-xs font-extrabold text-sky-700">資料階段 (Data)</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼要建 5,000 筆「用戶 × 商品」互動表，並嚴格按時間切分？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-sky-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-sky-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">蒐集 500 位用戶 × 200 件商品 × 5 大品類共 5,000 筆互動（8 原始特徵＋<code>purchased</code> 0/1 標籤），並依 <code>timestamp</code> 排序設 <code>shuffle=False</code>，切出過去 80%（4,000 筆）訓練、未來 20%（1,000 筆）測試，忠實模擬真實上線環境。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">若隨手用 <code>shuffle=True</code> 打亂切分，會釀成<strong>資料洩漏 (Data Leakage)</strong>——模型在訓練時偷看到同一波促銷的未來答案，離線考出假高分，上線遇見新檔期立刻翻車！</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">🍜 生活化比喻：開餐廳看舊點菜單，絕不偷看未來考卷</p>
+                <p class="mt-1 text-slate-800">用 1～10 月點菜單練功、11～12 月當期末考才算真本事；把全年點菜單洗牌混在一起考，就像先偷背解答再考模擬考！</p>
+              </div>
+            </div>
+
+            <!-- Right Visual SVG -->
+            <div class="flex flex-col justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p class="mb-2 text-xs font-extrabold text-slate-600">圖解：隨機打亂（作弊洩漏）vs. 時間順序切分（真實防線）</p>
+              <svg viewBox="0 0 460 168" class="w-full h-auto" role="img" aria-label="時間順序切分與隨機切分對比圖">
+                <text x="10" y="20" fill="#be123c" font-size="12" font-weight="800">✕ 錯誤：shuffle=True 隨機打亂 → 偷看未來促銷趨勢</text>
+                <rect x="10" y="30" width="58" height="28" rx="6" fill="#0284c7" />
+                <rect x="72" y="30" width="46" height="28" rx="6" fill="#e11d48" />
+                <rect x="122" y="30" width="88" height="28" rx="6" fill="#0284c7" />
+                <rect x="214" y="30" width="52" height="28" rx="6" fill="#e11d48" />
+                <rect x="270" y="30" width="94" height="28" rx="6" fill="#0284c7" />
+                <rect x="368" y="30" width="82" height="28" rx="6" fill="#e11d48" />
+                <text x="39" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">訓</text>
+                <text x="95" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">測</text>
+                <text x="166" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">訓練</text>
+                <text x="240" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">測</text>
+                <text x="317" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">訓練</text>
+                <text x="409" y="48" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">測試</text>
+
+                <text x="10" y="92" fill="#047857" font-size="12" font-weight="800">✓ 正確：依 timestamp 排序切分 (shuffle=False)</text>
+                <rect x="10" y="102" width="352" height="36" rx="8" fill="#0284c7" />
+                <text x="186" y="124" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">過去 80% 訓練集（4,000 筆）</text>
+                <rect x="366" y="102" width="84" height="36" rx="8" fill="#10b981" />
+                <text x="408" y="124" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="800">未來 20%</text>
+                <text x="10" y="156" fill="#64748b" font-size="10.5">2026-09-01 起始（每 15 分鐘）</text>
+                <text x="364" y="156" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="800">▲ 時間切分線</text>
+                <text x="450" y="156" text-anchor="end" fill="#047857" font-size="10.5" font-weight="700">1,000 筆考卷</text>
+              </svg>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 2 -->
+        <article id="step-2" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-teal-600 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">2</span>
+          <span class="text-xs font-extrabold text-teal-700">特徵工程 (Feature)</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼要先造 3 個商業交叉特徵，再強制做 StandardScaler？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-teal-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-teal-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">先用領域知識造出 <code>effective_price</code>、<code>price_to_avg_ratio</code>（實付價÷均消）、<code>cart_per_view</code>，再用 <code>ColumnTransformer</code> 對 10 個數值特徵做 <code>StandardScaler</code>、5 個品類做 <code>OneHotEncoder</code>，組成 <strong>15 維公平向量空間</strong>。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">商品價格（250～6,000）的數值比折扣率（0～0.5）大上萬倍！不做標準化，歐氏距離會 99.9% 被價格霸凌，折扣與加購訊號直接被滅音；而且只看原價看不出「對不同客人的相對負擔」。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">📏 生活化比喻：買房看「房貸佔月薪幾成」，且不能拿年薪直接跟身高算距離</p>
+                <p class="mt-1 text-slate-800">折後 $3,869 對均消 $1,416 是 <strong>2.73 倍</strong>高門檻；折後 $2,042 對均消 $2,607 則是 <strong>0.78 倍</strong>超划算！標準化就是把元、次、秒、% 全部換算成「班上標準分」。</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p class="mb-2 text-xs font-extrabold text-slate-600">圖解：未標準化（細長麵條找錯鄰居）vs. Z-Score 標準化（正圓等距）</p>
+              <svg viewBox="0 0 460 180" class="w-full h-auto" role="img" aria-label="未標準化與標準化空間對比圖">
+                <rect x="8" y="8" width="212" height="164" rx="12" fill="#fff" stroke="#fda4af" stroke-width="1.5" />
+                <text x="114" y="28" text-anchor="middle" fill="#be123c" font-size="11.5" font-weight="800">✕ 未標準化（價格霸凌距離）</text>
+                <line x1="30" y1="142" x2="205" y2="142" stroke="#94a3b8" stroke-width="1.5" />
+                <line x1="30" y1="142" x2="30" y2="44" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="118" y="160" text-anchor="middle" fill="#64748b" font-size="10">價格 (250 ~ 6,000)</text>
+                <text x="20" y="94" text-anchor="middle" fill="#64748b" font-size="9.5" transform="rotate(-90 20 94)">折扣 (0~0.5)</text>
+                <ellipse cx="118" cy="114" rx="72" ry="12" fill="#ffe4e6" stroke="#fb7185" stroke-dasharray="4 3" />
+                <circle cx="80" cy="112" r="4.5" fill="#10b981" />
+                <circle cx="118" cy="114" r="5.5" fill="#0284c7" />
+                <circle cx="134" cy="118" r="4.5" fill="#e11d48" />
+                <circle cx="166" cy="111" r="4.5" fill="#10b981" />
+                <text x="118" y="74" text-anchor="middle" fill="#9f1239" font-size="10" font-weight="700">折扣被壓扁成一條線</text>
+                <text x="118" y="88" text-anchor="middle" fill="#9f1239" font-size="10">只看價格遠近→找錯鄰居</text>
+
+                <rect x="238" y="8" width="214" height="164" rx="12" fill="#fff" stroke="#5eead4" stroke-width="1.5" />
+                <text x="345" y="28" text-anchor="middle" fill="#0f766e" font-size="11.5" font-weight="800">✓ Z-Score 標準化（等距公平）</text>
+                <line x1="262" y1="142" x2="436" y2="142" stroke="#94a3b8" stroke-width="1.5" />
+                <line x1="262" y1="142" x2="262" y2="44" stroke="#94a3b8" stroke-width="1.5" />
+                <text x="350" y="160" text-anchor="middle" fill="#64748b" font-size="10">價格 Z 分數 (-2 ~ +2)</text>
+                <text x="252" y="94" text-anchor="middle" fill="#64748b" font-size="9.5" transform="rotate(-90 252 94)">折扣 Z 分數</text>
+                <circle cx="348" cy="94" r="36" fill="#ccfbf1" fill-opacity="0.55" stroke="#14b8a6" stroke-dasharray="4 3" />
+                <circle cx="348" cy="94" r="5.5" fill="#0284c7" />
+                <circle cx="332" cy="80" r="4.5" fill="#10b981" />
+                <circle cx="364" cy="86" r="4.5" fill="#10b981" />
+                <circle cx="340" cy="110" r="4.5" fill="#10b981" />
+                <circle cx="404" cy="62" r="4.5" fill="#e11d48" />
+                <text x="348" y="50" text-anchor="middle" fill="#0f766e" font-size="10" font-weight="800">正圓形鄰域：所有特徵公平對話</text>
+              </svg>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 3 -->
+        <article id="step-3" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">3</span>
+          <span class="text-xs font-extrabold text-blue-700">選取演算法 (Algorithm)</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼選距離加權 KNN，而不是一開始就上深度學習？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-blue-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-blue-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">本案為 5,000 筆有標籤（<code>purchased=0/1</code>）結構化二元分類。選用 <code>KNeighborsClassifier(weights='distance', metric='euclidean')</code> 不預設線性邊界，還能直接列出「最像你的 19 位歷史顧客」，業務溝通信賴度極高。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">若在 5,000 筆表格硬上深層神經網路，不但訓練耗時易過擬合，還變成難以向行銷主管交代的黑盒；若 KNN 不開 <code>weights='distance'</code>，遠處鄰居會和隔壁鄰居搶票。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">🏘️ 生活化比喻：搬新家找牛肉麵，問「住最近且口味最像」的老鄰居</p>
+                <p class="mt-1 text-slate-800">距離 0.5 的隔壁鄰居權重是 2.0，距離 2.0 的遠房鄰居權重只剩 0.5（差 4 倍），越像你的人講話越大聲！</p>
+              </div>
+            </div>
+
+            <!-- Right Visual: Comparison Table -->
+            <div class="flex flex-col justify-center overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 font-extrabold text-slate-700">
+                  <tr>
+                    <th class="px-3.5 py-3">比較面向</th>
+                    <th class="px-3.5 py-3 text-sky-800">KNN（本案選用）</th>
+                    <th class="px-3.5 py-3">樹模型 (XGBoost/RF)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-bold text-slate-900">決策思維</td>
+                    <td class="px-3.5 py-2.5">算 15 維距離，找 K 位近鄰加權投票</td>
+                    <td class="px-3.5 py-2.5">層層條件切分（如加購≥1且折扣≥20%）</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-bold text-slate-900">標準化需求</td>
+                    <td class="px-3.5 py-2.5"><span class="rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-700">強制必須</span></td>
+                    <td class="px-3.5 py-2.5"><span class="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">不需要</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-bold text-slate-900">商業說服力</td>
+                    <td class="px-3.5 py-2.5">極高（可直接攤出最像你的歷史顧客）</td>
+                    <td class="px-3.5 py-2.5">中高（需搭配 TreeSHAP）</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3.5 py-2.5 font-bold text-slate-900">百萬筆擴充</td>
+                    <td class="px-3.5 py-2.5">暴力慢 → 需切換 <strong>FAISS / Annoy</strong></td>
+                    <td class="px-3.5 py-2.5">百萬筆表格推論仍毫秒級</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 4 -->
+        <article id="step-4" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-purple-600 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">4</span>
+          <span class="text-xs font-extrabold text-purple-700">模型訓練 (Training)</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼要掃描 K = 1..19，且嚴禁對測試集呼叫 fit？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-purple-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-purple-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">KNN 是懶惰學習（不跑梯度下降），訓練階段是把 4,000 筆向量收進空間並掃描 <code>k_list = [1,3,5,7,9,11,15,19]</code>；Colab 實測 <strong>K=19</strong> 達到最高 ROC-AUC <strong>0.9525</strong>（<code>StandardScaler</code> 的 <code>fit</code> 僅限訓練集，測試集只能 <code>transform</code>）。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">若盲目用 <code>K=1</code>，AUC 暴跌至 <strong>0.79</strong>（嚴重過擬合）；若對全資料呼叫 <code>fit_transform</code>，測試集的均值與標準差會偷偷洩漏給訓練階段。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">🗳️ 生活化比喻：買手機問幾個人最準？</p>
+                <p class="mt-1 text-slate-800">只問 1 人（K=1）怕遇到買到機王的偏激怪咖；問全台灣（K 太大）只會得到平庸平均；實測選出黃金人數（K=19）才最穩！</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-center rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p class="mb-2 text-xs font-extrabold text-slate-600">圖解：K=1（過擬合） vs. K=19（黃金平衡） vs. K 過大（欠擬合）</p>
+              <svg viewBox="0 0 460 165" class="w-full h-auto" role="img" aria-label="K 值三狀態比較圖">
+                <rect x="6" y="8" width="142" height="148" rx="12" fill="#fff" stroke="#fda4af" stroke-width="1.5" />
+                <text x="77" y="28" text-anchor="middle" fill="#be123c" font-size="11.5" font-weight="800">K=1 過擬合</text>
+                <circle cx="77" cy="84" r="18" fill="#ffe4e6" stroke="#e11d48" stroke-dasharray="3 2" />
+                <circle cx="77" cy="84" r="5" fill="#0284c7" />
+                <circle cx="85" cy="78" r="4" fill="#e11d48" />
+                <circle cx="48" cy="72" r="4" fill="#10b981" />
+                <circle cx="56" cy="102" r="4" fill="#10b981" />
+                <text x="77" y="132" text-anchor="middle" fill="#64748b" font-size="10">被 1 個雜訊帶偏</text>
+                <text x="77" y="146" text-anchor="middle" fill="#be123c" font-size="10.5" font-weight="800">AUC 僅 0.79</text>
+
+                <rect x="159" y="8" width="142" height="148" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+                <text x="230" y="28" text-anchor="middle" fill="#5b21b6" font-size="11.5" font-weight="800">K=19 ★最佳</text>
+                <circle cx="230" cy="84" r="34" fill="#ddd6fe" fill-opacity="0.6" stroke="#7c3aed" stroke-width="1.8" />
+                <circle cx="230" cy="84" r="5" fill="#0284c7" />
+                <circle cx="238" cy="78" r="3.5" fill="#e11d48" />
+                <circle cx="212" cy="72" r="3.5" fill="#10b981" />
+                <circle cx="220" cy="102" r="3.5" fill="#10b981" />
+                <circle cx="248" cy="96" r="3.5" fill="#10b981" />
+                <circle cx="226" cy="60" r="3.5" fill="#10b981" />
+                <text x="230" y="132" text-anchor="middle" fill="#475569" font-size="10">抗噪＋個人化平衡</text>
+                <text x="230" y="146" text-anchor="middle" fill="#5b21b6" font-size="10.5" font-weight="800">AUC 0.9525</text>
+
+                <rect x="312" y="8" width="142" height="148" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="1.5" />
+                <text x="383" y="28" text-anchor="middle" fill="#475569" font-size="11.5" font-weight="800">K 過大 欠擬合</text>
+                <circle cx="383" cy="84" r="44" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="4 3" />
+                <circle cx="383" cy="84" r="5" fill="#0284c7" />
+                <circle cx="352" cy="70" r="3.2" fill="#e11d48" />
+                <circle cx="360" cy="100" r="3.2" fill="#e11d48" />
+                <circle cx="412" cy="74" r="3.2" fill="#e11d48" />
+                <circle cx="406" cy="102" r="3.2" fill="#e11d48" />
+                <text x="383" y="132" text-anchor="middle" fill="#64748b" font-size="10">拉進太多陌生人</text>
+                <text x="383" y="146" text-anchor="middle" fill="#475569" font-size="10.5" font-weight="800">退化成盲從多數</text>
+              </svg>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 5 -->
+        <article id="step-5" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-amber-500 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">5</span>
+          <span class="text-xs font-extrabold text-amber-700">驗證評估 (Validation)</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼不能只看 Accuracy，還要對決無腦基準線與 Precision@10？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-amber-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">先建立 <code>DummyClassifier</code> 無腦基準線（全猜多數類 Acc=71.4%、AUC=0.50），再用 <code>ROC-AUC</code>、<code>Precision@10</code>、<code>Recall</code>、<code>F1</code> 全面檢驗，並用程式寫死自動化驗收閘門 <code>knn_auc &gt; 0.75 且 knn_auc &gt; naive_auc + 0.15</code>。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">只看準確率會掉進「71.4% 幻覺」——把一個永遠喊不買、營收掛零的廢物模型誤判成「還不錯」，上線完全沒幫助！</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">📝 生活化比喻：是非題 71% 都是 X，閉眼全猜 X 也能考 71 分</p>
+                <p class="mt-1 text-slate-800">真正要考的是「比閉眼亂猜多贏幾分（AUC）」以及「老師挑出前 10 名資優生有沒有全中（Precision@10 = 100%）」！</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <p class="text-xs font-extrabold text-slate-600">Colab 實測對決成績單</p>
+              <div class="rounded-xl bg-white p-3.5 ring-1 ring-slate-200">
+                <div class="flex justify-between text-xs font-bold text-slate-500"><span>無腦基準線 DummyClassifier</span><span>AUC = 0.5000（擲硬幣）</span></div>
+                <div class="mt-2 h-3 w-full rounded-full bg-slate-100"><div class="h-full rounded-full bg-slate-400" style="width:50%"></div></div>
+                <p class="mt-1 text-[11px] text-slate-500">Accuracy 虛高 71.4%，但買家 Recall = 0%</p>
+              </div>
+              <div class="rounded-xl bg-emerald-50 p-3.5 ring-1 ring-emerald-200">
+                <div class="flex justify-between text-xs font-extrabold text-emerald-800"><span>KNN (K=19, weights="distance")</span><span>AUC = 0.9525 ★ PASS</span></div>
+                <div class="mt-2 h-3 w-full rounded-full bg-emerald-100"><div class="h-full rounded-full bg-emerald-500" style="width:95.25%"></div></div>
+                <p class="mt-1 text-[11px] font-bold text-emerald-700">Acc 88.9%｜Precision@10 = 100%｜Recall = 96.08%｜F1 = 0.9252</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 6 -->
+        <article id="step-6" class="relative rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <span class="absolute -left-10 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-sm font-black text-white shadow-md ring-4 ring-[#f4f7f9] sm:-left-12">6</span>
+          <span class="text-xs font-extrabold text-emerald-700">可解釋性 AI (XAI) 與 API 部署</span>
+          <h3 class="mt-1 text-xl font-black text-slate-900">為什麼要用 SHAP + LIME 說人話，並把前處理器綁進 Joblib 上線？</h3>
+
+          <div class="mt-5 grid gap-6 lg:grid-cols-2">
+            <div class="space-y-3.5 text-sm leading-relaxed">
+              <div class="rounded-2xl border-l-4 border-emerald-500 bg-slate-50 p-4">
+                <p class="text-xs font-extrabold text-emerald-800">為什麼這麼做</p>
+                <p class="mt-1 text-slate-700">用 <strong>SHAP</strong>（K-Means 30 點加速 <code>KernelExplainer</code>）驗證全站驅動因子，用 <strong>LIME</strong> 解釋單筆猶豫顧客 Pt（34.99%）的紅綠原因；上線前把 <code>model + preprocessor</code> 綁進同一個 <code>knn_rec_model.joblib</code> 交給 FastAPI。</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-rose-500 bg-rose-50/70 p-4">
+                <p class="text-xs font-extrabold text-rose-800">⚠️ 如果不這麼做會怎樣？</p>
+                <p class="mt-1 text-rose-950">只報一個「34.99% 不推薦」，行銷團隊不知該發折價券還是改商品圖；若 API 沒載入原版 <code>StandardScaler</code> 而自己亂算標準化，會爆發致命的 <strong>Training-Serving Skew</strong>！</p>
+              </div>
+              <div class="rounded-2xl border-l-4 border-amber-500 bg-amber-50/80 p-4">
+                <p class="text-xs font-extrabold text-amber-900">🩺 生活化比喻：SHAP 是全院健檢統計，LIME 是個人處方箋，Joblib 是整套開店 SOP</p>
+                <p class="mt-1 text-slate-800">LIME 抓出 Pt 買得起但嫌折扣低（-0.1245）→ 立刻發限時 8 折券！把量尺與食譜打包成 Joblib，分店（FastAPI）才不會走味。</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs">
+              <div class="rounded-xl bg-white p-3.5 ring-1 ring-rose-100">
+                <p class="font-extrabold text-rose-800">SHAP 全域健檢 Top 3</p>
+                <p class="mt-1 text-slate-600">1. <code>add_to_cart_count</code> (~0.122) ｜ 2. <code>price_to_avg_ratio</code> (~0.098，勝過原價 12 倍!) ｜ 3. <code>discount_rate</code> (~0.062)</p>
+              </div>
+              <div class="rounded-xl bg-white p-3.5 ring-1 ring-amber-100">
+                <p class="font-extrabold text-amber-800">LIME 個案處方（顧客 Pt, 34.99%）</p>
+                <p class="mt-1 text-slate-600">紅條阻力：低折扣 <code>-0.1245</code>、低瀏覽 <code>-0.0710</code>、未加購 <code>-0.0504</code> → 處方：推播限時 8 折券！</p>
+              </div>
+              <div class="rounded-xl bg-slate-900 p-3.5 text-emerald-300">
+                <p class="font-extrabold text-white">FastAPI 上線端點（knn_rec_model.joblib）</p>
+                <p class="mt-1 font-mono text-[11px]">GET /health → {"status":"ok","model_auc":0.9525}<br/>POST /recommend → 自動算 3 交叉特徵 + transform() → 200 OK</p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- EMBEDDED DARK NAVY 6-STAGE INTERACTIVE SIMULATOR LAB            -->
+      <!-- (完全對齊參考網頁 Section 2 底部深色互動模擬實驗室設計)              -->
+      <!-- =============================================================== -->
+      <div id="sec-sim" class="scroll-mt-20 rounded-3xl bg-gradient-to-br from-[#0b162c] via-[#10213e] to-[#0c1a30] p-5 text-white shadow-2xl ring-1 ring-sky-500/20 sm:p-8 space-y-6">
+        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300 ring-1 ring-sky-400/30">
+              <i data-lucide="flask-conical" class="h-3.5 w-3.5"></i> INTERACTIVE LAB
+            </span>
+            <h3 class="mt-2 text-xl font-black tracking-tight text-white sm:text-2xl">
+              六階段端到端互動模擬實驗室 — 從資料 → 特徵 → 演算法 → 訓練 → 驗證 → XAI 全流程即時模擬
+            </h3>
+          </div>
+          <!-- Preset Scenario Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-sim-preset="swagger" class="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-200 ring-1 ring-emerald-400/40 hover:bg-emerald-500/35 transition">
+              預設：高意向買家 (Swagger)
+            </button>
+            <button type="button" data-sim-preset="pt" class="rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-400/40 hover:bg-amber-500/35 transition">
+              預設：猶豫顧客 Pt (34.99%)
+            </button>
+            <button type="button" data-sim-preset="barrier" class="rounded-xl bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-200 ring-1 ring-rose-400/40 hover:bg-rose-500/35 transition">
+              預設：高門檻樣本 1 (2.73倍)
+            </button>
+          </div>
+        </div>
+
+        <!-- 6 Stage Tabs -->
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-y border-white/10 py-3">
+          <div id="sim-stage-tabs" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex items-center gap-2 self-end sm:self-auto">
+            <button id="sim-prev-btn" type="button" class="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/15">← 上一步</button>
+            <button id="sim-next-btn" type="button" class="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-400">下一步 →</button>
+          </div>
+        </div>
+
+        <!-- Left Persistent Linked Sliders + Right Active Stage View -->
+        <div class="grid gap-6 lg:grid-cols-12">
+          <!-- Left Linked Control Panel (4 cols) -->
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-4 lg:col-span-4">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold uppercase tracking-wider text-sky-300">左側即時連動面板（顧客特徵）</p>
+              <span id="sim-live-badge" class="rounded-full px-2.5 py-0.5 text-[11px] font-black"></span>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <label class="block space-y-1">
+                <div class="flex justify-between font-bold text-slate-200"><span>商品原價 item_price</span><span id="lbl-price" class="text-sky-300"></span></div>
+                <input id="sl-price" type="range" min="250" max="6000" step="50" class="w-full accent-sky-400" />
+              </label>
+              <label class="block space-y-1">
+                <div class="flex justify-between font-bold text-slate-200"><span>折扣率 discount_rate</span><span id="lbl-disc" class="text-teal-300"></span></div>
+                <input id="sl-disc" type="range" min="0" max="0.5" step="0.05" class="w-full accent-teal-400" />
+              </label>
+              <label class="block space-y-1">
+                <div class="flex justify-between font-bold text-slate-200"><span>用戶均消 user_avg_spend</span><span id="lbl-spend" class="text-amber-300"></span></div>
+                <input id="sl-spend" type="range" min="500" max="4500" step="100" class="w-full accent-amber-400" />
+              </label>
+              <label class="block space-y-1">
+                <div class="flex justify-between font-bold text-slate-200"><span>加購次數 add_to_cart</span><span id="lbl-cart" class="text-emerald-300"></span></div>
+                <input id="sl-cart" type="range" min="0" max="4" step="1" class="w-full accent-emerald-400" />
+              </label>
+            </div>
+
+            <!-- Live Readout Metrics -->
+            <div class="grid grid-cols-2 gap-2 border-t border-white/10 pt-3 text-xs">
+              <div class="rounded-xl bg-slate-950/60 p-2.5">
+                <span class="text-[10px] text-slate-400">價格佔均消比</span>
+                <p id="ro-ratio" class="mt-0.5 text-base font-black text-sky-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-950/60 p-2.5">
+                <span class="text-[10px] text-slate-400">即時推估購買率</span>
+                <p id="ro-prob" class="mt-0.5 text-base font-black text-emerald-300"></p>
+              </div>
+              <div class="rounded-xl bg-slate-950/60 p-2.5">
+                <span class="text-[10px] text-slate-400">價格 Z-Score</span>
+                <p id="ro-z" class="mt-0.5 text-sm font-extrabold text-slate-200"></p>
+              </div>
+              <div class="rounded-xl bg-slate-950/60 p-2.5">
+                <span class="text-[10px] text-slate-400">折後實付價</span>
+                <p id="ro-eff" class="mt-0.5 text-sm font-extrabold text-amber-300"></p>
+              </div>
+            </div>
+
+            <!-- Live Operation Explanation Tip -->
+            <div id="sim-live-tip" class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100"></div>
+          </div>
+
+          <!-- Right Dynamic Stage Panel (8 cols) -->
+          <div id="sim-stage-panel" class="rounded-2xl border border-white/10 bg-slate-950/50 p-4 sm:p-5 lg:col-span-8"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 3｜結構化思考框架：5W1H 全流程解析（卡片 / 總表雙檢視）       -->
+    <!-- ================================================================= -->
+    <section id="sec-5w1h" class="scroll-mt-20 space-y-6">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div class="space-y-2">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-extrabold text-sky-800">
+            SECTION 3｜結構化思考框架
+          </span>
+          <h2 class="text-2xl font-black text-slate-900 sm:text-3xl">5W1H 全流程解析（資料 → 特徵 → 演算法 → 訓練 → 驗證 → XAI）</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-bold">
+            <button id="w5h1-view-card" type="button" class="rounded-lg bg-sky-600 px-3 py-1.5 text-white transition">卡片檢視</button>
+            <button id="w5h1-view-table" type="button" class="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 transition">總表檢視</button>
+          </div>
+          <button id="copy-5w1h-btn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            <i data-lucide="copy" class="h-3.5 w-3.5 text-sky-600"></i> 複製筆記
+          </button>
+        </div>
+      </div>
+
+      <!-- Stage Filter Pills -->
+      <div id="w5h1-filter-pills" class="flex flex-wrap gap-2"></div>
+
+      <!-- 5W1H Container -->
+      <div id="w5h1-container"></div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 4｜結果判讀與批判思維（雙圖表 + 互動混淆矩陣 + 4 大警覺）     -->
+    <!-- ================================================================= -->
+    <section id="sec-results" class="scroll-mt-20 space-y-8">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">
+          SECTION 4｜結果判讀與批判思維
+        </span>
+        <h2 class="text-2xl font-black text-slate-900 sm:text-3xl">如何看待結果？看懂圖表、混淆矩陣與「高分背後的 4 個警覺」</h2>
+      </div>
+
+      <!-- Dual Charts Row (圖 A & 圖 B) -->
+      <div class="grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-base font-black text-slate-900 sm:text-lg">圖 A：K 值調參曲線（K=1 → K=19）與基準線對照</h3>
+              <p class="mt-0.5 text-xs text-slate-500">原教學概念舉例用 K=7，Colab 實測網格搜尋選出最佳 K=19</p>
+            </div>
+            <span class="shrink-0 rounded-lg bg-sky-50 px-2.5 py-1 text-xs font-extrabold text-sky-700">AUC 0.9525</span>
+          </div>
+          <div class="relative mt-4 h-64">
+            <canvas id="kCurveChart"></canvas>
+          </div>
+          <div class="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+            <strong>怎麼看這張圖：</strong><code>K=1</code> 掉到 <code>0.79</code>（過擬合雜訊）；曲線一路平滑上升至 <strong>K=19 (0.9525)</strong>，遠超 0.75 驗收線與 0.50 無腦基準線。
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-base font-black text-slate-900 sm:text-lg">圖 B：SHAP 全域特徵重要度（特徵工程實證）</h3>
+              <p class="mt-0.5 text-xs text-slate-500">各特徵對全站購買機率的平均絕對貢獻（mean |SHAP|）</p>
+            </div>
+            <span class="shrink-0 rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-extrabold text-teal-700">勝原價 12x</span>
+          </div>
+          <div class="relative mt-4 h-64">
+            <canvas id="shapChart"></canvas>
+          </div>
+          <div class="mt-3 rounded-xl bg-teal-50/70 p-3 text-xs leading-relaxed text-slate-700">
+            <strong>怎麼看這張圖：</strong>自造特徵 <code>price_to_avg_ratio</code>（0.098）完勝原始 <code>item_price</code>（0.008）超過 12 倍！代表「相對顧客錢包貴不貴」才是決定下單的關鍵。
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Confusion Matrix Explorer (對齊參考網頁點擊四格顯示代價與比喻) -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-black text-slate-900">互動式混淆矩陣解讀器（1,000 筆未來測試集）</h3>
+            <p class="text-xs text-slate-500">點擊左方四格任一數字，右方立即解析該格的「電商現場代價」與「生活化比喻」。</p>
+          </div>
+          <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">Acc 88.9%｜Recall 96.08%｜F1 0.9252</span>
+        </div>
+
+        <div class="mt-5 grid gap-6 lg:grid-cols-12 items-center">
+          <div class="grid grid-cols-2 gap-3 lg:col-span-5">
+            <button type="button" data-cm-cell="tn" class="cm-btn rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 text-center transition hover:shadow-md">
+              <span class="text-[11px] font-bold text-slate-500">TN 真陰性（正確略過）</span>
+              <p class="mt-1 text-3xl font-black text-slate-800">614</p>
+              <span class="text-[10px] text-slate-500">實際沒買・預測不推</span>
+            </button>
+            <button type="button" data-cm-cell="fp" class="cm-btn rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-center transition hover:shadow-md">
+              <span class="text-[11px] font-bold text-amber-700">FP 偽陽性（誤推打擾）</span>
+              <p class="mt-1 text-3xl font-black text-amber-800">100</p>
+              <span class="text-[10px] text-amber-700">實際沒買・預測推薦</span>
+            </button>
+            <button type="button" data-cm-cell="fn" class="cm-btn rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 text-center transition hover:shadow-md">
+              <span class="text-[11px] font-bold text-rose-700">FN 偽陰性（漏掉買家）</span>
+              <p class="mt-1 text-3xl font-black text-rose-800">11</p>
+              <span class="text-[10px] text-rose-700">實際會買・預測不推</span>
+            </button>
+            <button type="button" data-cm-cell="tp" class="cm-btn rounded-2xl border-2 border-emerald-500 bg-emerald-50 p-4 text-center ring-2 ring-emerald-200 transition hover:shadow-md">
+              <span class="text-[11px] font-bold text-emerald-700">TP 真陽性（精準成交）</span>
+              <p class="mt-1 text-3xl font-black text-emerald-800">275</p>
+              <span class="text-[10px] text-emerald-700">實際會買・預測推薦</span>
+            </button>
+          </div>
+          <div id="cm-detail-box" class="rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:col-span-7"></div>
+        </div>
+      </div>
+
+      <!-- Pt vs Swagger Single-Sample Diagnosis -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+          <div>
+            <h3 class="text-lg font-black text-slate-900">單筆個案判讀：19 位鄰居投票盤 × LIME 紅綠拔河</h3>
+            <p class="text-xs text-slate-500">切換 Colab 猶豫顧客 Pt（34.99%）與 FastAPI Swagger 真實高意向案例（200 OK）。</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+            <button id="case-pt-btn" type="button" class="rounded-lg bg-white px-3.5 py-2 text-sky-700 shadow-xs">猶豫顧客 Pt (34.99%)</button>
+            <button id="case-swagger-btn" type="button" class="rounded-lg px-3.5 py-2 text-slate-600 hover:text-slate-900">Swagger 高意向推薦 (100%)</button>
+          </div>
+        </div>
+        <div id="case-diagnosis-panel" class="mt-5"></div>
+      </div>
+
+      <!-- Veteran Alert Card: 4 Cautions Behind High Scores (對齊參考網頁「老司機看結果：4 個警覺」) -->
+      <div class="rounded-3xl border-2 border-amber-300 bg-amber-50/90 p-5 shadow-sm sm:p-7 space-y-4">
+        <div class="flex items-center gap-2.5 text-amber-900">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white"><i data-lucide="shield-alert" class="h-5 w-5"></i></span>
+          <div>
+            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-700">CRITICAL THINKING</p>
+            <h3 class="text-lg font-black sm:text-xl">老司機看結果：為什麼看到 AUC = 0.9525 與 Precision@10 = 100% 反而要提高警覺？</h3>
+          </div>
+        </div>
+        <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4 text-xs leading-relaxed">
+          <div class="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-amber-200">
+            <p class="font-black text-amber-900">1. 模擬資料偏理想乾淨</p>
+            <p class="mt-1.5 text-slate-600">本案 5,000 筆由固定機率分佈生成（無爬蟲假流量、無系統漏記），真實電商資料通常更髒，AUC 落在 0.75～0.85 就已非常優秀。</p>
+          </div>
+          <div class="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-amber-200">
+            <p class="font-black text-amber-900">2. Precision@10 樣本偏小</p>
+            <p class="mt-1.5 text-slate-600">前 10 筆全中雖亮眼，但分母只有 10 筆，容易受單一時段促銷影響；上線前應一併追蹤 Precision@50、@100 與長期 A/B Test 轉換率。</p>
+          </div>
+          <div class="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-amber-200">
+            <p class="font-black text-amber-900">3. 百萬筆大站的延遲瓶頸</p>
+            <p class="mt-1.5 text-slate-600">Colab 4,000 筆訓練集算距離很快，但若上線後商品互動破百萬筆，暴力 KNN 會逾時，必須提前規劃切換 <strong>FAISS / Annoy</strong> 或 LightGBM。</p>
+          </div>
+          <div class="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-amber-200">
+            <p class="font-black text-amber-900">4. 上線後會發生資料漂移</p>
+            <p class="mt-1.5 text-slate-600">雙 11、換季或通膨會改變顧客價格敏感度！上線務必持續監控 API 回傳的 <code>nearest_avg_distance</code>，距離暴增即觸發重訓。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 5｜舉一反三・實戰遷移（6問流程圖 + 轉換器 + 深色自檢清單）   -->
+    <!-- ================================================================= -->
+    <section id="sec-transfer" class="scroll-mt-20 space-y-8">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1 text-xs font-extrabold text-purple-800">
+          SECTION 5｜舉一反三・實戰遷移
+        </span>
+        <h2 class="text-2xl font-black text-slate-900 sm:text-3xl">面對新問題，如何把這套電商 KNN 經驗直接套用？</h2>
+      </div>
+
+      <!-- 6-Question Horizontal Transfer Flow -->
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 text-xs">
+        <div class="rounded-2xl border-2 border-sky-200 bg-white p-3.5"><span class="font-black text-sky-600">① 看標籤</span><p class="mt-1 font-bold text-slate-900">有無明確 0/1 答案？</p><p class="mt-0.5 text-slate-500">有→監督分類；無→無監督異常偵測</p></div>
+        <div class="rounded-2xl border-2 border-teal-200 bg-white p-3.5"><span class="font-black text-teal-600">② 提特徵</span><p class="mt-1 font-bold text-slate-900">造商業比例特徵</p><p class="mt-0.5 text-slate-500">把絕對數字變成相對比例</p></div>
+        <div class="rounded-2xl border-2 border-blue-200 bg-white p-3.5"><span class="font-black text-blue-600">③ 統度量</span><p class="mt-1 font-bold text-slate-900">距離模型必縮放</p><p class="mt-0.5 text-slate-500">StandardScaler 防大數字霸凌</p></div>
+        <div class="rounded-2xl border-2 border-purple-200 bg-white p-3.5"><span class="font-black text-purple-600">④ 防洩漏</span><p class="mt-1 font-bold text-slate-900">按時間切分資料</p><p class="mt-0.5 text-slate-500">fit 僅限訓練集，絕不偷看未來</p></div>
+        <div class="rounded-2xl border-2 border-amber-200 bg-white p-3.5"><span class="font-black text-amber-600">⑤ 看代價</span><p class="mt-1 font-bold text-slate-900">先跑無腦基準線</p><p class="mt-0.5 text-slate-500">依預算權衡 Precision/Recall</p></div>
+        <div class="rounded-2xl border-2 border-emerald-200 bg-white p-3.5"><span class="font-black text-emerald-600">⑥ 說人話</span><p class="mt-1 font-bold text-slate-900">SHAP/LIME + 打包</p><p class="mt-0.5 text-slate-500">把機率轉成具體行動再上線</p></div>
+      </div>
+
+      <!-- Cross-Domain Scenario Mapper -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 space-y-5">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <h3 class="text-lg font-black text-slate-900">新問題套用轉換器（點擊切換 4 種產業情境）</h3>
+          <div id="scenario-tabs" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="scenario-card"></div>
+      </div>
+
+      <!-- Dark Navy Self-Check Checklist (對齊參考網頁深色自檢大卡) -->
+      <div class="rounded-3xl bg-gradient-to-br from-[#0b162c] to-[#13264a] p-5 text-white shadow-xl sm:p-7 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-extrabold uppercase tracking-wider text-sky-300">PRE-FLIGHT CHECKLIST</p>
+            <h3 class="mt-0.5 text-lg font-black sm:text-xl">新專案啟動自檢清單（開工前逐項勾選）</h3>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="checklist-progress-text" class="rounded-full bg-sky-500/25 px-3 py-1 text-xs font-extrabold text-sky-200 ring-1 ring-sky-400/30">0 / 6 完成</span>
+            <button id="checklist-reset-btn" type="button" class="rounded-lg border border-white/20 bg-white/5 px-3 py-1 text-xs font-bold text-slate-200 hover:bg-white/15">重設</button>
+          </div>
+        </div>
+        <div class="h-2 w-full overflow-hidden rounded-full bg-white/10">
+          <div id="checklist-bar" class="h-full w-0 rounded-full bg-emerald-400 transition-all duration-300"></div>
+        </div>
+        <div id="transfer-checklist" class="grid gap-2.5 sm:grid-cols-2"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- SECTION 6｜證照考綱全地圖（50 項逐條稽核版 + 手風琴 SVG 圖解）        -->
+    <!-- ================================================================= -->
+    <section id="sec-ipas" class="scroll-mt-20 space-y-6">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-3 py-1 text-xs font-extrabold text-purple-800">
+          SECTION 6｜證照考綱全地圖（50 項逐條稽核版）
+        </span>
+        <h2 class="text-2xl font-black text-slate-900 sm:text-3xl">對應到 iPAS AI 應用規劃師全章節（初級＋中級 共 50 細項全收錄）</h2>
+        <p class="max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          先看下方「官方 50 章節 × 六大機器學習實戰階段對應流程圖」，再點開明細表任一列的<strong>「點看圖解 ▶」</strong>，即可原地展開該考點的專屬 SVG 向量圖解、生活比喻與本電商 KNN 專案實戰對應！
+        </p>
+      </div>
+
+      <!-- Official 50 Chapters × 6 ML Stages Mapping Flowchart (初級藍標 / 中級紫標 + 可點擊膠囊) -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 space-y-4">
+        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <h3 class="text-base font-black text-slate-900 sm:text-lg">官方 iPAS 全 50 章節 × 六大機器學習實戰階段對應流程圖</h3>
+            <p class="text-xs text-slate-500">藍色膠囊＝初級考點（16 項）｜紫色膠囊＝中級考點（34 項）；點擊階段標題或任一膠囊即可直接篩選下方明細！</p>
+          </div>
+          <button id="ipas-reset-all-btn" type="button" class="self-start rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-sky-700 sm:self-auto">
+            顯示全部 50 項
+          </button>
+        </div>
+
+        <div id="ipas-stage-flow-grid" class="grid gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+
+      <!-- Multi-dimensional Filter Bar + Accordion Table -->
+      <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="ipas-tier-filters" class="flex flex-wrap gap-1.5"></div>
+            <span class="hidden text-slate-300 sm:inline">|</span>
+            <div id="ipas-subject-filters" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div class="relative w-full lg:w-72">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input id="ipas-search" type="text" placeholder="搜尋代碼或關鍵字（如 L23301、標準化）" class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-100" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div id="ipas-level-filters" class="flex flex-wrap gap-1.5 text-xs font-bold"></div>
+          <p id="ipas-count-badge" class="text-xs font-extrabold text-slate-600"></p>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full min-w-[700px] text-left text-sm">
+            <thead class="bg-slate-100 text-xs font-extrabold text-slate-700">
+              <tr>
+                <th class="w-20 px-4 py-3">級別</th>
+                <th class="w-48 px-4 py-3">科目／評鑑主題</th>
+                <th class="w-52 px-4 py-3">評鑑細項（含官方編號）</th>
+                <th class="w-28 px-4 py-3">關聯程度</th>
+                <th class="px-4 py-3">與「電商 KNN 商品推薦」之對應摘要</th>
+                <th class="w-32 px-4 py-3 text-center">圖文詳解</th>
+              </tr>
+            </thead>
+            <tbody id="ipas-table-body" class="divide-y divide-slate-200 bg-white text-slate-700"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="mt-16 border-t border-slate-200 bg-white py-8">
+    <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
+      <p>資料依據：<code>05.電商-推薦商品-分類-KNN.html</code>（Pandas × Scikit-learn KNN × SHAP/LIME × FastAPI）與 iPAS AI 應用規劃師初／中級官方評鑑大綱</p>
+      <a href="#sec-topview" class="font-extrabold text-sky-600 hover:underline">回到頂部全景導讀 ↑</a>
+    </div>
+  </footer>
+
+  <!-- ================================================================= -->
+  <!-- INTERACTIVE SCRIPT                                                 -->
+  <!-- ================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Toast & Copy ----------
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const msgEl = document.getElementById('toast-msg');
+        if (!el || !msgEl) return;
+        msgEl.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }, 2200);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(label || '已複製到剪貼簿')).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(label || '已複製到剪貼簿'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // ---------- Mobile Nav ----------
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      if (mobileBtn && mobileMenu) {
+        mobileBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
+        document.querySelectorAll('.mobile-nav-link').forEach((a) => a.addEventListener('click', () => mobileMenu.classList.add('hidden')));
+      }
+
+      // ---------- Section 1: Reading Route Switcher ----------
+      const routeData = {
+        fast: '<strong>⚡ 5 分鐘速覽路線（適合主管／PM／第一次接觸）：</strong>先看上方深藍 Hero 的 4 張 KPI 卡，點完「鳥瞰全景互動流程圖」6 個節點，再跳到 <strong>Section 4</strong> 看懂「AUC 0.9525」與「老司機 4 個警覺」，5 分鐘就能掌握整個電商推薦系統的核心商業價值！',
+        deep: '<strong>🧠 15 分鐘精讀路線（適合工程師／實作學習者）：</strong>依序閱讀 <strong>Section 2</strong> 六張「為什麼＋如果不做＋生活比喻」圖解卡，接著馬上在深色「<strong>六階段互動模擬實驗室</strong>」親自開關 StandardScaler、拉動 K 值與門檻，最後讀完 Section 3（5W1H）與 Section 5（跨產業遷移）。',
+        ipas: '<strong>🎯 iPAS 備考路線（適合初／中級考照衝刺）：</strong>直接從 <strong>Section 6</strong> 的「官方 50 章節 × 六大階段流程圖」切入，用初級／中級與核心篩選器鎖定重點，逐條展開手風琴裡的「SVG 圖解＋考點速記」，遇到不熟的步驟再點連結回跳上方的模擬實驗室加深記憶！'
+      };
+      let activeRoute = 'fast';
+      const routeTabsEl = document.getElementById('route-tabs');
+      const routePanelEl = document.getElementById('route-panel');
+      function renderRoute() {
+        if (routePanelEl) routePanelEl.innerHTML = routeData[activeRoute];
+        if (routeTabsEl) {
+          routeTabsEl.querySelectorAll('[data-route]').forEach((btn) => {
+            const on = btn.getAttribute('data-route') === activeRoute;
+            btn.className = on
+              ? 'rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-sky-700 shadow-xs transition'
+              : 'rounded-xl px-3.5 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+          });
+        }
+      }
+      if (routeTabsEl) {
+        routeTabsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-route]');
+          if (!b) return;
+          activeRoute = b.getAttribute('data-route');
+          renderRoute();
+        });
+      }
+      renderRoute();
+
+      // ---------- Section 1: Bird's-Eye Interactive Flowchart ----------
+      const flowStages = [
+        { id: 'step-1', badge: 'Step 1｜資料收集', title: '5,000 筆電商互動表與時間防洩漏切分', analogy: '🍜 生活比喻：開餐廳用 1～10 月點菜單練功，11～12 月當期末考，絕不偷看未來。', what: '蒐集 500 位用戶 × 200 件商品共 5,000 筆互動，依 timestamp 排序並以 shuffle=False 切出 4,000 訓練 / 1,000 測試。', risk: '若隨機洗牌切分會發生資料洩漏，離線高分、上線失準。' },
+        { id: 'step-2', badge: 'Step 2｜特徵工程', title: '3 大商業交叉特徵 ＋ Z-Score 標準化 ＋ One-Hot', analogy: '📏 生活比喻：買房看「房貸佔月薪幾成」，且把元、次、秒、% 換算到同一把尺。', what: '造出折後價、價格佔均消比、加購瀏覽比，再用 ColumnTransformer 輸出 15 維標準化向量。', risk: 'KNN 靠距離算相似度，沒標準化會讓價格 (6,000) 完全淹沒折扣 (0.3)。' },
+        { id: 'step-3', badge: 'Step 3｜演算法選擇', title: '監督式二元分類：距離加權 KNN', analogy: '🏘️ 生活比喻：搬新家找美食，問住最近、口味最像你的 19 位老鄰居，住越近聲音越大。', what: '採用 KNeighborsClassifier(metric="euclidean", weights="distance")，兼顧非線性分群與高度可解釋性。', risk: '若不加距離權重，遠處陌生鄰居會稀釋近鄰投票。' },
+        { id: 'step-4', badge: 'Step 4｜模型訓練', title: '記憶 4,000 筆空間座標並網格搜尋黃金 K 值', analogy: '🗳️ 生活比喻：問 1 人太偏激（過擬合），問全台灣太籠統（欠擬合），實測找黃金人數！', what: '掃描 K=[1,3,5,7,9,11,15,19]，Colab 實測最佳 K=19，AUC 從 K=1 的 0.79 穩升至 0.9525。', risk: '未調參或對測試集誤呼叫 fit 都會毀掉泛化能力。' },
+        { id: 'step-5', badge: 'Step 5｜驗證評估', title: '戳破 71.4% 準確率陷阱，對決無腦基準線', analogy: '📝 生活比喻：是非題 71% 都是 X，閉眼全寫 X 也有 71 分，必須比亂猜強才算過關！', what: '對比 DummyClassifier (AUC 0.50)，檢驗 ROC-AUC (0.9525)、Precision@10 (100%)、Recall (96.08%)。', risk: '只看 Accuracy 會誤把「永遠猜不買」的廢模型推上線。' },
+        { id: 'step-6', badge: 'Step 6｜XAI 與 API 部署', title: 'SHAP 全域＋LIME 個案處方＋Joblib/FastAPI 上線', analogy: '🩺 生活比喻：SHAP 是全院健檢報告，LIME 是個人處方箋，Joblib 是整套 SOP 打包開店。', what: 'SHAP 證實 price_to_avg_ratio 勝原價 12 倍；LIME 診斷 Pt 發 8 折券；FastAPI 提供 /recommend 即時推論。', risk: '只存模型不存 StandardScaler 會引發 Training-Serving Skew 災難。' }
+      ];
+      let activeFlowIdx = 0;
+      const flowDetailEl = document.getElementById('flow-detail-card');
+      function renderMasterFlow() {
+        document.querySelectorAll('#master-flow-svg .flow-node').forEach((n) => {
+          n.classList.toggle('active-node', Number(n.getAttribute('data-stage')) === activeFlowIdx);
+        });
+        const cur = flowStages[activeFlowIdx];
+        if (flowDetailEl && cur) {
+          flowDetailEl.innerHTML = `
+            <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div class="space-y-2 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-extrabold text-white">${cur.badge}</span>
+                  <h3 class="text-base font-black text-slate-900">${cur.title}</h3>
+                </div>
+                <p class="rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 ring-1 ring-amber-200 sm:text-sm">${cur.analogy}</p>
+                <div class="grid gap-2.5 sm:grid-cols-2 text-xs">
+                  <div class="rounded-xl bg-white p-3 ring-1 ring-slate-200"><strong class="text-sky-800">核心任務：</strong>${cur.what}</div>
+                  <div class="rounded-xl bg-rose-50/70 p-3 ring-1 ring-rose-200"><strong class="text-rose-800">不做會怎樣：</strong>${cur.risk}</div>
+                </div>
+              </div>
+              <a href="#${cur.id}" class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-sky-700 transition md:self-center">
+                前往此步驟詳解 ↓
+              </a>
+            </div>
+          `;
+        }
+      }
+      document.querySelectorAll('#master-flow-svg .flow-node').forEach((n) => {
+        n.addEventListener('click', () => {
+          const sel = window.getSelection ? window.getSelection().toString() : '';
+          if (sel && sel.length > 0) return;
+          activeFlowIdx = Number(n.getAttribute('data-stage'));
+          renderMasterFlow();
+        });
+      });
+      renderMasterFlow();
+
+      // ---------- Section 2 Embedded Dark Lab: 6-Stage Linked Simulator ----------
+      const simStages = [
+        { id: 'data', label: 'Step 1 資料切分' },
+        { id: 'features', label: 'Step 2 特徵與Z-Score' },
+        { id: 'algo', label: 'Step 3 演算法選型' },
+        { id: 'train', label: 'Step 4 訓練與K值' },
+        { id: 'eval', label: 'Step 5 驗證門檻' },
+        { id: 'xai', label: 'Step 6 XAI與API' }
+      ];
+
+      const simState = {
+        activeStage: 1, // Open on Step 2 or Step 1? Let's start on Step 1 (0) so user follows 1->6!
+        itemPrice: 2500,
+        discountRate: 0.25,
+        userAvgSpend: 2200,
+        cartCount: 2,
+        viewCount: 6,
+        splitMode: 'chronological',
+        testPct: 20,
+        useScaler: true,
+        algoChoice: 'knn_dist',
+        kIndex: 7, // K=19
+        threshold: 0.50,
+        xaiCoupon: 0
+      };
+      simState.activeStage = 0;
+
+      const kOptions = [
+        { k: 1, auc: 0.7900, buyInK: 0, state: '過擬合 (Overfitting)', tip: '只聽最近 1 位鄰居！萬一鄰居是雜訊怪咖，預測瞬間翻車（AUC 僅 0.79）。' },
+        { k: 3, auc: 0.8780, buyInK: 1, state: '偏敏感', tip: '只問 3 人，單一鄰居就能翻轉 33% 結果。' },
+        { k: 5, auc: 0.9120, buyInK: 2, state: '漸趨穩定', tip: '抗噪力提升，AUC 突破 0.91。' },
+        { k: 7, auc: 0.9290, buyInK: 3, state: '概念範例值', tip: '原教學簡介拿 K=7 當生活舉例，表現已很不錯。' },
+        { k: 9, auc: 0.9380, buyInK: 3, state: '穩健上升', tip: '結合距離反比加權，邊界越來越平滑。' },
+        { k: 11, auc: 0.9440, buyInK: 4, state: '高分穩健', tip: '投票結果穩定，AUC 達 0.944。' },
+        { k: 15, auc: 0.9490, buyInK: 5, state: '逼近最佳', tip: '偏差與變異趨近最佳平衡。' },
+        { k: 19, auc: 0.9525, buyInK: 7, state: '★ Colab 實測最佳 K', tip: '黃金平衡！19 位鄰居抗噪又保有個人化，AUC 衝上 0.9525！' },
+        { k: 35, auc: 0.9340, buyInK: 11, state: '開始稀釋', tip: '圈子過大，開始拉進消費習慣不同的遠房陌生人。' },
+        { k: 99, auc: 0.8650, buyInK: 28, state: '欠擬合 (Underfitting)', tip: '問了快 100 人，個人化特色消失，退化成盲從全站多數（71.4% 沒買）！' }
+      ];
+
+      const simNeighbors = [
+        { dx: 14, dy: -8, buy: 0 }, { dx: -18, dy: 12, buy: 1 }, { dx: 22, dy: 18, buy: 0 },
+        { dx: -26, dy: -16, buy: 1 }, { dx: 8, dy: 30, buy: 0 }, { dx: -34, dy: 6, buy: 0 },
+        { dx: 36, dy: -14, buy: 1 }, { dx: -12, dy: -36, buy: 0 }, { dx: 32, dy: 28, buy: 0 },
+        { dx: -38, dy: 24, buy: 0 }, { dx: 46, dy: 6, buy: 1 }, { dx: -44, dy: -20, buy: 0 },
+        { dx: 16, dy: -46, buy: 0 }, { dx: -22, dy: 44, buy: 1 }, { dx: 52, dy: -26, buy: 0 },
+        { dx: -54, dy: 12, buy: 1 }, { dx: 42, dy: 42, buy: 0 }, { dx: -48, dy: -38, buy: 0 },
+        { dx: 62, dy: 16, buy: 1 }, { dx: -64, dy: -6, buy: 0 }, { dx: 24, dy: 64, buy: 0 },
+        { dx: -30, dy: -62, buy: 0 }, { dx: 72, dy: -28, buy: 1 }, { dx: -72, dy: 32, buy: 0 },
+        { dx: 64, dy: 52, buy: 0 }, { dx: -68, dy: -46, buy: 0 }, { dx: 86, dy: 6, buy: 1 },
+        { dx: -86, dy: -18, buy: 0 }, { dx: 50, dy: -74, buy: 0 }, { dx: -42, dy: 76, buy: 0 }
+      ];
+
+      function computeLiveCustomer() {
+        const effDisc = Math.min(0.65, simState.discountRate + simState.xaiCoupon / 100);
+        const effPrice = simState.itemPrice * (1 - effDisc);
+        const ratio = effPrice / Math.max(simState.userAvgSpend, 1);
+        const zPrice = (simState.itemPrice - 3120) / 1658;
+        // Logistic-like smooth score grounded to Pt (~35%) and Swagger (~98%)
+        const score = 0.25 + (simState.cartCount * 0.22) + (effDisc * 1.15) - (ratio * 0.34);
+        const prob = Math.min(99, Math.max(4, Math.round(100 / (1 + Math.exp(-score * 4.2)))));
+        return { effDisc, effPrice, ratio, zPrice, prob };
+      }
+
+      const simTabsEl = document.getElementById('sim-stage-tabs');
+      const simPanelEl = document.getElementById('sim-stage-panel');
+      const simPrevBtn = document.getElementById('sim-prev-btn');
+      const simNextBtn = document.getElementById('sim-next-btn');
+
+      function syncLeftControls() {
+        const slPrice = document.getElementById('sl-price');
+        const slDisc = document.getElementById('sl-disc');
+        const slSpend = document.getElementById('sl-spend');
+        const slCart = document.getElementById('sl-cart');
+        if (slPrice) slPrice.value = simState.itemPrice;
+        if (slDisc) slDisc.value = simState.discountRate;
+        if (slSpend) slSpend.value = simState.userAvgSpend;
+        if (slCart) slCart.value = simState.cartCount;
+
+        const c = computeLiveCustomer();
+        document.getElementById('lbl-price').textContent = `$${simState.itemPrice}`;
+        document.getElementById('lbl-disc').textContent = `${Math.round(simState.discountRate * 100)}% OFF`;
+        document.getElementById('lbl-spend').textContent = `$${simState.userAvgSpend}`;
+        document.getElementById('lbl-cart').textContent = `${simState.cartCount} 次`;
+
+        document.getElementById('ro-ratio').textContent = `${c.ratio.toFixed(2)} 倍`;
+        document.getElementById('ro-prob').textContent = `${c.prob}%`;
+        document.getElementById('ro-z').textContent = `z = ${c.zPrice.toFixed(2)}`;
+        document.getElementById('ro-eff').textContent = `$${c.effPrice.toFixed(0)}`;
+
+        const badge = document.getElementById('sim-live-badge');
+        const rec = c.prob >= Math.round(simState.threshold * 100);
+        if (badge) {
+          badge.className = rec
+            ? 'rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[11px] font-black text-emerald-300 ring-1 ring-emerald-400/40'
+            : 'rounded-full bg-rose-500/25 px-2.5 py-0.5 text-[11px] font-black text-rose-200 ring-1 ring-rose-400/40';
+          badge.textContent = rec ? '● 建議推薦' : '● 暫不推薦';
+        }
+
+        const tip = document.getElementById('sim-live-tip');
+        if (tip) {
+          tip.innerHTML = `<strong>即時操作解說：</strong>目前折後價 <strong>$${c.effPrice.toFixed(0)}</strong> 是均消的 <strong>${c.ratio.toFixed(2)} 倍</strong>，搭配加購 ${simState.cartCount} 次，模型推估下單機率為 <strong>${c.prob}%</strong>（${rec ? '高於門檻，觸發推薦！' : '低於門檻，可試著拉高折扣或加購數看變化！'}）。`;
+        }
+      }
+
+      function renderSimLab() {
+        syncLeftControls();
+        if (simTabsEl) {
+          simTabsEl.innerHTML = simStages.map((s, i) => `
+            <button type="button" data-sim-tab="${i}" class="rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              i === simState.activeStage ? 'bg-sky-500 text-white shadow-sm' : 'bg-white/5 text-slate-300 hover:bg-white/15'
+            }">${s.label}</button>
+          `).join('');
+        }
+        if (simPrevBtn) { simPrevBtn.disabled = simState.activeStage === 0; simPrevBtn.classList.toggle('opacity-40', simState.activeStage === 0); }
+        if (simNextBtn) { simNextBtn.disabled = simState.activeStage === simStages.length - 1; simNextBtn.classList.toggle('opacity-40', simState.activeStage === simStages.length - 1); }
+
+        if (!simPanelEl) return;
+        const st = simStages[simState.activeStage].id;
+        const c = computeLiveCustomer();
+
+        if (st === 'data') {
+          const isChrono = simState.splitMode === 'chronological';
+          const testN = Math.round(5000 * simState.testPct / 100);
+          const trainN = 5000 - testN;
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-black text-sky-300">Step 1 模擬：時間切分 vs 隨機打亂（資料洩漏實驗）</h4>
+                <div class="flex gap-1.5">
+                  <button type="button" data-sim-split="chronological" class="rounded-lg px-3 py-1.5 text-xs font-bold ${isChrono ? 'bg-emerald-500 text-white' : 'bg-white/10 text-slate-300'}">✓ 時間順序 (shuffle=False)</button>
+                  <button type="button" data-sim-split="random" class="rounded-lg px-3 py-1.5 text-xs font-bold ${!isChrono ? 'bg-rose-500 text-white' : 'bg-white/10 text-slate-300'}">✕ 隨機打亂 (shuffle=True)</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-400">測試集比例：</span>
+                ${[10, 20, 30].map((p) => `<button type="button" data-sim-pct="${p}" class="rounded-lg px-3 py-1 font-bold ${simState.testPct === p ? 'bg-sky-500 text-white' : 'bg-white/10 text-slate-300'}">${p}% (${p * 50} 筆)</button>`).join('')}
+              </div>
+              <div class="rounded-xl bg-white/5 p-4 space-y-2">
+                <div class="flex justify-between text-xs text-slate-300"><span>訓練集 ${trainN} 筆</span><span>測試集 ${testN} 筆</span></div>
+                <div class="flex h-7 w-full overflow-hidden rounded-lg text-[11px] font-bold">
+                  ${isChrono
+                    ? `<div class="flex items-center justify-center bg-sky-600" style="width:${100 - simState.testPct}%">過去訓練區</div><div class="flex items-center justify-center bg-emerald-500" style="width:${simState.testPct}%">未來考卷</div>`
+                    : `<div class="flex items-center justify-center bg-sky-600" style="width:28%">訓</div><div class="flex items-center justify-center bg-rose-500" style="width:${simState.testPct / 2}%">測</div><div class="flex items-center justify-center bg-sky-600" style="width:36%">訓練偷看未來</div><div class="flex items-center justify-center bg-rose-500" style="width:${simState.testPct / 2}%">測</div><div class="flex items-center justify-center bg-sky-600 flex-1">訓</div>`
+                  }
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2 text-xs">
+                  <div class="rounded-lg bg-slate-900/80 p-3"><span class="text-slate-400">離線測試 AUC</span><p class="mt-0.5 text-lg font-black ${isChrono ? 'text-emerald-300' : 'text-rose-400'}">${isChrono ? '0.9525' : '0.9860 (虛高假象)'}</p></div>
+                  <div class="rounded-lg bg-slate-900/80 p-3"><span class="text-slate-400">上線實戰 AUC</span><p class="mt-0.5 text-lg font-black ${isChrono ? 'text-emerald-300' : 'text-rose-400'}">${isChrono ? '0.9480 (穩定可靠)' : '0.8120 (上線暴跌!)'}</p></div>
+                </div>
+              </div>
+              <div class="rounded-xl border ${isChrono ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100' : 'border-rose-400/40 bg-rose-500/15 text-rose-100'} p-3.5 text-xs leading-relaxed">
+                <strong>點選解釋：</strong>${isChrono ? '時間順序切分確保模型只能用過去預測未來，離線分數 0.9525 真實反映上線表現！' : '隨機打亂讓未來促銷紀錄混進訓練集，離線看似 0.9860 超高分，上線遇見新月份立刻摔到 0.8120！'}
+              </div>
+            </div>
+          `;
+        } else if (st === 'features') {
+          let dP, dD, dC;
+          if (simState.useScaler) {
+            dP = Math.pow(c.zPrice - (-0.675), 2);
+            dD = Math.pow(((simState.discountRate - 0.25) / 0.144) - (-1.04), 2);
+            dC = Math.pow(((simState.cartCount - 1.12) / 0.9) - (-1.24), 2);
+          } else {
+            dP = Math.pow(simState.itemPrice - 2000, 2);
+            dD = Math.pow(simState.discountRate - 0.10, 2);
+            dC = Math.pow(simState.cartCount - 0, 2);
+          }
+          const sum = Math.max(dP + dD + dC, 1e-6);
+          const pP = (dP / sum) * 100, pD = (dD / sum) * 100, pC = Math.max(0, 100 - pP - pD);
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-black text-teal-300">Step 2 模擬：開關 StandardScaler 看誰霸佔歐氏距離</h4>
+                <button type="button" id="sim-scaler-btn" class="rounded-lg px-3.5 py-1.5 text-xs font-extrabold ${simState.useScaler ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}">
+                  ${simState.useScaler ? '✓ StandardScaler 已開啟' : '✕ StandardScaler 已關閉'}
+                </button>
+              </div>
+              <div class="rounded-xl bg-white/5 p-4 space-y-3 text-xs">
+                <div>
+                  <div class="flex justify-between font-bold"><span>商品價格佔距離比重</span><span class="${!simState.useScaler && pP > 90 ? 'text-rose-400' : 'text-sky-300'}">${pP.toFixed(1)}%</span></div>
+                  <div class="mt-1 h-2.5 w-full rounded-full bg-slate-800"><div class="h-full rounded-full ${simState.useScaler ? 'bg-sky-400' : 'bg-rose-500'} transition-all" style="width:${pP.toFixed(1)}%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between font-bold"><span>折扣率佔距離比重</span><span class="text-teal-300">${pD.toFixed(1)}%</span></div>
+                  <div class="mt-1 h-2.5 w-full rounded-full bg-slate-800"><div class="h-full rounded-full bg-teal-400 transition-all" style="width:${pD.toFixed(1)}%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between font-bold"><span>加購次數佔距離比重</span><span class="text-amber-300">${pC.toFixed(1)}%</span></div>
+                  <div class="mt-1 h-2.5 w-full rounded-full bg-slate-800"><div class="h-full rounded-full bg-amber-400 transition-all" style="width:${pC.toFixed(1)}%"></div></div>
+                </div>
+              </div>
+              <div class="rounded-xl border ${simState.useScaler ? 'border-teal-400/30 bg-teal-500/10 text-teal-100' : 'border-rose-400/40 bg-rose-500/15 text-rose-100'} p-3.5 text-xs leading-relaxed">
+                <strong>點選解釋：</strong>${simState.useScaler ? `開啟標準化後，原價 $${simState.itemPrice} 變成 z=${c.zPrice.toFixed(2)}，價格、折扣與加購在 15 維空間公平參與距離計算！` : `關掉標準化後，價格獨佔了 <strong>${pP.toFixed(1)}%</strong> 距離！你怎麼調左側折扣和加購滑桿，KNN 幾乎都當作沒看見！`}
+              </div>
+            </div>
+          `;
+        } else if (st === 'algo') {
+          const algos = {
+            knn_dist: { title: 'KNN 距離加權 (distance) ★ 本案首選', scale: 100, nl: 90, exp: 95, spd: 45, msg: '住越近的鄰居權重越高（1/d），能直接攤出「最像你的 19 位歷史顧客」，業務最買單，實測 AUC 0.9525！' },
+            knn_unif: { title: 'KNN 均等投票 (uniform)', scale: 100, nl: 85, exp: 90, spd: 45, msg: '遠近鄰居一律 1 人 1 票，在分類邊界容易被較遠的雜訊鄰居拉偏，準度略遜於 distance 加權。' },
+            xgboost: { title: '樹模型 (XGBoost / Random Forest)', scale: 10, nl: 98, exp: 75, spd: 95, msg: '免標準化、百萬筆表格極速推論；但無法直接列出「相似顧客名單」，需額外搭配 TreeSHAP。' },
+            logreg: { title: '邏輯迴歸 (Logistic Regression)', scale: 85, nl: 35, exp: 90, spd: 98, msg: '超快且係數直觀，但只能畫一條直線切開買與不買，抓不到複雜非線性消費群聚。' }
+          };
+          const a = algos[simState.algoChoice];
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <h4 class="text-base font-black text-blue-300">Step 3 模擬：點選切換 4 種演算法體質對決</h4>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                ${Object.entries(algos).map(([k, v]) => `
+                  <button type="button" data-sim-algo="${k}" class="rounded-xl border p-2.5 text-left font-bold transition ${simState.algoChoice === k ? 'border-sky-400 bg-sky-500/20 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}">${v.title}</button>
+                `).join('')}
+              </div>
+              <div class="rounded-xl bg-white/5 p-3.5 space-y-2 text-xs">
+                ${[
+                  ['強制標準化依賴度', a.scale, 'bg-rose-400'],
+                  ['非線性消費群聚捕捉力', a.nl, 'bg-sky-400'],
+                  ['業務溝通信賴與直覺度', a.exp, 'bg-teal-400'],
+                  ['百萬筆大數據推論速度', a.spd, 'bg-amber-400']
+                ].map(([l, v, col]) => `
+                  <div><div class="flex justify-between"><span>${l}</span><span>${v}</span></div>
+                  <div class="mt-1 h-2 w-full rounded-full bg-slate-800"><div class="h-full rounded-full ${col}" style="width:${v}%"></div></div></div>
+                `).join('')}
+              </div>
+              <div class="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3.5 text-xs leading-relaxed text-sky-100">
+                <strong>點選解釋：</strong>${a.msg}
+              </div>
+            </div>
+          `;
+        } else if (st === 'train') {
+          const ko = kOptions[simState.kIndex];
+          const rad = Math.min(92, 18 + Math.sqrt(ko.k) * 8);
+          const vis = Math.min(ko.k, simNeighbors.length);
+          const dots = simNeighbors.map((pt, i) => `<circle cx="${155 + pt.dx}" cy="${105 + pt.dy}" r="${i < vis ? 5 : 3.2}" fill="${pt.buy ? '#34d399' : '#fb7185'}" opacity="${i < vis ? 1 : 0.22}" />`).join('');
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-black text-purple-300">Step 4 模擬：拉動 K 值滑桿觀察鄰域圓與過／欠擬合</h4>
+                <span class="rounded-full bg-purple-500/30 px-3 py-0.5 text-xs font-extrabold text-purple-200">K = ${ko.k}｜${ko.state}</span>
+              </div>
+              <input id="sim-k-slider" type="range" min="0" max="${kOptions.length - 1}" step="1" value="${simState.kIndex}" class="w-full accent-purple-400" />
+              <div class="grid gap-4 sm:grid-cols-2 items-center">
+                <svg viewBox="0 0 310 210" class="w-full h-auto rounded-xl bg-slate-900/90 border border-white/10">
+                  <circle cx="155" cy="105" r="${rad}" fill="rgba(168,85,247,0.16)" stroke="#c084fc" stroke-width="2" stroke-dasharray="5 3" />
+                  ${dots}
+                  <circle cx="155" cy="105" r="6.5" fill="#38bdf8" stroke="#fff" stroke-width="2" />
+                  <text x="155" y="92" text-anchor="middle" fill="#e0f2fe" font-size="10" font-weight="800">新顧客 Pt</text>
+                  <text x="12" y="198" fill="#34d399" font-size="10">● 買家</text>
+                  <text x="72" y="198" fill="#fb7185" font-size="10">● 未購買</text>
+                </svg>
+                <div class="space-y-2.5 text-xs">
+                  <div class="rounded-xl bg-white/5 p-3"><span class="text-slate-400">驗證集 ROC-AUC</span><p class="mt-0.5 text-2xl font-black text-purple-300">${ko.auc.toFixed(4)}</p></div>
+                  <div class="rounded-xl bg-white/5 p-3"><span class="text-slate-400">圈內投票</span><p class="mt-0.5 text-sm font-extrabold text-white">${ko.buyInK} 買 / ${ko.k - ko.buyInK} 沒買</p></div>
+                  <div class="rounded-xl border border-purple-400/30 bg-purple-500/15 p-3 leading-relaxed text-purple-100"><strong>即時解說：</strong>${ko.tip}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (st === 'eval') {
+          const th = simState.threshold;
+          const shift = th - 0.50;
+          const tp = Math.max(90, Math.min(285, Math.round(275 - shift * 260)));
+          const fn = 286 - tp;
+          const fp = Math.max(4, Math.min(360, Math.round(100 - shift * 290)));
+          const tn = 714 - fp;
+          const prec = (tp / Math.max(tp + fp, 1)) * 100;
+          const rec = (tp / 286) * 100;
+          const f1 = (2 * prec * rec) / Math.max(prec + rec, 1e-6);
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-black text-amber-300">Step 5 模擬：調整推薦門檻 (Threshold)，體驗 Precision / Recall 蹺蹺板</h4>
+                <span class="rounded-full bg-amber-500/25 px-3 py-0.5 text-xs font-extrabold text-amber-200">門檻 P ≥ ${Math.round(th * 100)}%</span>
+              </div>
+              <input id="sim-th-slider" type="range" min="0.20" max="0.85" step="0.05" value="${th}" class="w-full accent-amber-400" />
+              <div class="grid grid-cols-4 gap-2 text-center text-xs">
+                <div class="rounded-xl bg-emerald-500/20 p-2.5"><span class="text-emerald-200">TP 命中</span><p class="text-lg font-black">${tp}</p></div>
+                <div class="rounded-xl bg-amber-500/20 p-2.5"><span class="text-amber-200">FP 誤推</span><p class="text-lg font-black">${fp}</p></div>
+                <div class="rounded-xl bg-rose-500/20 p-2.5"><span class="text-rose-200">FN 漏掉</span><p class="text-lg font-black">${fn}</p></div>
+                <div class="rounded-xl bg-white/10 p-2.5"><span class="text-slate-300">TN 略過</span><p class="text-lg font-black">${tn}</p></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="rounded-lg bg-white/5 p-2.5"><span class="text-slate-400">Precision</span><p class="text-base font-black text-teal-300">${prec.toFixed(1)}%</p></div>
+                <div class="rounded-lg bg-white/5 p-2.5"><span class="text-slate-400">Recall</span><p class="text-base font-black text-sky-300">${rec.toFixed(1)}%</p></div>
+                <div class="rounded-lg bg-white/5 p-2.5"><span class="text-slate-400">F1-Score</span><p class="text-base font-black text-purple-300">${f1.toFixed(1)}%</p></div>
+              </div>
+              <div class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-100">
+                <strong>點選解釋：</strong>${th < 0.40 ? '門檻偏低：寧可多推不漏買家（Recall 超高），適合免費站內推薦位。' : th <= 0.60 ? '黃金平衡門檻（對應原 Colab 0.50）：Recall 96.08%、F1 92.5%，遠勝全猜不買的 DummyClassifier！' : '門檻嚴格：只推鐵粉 VIP（Precision 極高），適合要花簡訊費的高成本行銷！'}
+              </div>
+            </div>
+          `;
+        } else {
+          // Stage 6: XAI & FastAPI
+          const rec = c.prob >= Math.round(simState.threshold * 100);
+          simPanelEl.innerHTML = `
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-black text-emerald-300">Step 6 模擬：加碼優惠券看 LIME 處方箋＋FastAPI 即時 JSON</h4>
+                <div class="flex gap-1.5 text-xs">
+                  ${[0, 10, 20].map((v) => `<button type="button" data-sim-coupon="${v}" class="rounded-lg px-2.5 py-1 font-bold ${simState.xaiCoupon === v ? 'bg-emerald-500 text-white' : 'bg-white/10 text-slate-300'}">${v === 0 ? '原折扣' : `加碼 +${v}% 券`}</button>`).join('')}
+                </div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2 text-xs">
+                <div class="rounded-xl bg-white/5 p-3.5 space-y-2">
+                  <p class="font-extrabold text-rose-300">LIME 即時歸因方向</p>
+                  <p class="text-slate-200">• 折扣總計 <strong>${Math.round(c.effDisc * 100)}%</strong> → ${c.effDisc >= 0.25 ? '<span class="text-emerald-300 font-bold">強力正向推力 (+)</span>' : '<span class="text-rose-300 font-bold">偏低成阻力 (-)</span>'}</p>
+                  <p class="text-slate-200">• 價格佔均消比 <strong>${c.ratio.toFixed(2)} 倍</strong> → ${c.ratio <= 1.1 ? '<span class="text-emerald-300 font-bold">極具吸引力 (+)</span>' : '<span class="text-rose-300 font-bold">價格門檻偏高 (-)</span>'}</p>
+                  <p class="text-slate-200">• 購物車加購 <strong>${simState.cartCount} 次</strong> → ${simState.cartCount >= 1 ? '<span class="text-emerald-300 font-bold">高購買意向 (+)</span>' : '<span class="text-rose-300 font-bold">尚未加購 (-)</span>'}</p>
+                </div>
+                <pre class="overflow-x-auto rounded-xl bg-slate-900 p-3.5 font-mono text-[11px] leading-relaxed text-emerald-300 ring-1 ring-white/10">// POST /recommend 回傳
+{
+  "effective_price": ${c.effPrice.toFixed(1)},
+  "price_to_avg_ratio": ${c.ratio.toFixed(3)},
+  "purchase_probability": ${(c.prob / 100).toFixed(2)},
+  "recommend": ${rec},
+  "accuracy_verdict": true
+}</pre>
+              </div>
+              <div class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3.5 text-xs leading-relaxed text-emerald-100">
+                <strong>點選解釋：</strong>點點看右上角「<strong>加碼 +20% 券</strong>」，再切回「預設：猶豫顧客 Pt」，你會親眼看到原本不推薦的顧客因為折扣紅條翻綠，FastAPI 的 <code>recommend</code> 瞬間從 <code>false</code> 翻轉成 <code>true</code>！
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // Bind left sliders & presets
+      ['sl-price', 'sl-disc', 'sl-spend', 'sl-cart'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          simState.itemPrice = Number(document.getElementById('sl-price').value);
+          simState.discountRate = Number(document.getElementById('sl-disc').value);
+          simState.userAvgSpend = Number(document.getElementById('sl-spend').value);
+          simState.cartCount = Number(document.getElementById('sl-cart').value);
+          renderSimLab();
+        });
+      });
+
+      document.querySelectorAll('[data-sim-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = btn.getAttribute('data-sim-preset');
+          simState.xaiCoupon = 0;
+          if (p === 'swagger') { simState.itemPrice = 2500; simState.discountRate = 0.25; simState.userAvgSpend = 2200; simState.cartCount = 2; }
+          else if (p === 'pt') { simState.itemPrice = 2400; simState.discountRate = 0.10; simState.userAvgSpend = 2200; simState.cartCount = 0; }
+          else { simState.itemPrice = 5500; simState.discountRate = 0.30; simState.userAvgSpend = 1400; simState.cartCount = 0; }
+          renderSimLab();
+        });
+      });
+
+      if (simTabsEl) {
+        simTabsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-sim-tab]');
+          if (!b) return;
+          simState.activeStage = Number(b.getAttribute('data-sim-tab'));
+          renderSimLab();
+        });
+      }
+      if (simPrevBtn) simPrevBtn.addEventListener('click', () => { if (simState.activeStage > 0) { simState.activeStage--; renderSimLab(); } });
+      if (simNextBtn) simNextBtn.addEventListener('click', () => { if (simState.activeStage < simStages.length - 1) { simState.activeStage++; renderSimLab(); } });
+
+      if (simPanelEl) {
+        simPanelEl.addEventListener('click', (e) => {
+          const sp = e.target.closest('[data-sim-split]');
+          if (sp) { simState.splitMode = sp.getAttribute('data-sim-split'); renderSimLab(); return; }
+          const pct = e.target.closest('[data-sim-pct]');
+          if (pct) { simState.testPct = Number(pct.getAttribute('data-sim-pct')); renderSimLab(); return; }
+          if (e.target.closest('#sim-scaler-btn')) { simState.useScaler = !simState.useScaler; renderSimLab(); return; }
+          const al = e.target.closest('[data-sim-algo]');
+          if (al) { simState.algoChoice = al.getAttribute('data-sim-algo'); renderSimLab(); return; }
+          const cp = e.target.closest('[data-sim-coupon]');
+          if (cp) { simState.xaiCoupon = Number(cp.getAttribute('data-sim-coupon')); renderSimLab(); return; }
+        });
+        simPanelEl.addEventListener('input', (e) => {
+          if (e.target.id === 'sim-k-slider') { simState.kIndex = Number(e.target.value); renderSimLab(); }
+          if (e.target.id === 'sim-th-slider') { simState.threshold = Number(e.target.value); renderSimLab(); }
+        });
+      }
+      renderSimLab();
+
+      // ---------- Section 3: 5W1H (Card / Table View Toggle + Filter) ----------
+      const w5h1Data = [
+        { key: 'data', label: '1. 資料', analogy: '🍜 餐廳舊點菜單不偷看未來', who: '資料工程師與電商後端', what: '5,000 筆用戶×商品互動表（8 原始特徵＋purchased）', when: '建模最起點，依時間軸切分', where: 'ecommerce_knn_data.csv', why: 'shuffle=False 嚴防資料洩漏', how: 'train_test_split(..., test_size=0.2, shuffle=False)' },
+        { key: 'features', label: '2. 特徵', analogy: '📏 房貸佔月薪幾成＋統一身高尺', who: '資料科學家＋電商專家', what: '3 交叉特徵＋StandardScaler＋OneHotEncoder（15 維）', when: '切分訓練集後（fit 僅限訓練集）', where: 'Scikit-learn ColumnTransformer', why: '防價格 (6,000) 霸凌折扣 (0.3)', how: 'effective_price / price_to_avg_ratio / cart_per_view' },
+        { key: 'algo', label: '3. 演算法', analogy: '🏘️ 問住最近的 19 位老鄰居', who: '機器學習工程師', what: '監督式二元分類 KNeighborsClassifier', when: '確認有 0/1 標籤與中小型表格後', where: 'Scikit-learn 建模階段', why: '非線性捕捉＋可攤出相似顧客清單', how: 'weights="distance", metric="euclidean"' },
+        { key: 'train', label: '4. 訓練', analogy: '🗳️ 找問卷最穩的黃金人數', who: 'ML 工程師自動化調參', what: '記憶 4,000 筆向量並掃描 K=[1..19]', when: '管線規格定案後', where: 'Google Colab 環境', why: '避開 K=1 過擬合與 K 過大欠擬合', how: '網格搜尋鎖定最佳 K=19 (AUC 0.9525)' },
+        { key: 'eval', label: '5. 驗證', analogy: '📝 拒絕閉眼全猜 X 的 71 分陷阱', who: 'ML 工程師＋行銷 PM', what: '對決 DummyClassifier，查多指標', when: '每次調參後、上線前閘門', where: '未來 1,000 筆保留測試集', why: '確保真能排序買家與提升首頁命中率', how: 'AUC>0.75 且贏基準 +0.15 → PASS' },
+        { key: 'xai', label: '6. XAI 與部署', analogy: '🩺 全院健檢＋個人處方＋打包開店', who: '資料科學家＋行銷營運＋後端', what: 'SHAP 全域、LIME 局部＋FastAPI 部署', when: '模型驗收通過後導入營運', where: 'Colab 報告與 FastAPI /recommend', why: '打開黑盒化為促銷，並防 Training-Serving Skew', how: 'K-Means(30) SHAP＋joblib 綁定前處理器' }
+      ];
+      let w5h1View = 'card';
+      let w5h1Filter = 'all';
+      const w5h1PillsEl = document.getElementById('w5h1-filter-pills');
+      const w5h1ContainerEl = document.getElementById('w5h1-container');
+
+      function render5w1h() {
+        document.getElementById('w5h1-view-card').className = w5h1View === 'card' ? 'rounded-lg bg-sky-600 px-3 py-1.5 text-white transition' : 'rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('w5h1-view-table').className = w5h1View === 'table' ? 'rounded-lg bg-sky-600 px-3 py-1.5 text-white transition' : 'rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 transition';
+
+        if (w5h1PillsEl) {
+          const items = [{ key: 'all', label: '全部六階段' }, ...w5h1Data.map((d) => ({ key: d.key, label: d.label }))];
+          w5h1PillsEl.innerHTML = items.map((it) => `
+            <button type="button" data-w5-filter="${it.key}" class="rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              w5h1Filter === it.key ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }">${it.label}</button>
+          `).join('');
+        }
+
+        const list = w5h1Filter === 'all' ? w5h1Data : w5h1Data.filter((d) => d.key === w5h1Filter);
+        if (!w5h1ContainerEl) return;
+
+        if (w5h1View === 'card') {
+          w5h1ContainerEl.innerHTML = `<div class="grid gap-4 md:grid-cols-2">${list.map((d) => `
+            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h3 class="text-base font-black text-slate-900">${d.label}</h3>
+                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">${d.analogy}</span>
+              </div>
+              <dl class="space-y-1.5 text-xs leading-relaxed text-slate-700">
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-sky-700">Who</dt><dd>${d.who}</dd></div>
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-teal-700">What</dt><dd>${d.what}</dd></div>
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-blue-700">When</dt><dd>${d.when}</dd></div>
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-purple-700">Where</dt><dd>${d.where}</dd></div>
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-amber-700">Why</dt><dd>${d.why}</dd></div>
+                <div class="flex gap-2"><dt class="w-14 shrink-0 font-extrabold text-emerald-700">How</dt><dd>${d.how}</dd></div>
+              </dl>
+            </div>
+          `).join('')}</div>`;
+        } else {
+          w5h1ContainerEl.innerHTML = `
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <table class="w-full min-w-[780px] text-left text-xs">
+                <thead class="bg-slate-100 font-extrabold text-slate-700">
+                  <tr><th class="px-3 py-3">階段</th><th class="px-3 py-3">Who</th><th class="px-3 py-3">What</th><th class="px-3 py-3">When</th><th class="px-3 py-3">Where</th><th class="px-3 py-3">Why</th><th class="px-3 py-3">How</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-slate-700">
+                  ${list.map((d) => `<tr class="hover:bg-slate-50"><td class="px-3 py-3 font-black text-slate-900 whitespace-nowrap">${d.label}</td><td class="px-3 py-3">${d.who}</td><td class="px-3 py-3">${d.what}</td><td class="px-3 py-3">${d.when}</td><td class="px-3 py-3">${d.where}</td><td class="px-3 py-3 font-semibold text-amber-900">${d.why}</td><td class="px-3 py-3">${d.how}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+      document.getElementById('w5h1-view-card').addEventListener('click', () => { w5h1View = 'card'; render5w1h(); });
+      document.getElementById('w5h1-view-table').addEventListener('click', () => { w5h1View = 'table'; render5w1h(); });
+      if (w5h1PillsEl) {
+        w5h1PillsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-w5-filter]');
+          if (!b) return;
+          w5h1Filter = b.getAttribute('data-w5-filter');
+          render5w1h();
+        });
+      }
+      document.getElementById('copy-5w1h-btn').addEventListener('click', () => {
+        const list = w5h1Filter === 'all' ? w5h1Data : w5h1Data.filter((d) => d.key === w5h1Filter);
+        const txt = list.map((d) => `【${d.label}】${d.analogy}\nWho:${d.who} | What:${d.what} | Why:${d.why} | How:${d.how}`).join('\n\n');
+        copyText(txt, '已複製 5W1H 筆記');
+      });
+      render5w1h();
+
+      // ---------- Section 4: Charts + Interactive Confusion Matrix + Pt/Swagger ----------
+      function initCharts() {
+        if (typeof Chart === 'undefined') return;
+        const kCtx = document.getElementById('kCurveChart');
+        if (kCtx) {
+          new Chart(kCtx, {
+            type: 'line',
+            data: {
+              labels: ['K=1', 'K=3', 'K=5', 'K=7', 'K=9', 'K=11', 'K=15', 'K=19 ★'],
+              datasets: [
+                { label: 'KNN 測試集 ROC-AUC', data: [0.79, 0.878, 0.912, 0.929, 0.938, 0.944, 0.949, 0.9525], borderColor: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)', borderWidth: 3, tension: 0.3, fill: true, pointRadius: [5, 4, 4, 5, 4, 4, 4, 8], pointBackgroundColor: ['#e11d48', '#0284c7', '#0284c7', '#0d9488', '#0284c7', '#0284c7', '#0284c7', '#10b981'] },
+                { label: '驗收門檻 (0.75)', data: [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75], borderColor: '#f59e0b', borderDash: [6, 4], borderWidth: 2, pointRadius: 0 },
+                { label: 'Naive Baseline (0.50)', data: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], borderColor: '#94a3b8', borderDash: [3, 3], borderWidth: 1.5, pointRadius: 0 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { min: 0.45, max: 1.0 } } }
+          });
+        }
+        const sCtx = document.getElementById('shapChart');
+        if (sCtx) {
+          new Chart(sCtx, {
+            type: 'bar',
+            data: {
+              labels: ['add_to_cart_count (加購次數)', 'price_to_avg_ratio (價格佔均消比★)', 'discount_rate (折扣率)', 'view_count_7d (7天瀏覽)', 'user_avg_spend (用戶均消)', 'item_price (原始價格)'],
+              datasets: [{ label: 'mean |SHAP|', data: [0.122, 0.098, 0.062, 0.041, 0.029, 0.008], backgroundColor: ['#0284c7', '#0d9488', '#f59e0b', '#64748b', '#94a3b8', '#cbd5e1'], borderRadius: 6 }]
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 0.14 } } }
+          });
+        }
+      }
+
+      // Interactive Confusion Matrix
+      const cmInfo = {
+        tp: { title: 'TP 真陽性 = 275 筆（精準推薦並成交！）', cost: '直接貢獻電商營收！全場 286 位真實買家中，KNN 抓出了 275 位，Recall 高達 96.08%。', analogy: '🎯 生活比喻：店員精準推薦你剛好想買的外套，你開心結帳！' },
+        tn: { title: 'TN 真陰性 = 614 筆（正確略過不打擾）', cost: '省下推播與首頁版位成本，不惹厭沒興趣的過路客。', analogy: '🤫 生活比喻：看出路人只是吹冷氣逛逛，不強行推銷惹人厭。' },
+        fp: { title: 'FP 偽陽性 = 100 筆（誤推給不會買的人）', cost: '現場代價：浪費部分廣告曝光或推播額度（若採高成本簡訊，可調高 Threshold 壓低此格）。', analogy: '📢 生活比喻：把特價傳單塞給沒興趣的路人，浪費一點印刷費。' },
+        fn: { title: 'FN 偽陰性 = 11 筆（漏掉原本會買的客人）', cost: '現場代價：錯失潛在訂單機會！本案僅漏掉 11 筆，代表幾乎沒放跑買家。', analogy: '💸 生活比喻：客人其實想買但店員沒主動介紹，結果空手離開。' }
+      };
+      const cmBoxEl = document.getElementById('cm-detail-box');
+      function renderCm(cell) {
+        document.querySelectorAll('.cm-btn').forEach((b) => {
+          b.classList.toggle('ring-4', b.getAttribute('data-cm-cell') === cell);
+          b.classList.toggle('ring-sky-300', b.getAttribute('data-cm-cell') === cell);
+        });
+        const d = cmInfo[cell];
+        if (cmBoxEl && d) {
+          cmBoxEl.innerHTML = `
+            <h4 class="text-base font-black text-slate-900">${d.title}</h4>
+            <p class="mt-2 text-sm leading-relaxed text-slate-700"><strong>電商現場代價：</strong>${d.cost}</p>
+            <p class="mt-3 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">${d.analogy}</p>
+          `;
+        }
+      }
+      document.querySelectorAll('.cm-btn').forEach((b) => b.addEventListener('click', () => renderCm(b.getAttribute('data-cm-cell'))));
+      renderCm('tp');
+
+      // Pt vs Swagger Case Switcher
+      const casePanelEl = document.getElementById('case-diagnosis-panel');
+      const casePtBtn = document.getElementById('case-pt-btn');
+      const caseSwBtn = document.getElementById('case-swagger-btn');
+      function renderCase(mode) {
+        if (!casePanelEl) return;
+        if (mode === 'pt') {
+          casePtBtn.className = 'rounded-lg bg-white px-3.5 py-2 text-sky-700 shadow-xs';
+          caseSwBtn.className = 'rounded-lg px-3.5 py-2 text-slate-600 hover:text-slate-900';
+          let dots = '';
+          for (let i = 0; i < 19; i++) {
+            const b = i < 7;
+            dots += `<span class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${b ? 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300' : 'bg-rose-100 text-rose-800 ring-1 ring-rose-300'}">${b ? '買' : '沒'}</span>`;
+          }
+          casePanelEl.innerHTML = `
+            <div class="grid gap-5 lg:grid-cols-2">
+              <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div class="flex justify-between items-center text-xs"><span class="font-extrabold text-slate-700">19 位最近鄰居投票盤</span><span class="rounded-full bg-rose-100 px-2.5 py-0.5 font-extrabold text-rose-700">34.99% 不推薦</span></div>
+                <div class="flex flex-wrap gap-1.5">${dots}</div>
+                <p class="text-xs text-slate-600">7 位購買 / 12 位未購買；最近鄰居 #0 距離 <code>0.7050</code>（3C家電、折扣 0.1、加購 0、未買）→ 距離加權 <strong>34.99%</strong>。</p>
+              </div>
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 text-xs">
+                <p class="font-extrabold text-slate-800">LIME 紅綠拔河（為何偏低？）</p>
+                <div class="flex justify-between font-bold text-rose-700"><span>低折扣率 (discount_rate)</span><span>-0.1245</span></div>
+                <div class="h-2 rounded-full bg-slate-100"><div class="h-full rounded-full bg-rose-500" style="width:82%"></div></div>
+                <div class="flex justify-between font-bold text-rose-700"><span>低瀏覽 (view_count_7d) / 未加購</span><span>-0.0710 / -0.0504</span></div>
+                <div class="h-2 rounded-full bg-slate-100"><div class="h-full rounded-full bg-rose-400" style="width:48%"></div></div>
+                <div class="flex justify-between font-bold text-emerald-700"><span>價格比合理 (price_to_avg_ratio)</span><span>+0.0970</span></div>
+                <div class="h-2 rounded-full bg-slate-100"><div class="h-full rounded-full bg-emerald-500" style="width:65%"></div></div>
+                <p class="rounded-xl bg-amber-50 p-2.5 text-amber-900 ring-1 ring-amber-200"><strong>💡 營運處方：</strong>客人買得起但缺折扣臨門一腳 → 自動發放「限時 8 折優惠券」！</p>
+              </div>
+            </div>
+          `;
+        } else {
+          caseSwBtn.className = 'rounded-lg bg-white px-3.5 py-2 text-emerald-700 shadow-xs';
+          casePtBtn.className = 'rounded-lg px-3.5 py-2 text-slate-600 hover:text-slate-900';
+          casePanelEl.innerHTML = `
+            <div class="grid gap-5 lg:grid-cols-2 text-xs">
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2">
+                <p class="font-extrabold text-emerald-900">FastAPI Swagger 真實測試輸入</p>
+                <p class="text-slate-700">品類 <strong>3C家電</strong>｜原價 <strong>$2,500</strong>｜折扣 <strong>25% OFF</strong>｜均消 <strong>$2,200</strong>｜瀏覽 <strong>6 次</strong>｜加購 <strong>2 次</strong></p>
+                <p class="text-emerald-900">API 自動算出 <code>effective_price = 1,875</code>、<code>price_to_avg_ratio = 0.852</code>（低於均消超划算！），並呼叫原版 <code>preprocessor.transform()</code>。</p>
+              </div>
+              <pre class="overflow-x-auto rounded-2xl bg-slate-900 p-4 font-mono text-emerald-300">{
+  "purchase_probability": 1.0,
+  "recommend": true,
+  "nearest_avg_distance": 1.4217,
+  "accuracy_verdict": true
+}</pre>
+            </div>
+          `;
+        }
+      }
+      casePtBtn.addEventListener('click', () => renderCase('pt'));
+      caseSwBtn.addEventListener('click', () => renderCase('swagger'));
+      renderCase('pt');
+
+      // ---------- Section 5: Cross-Domain Mapper + Dark Checklist ----------
+      const scenarios = [
+        { label: '🛒 電商推薦（原案）', cards: ['時間切分 80/20 (shuffle=False)', 'price_to_avg_ratio + cart_per_view + StandardScaler', 'KNN (K=19, weights="distance")', 'ROC-AUC 0.9525 / Precision@10 = 100%', 'LIME 抓出低折扣 → 發限時 8 折券', 'Joblib 打包 + FastAPI /recommend'] },
+        { label: '📱 訂閱流失預警', cards: ['依合約月份排序切分（前 10 月訓 / 後 2 月測）', '「本月登入÷過去均登入」＋客服申訴率＋StandardScaler', 'KNN / LightGBM 二元分類（流失=1）', '重視 Recall（不漏 VIP）與 Precision@Top50', 'LIME 找出退訂主因 → 客服對症續約優惠', '排程 API 每日推播高風險名單至 CRM'] },
+        { label: '🏦 銀行信用違約', cards: ['依帳單年月切分（防景氣循環洩漏）', '額度使用率（消費÷額度）＋還款延遲斜率＋StandardScaler', 'KNN / XGBoost（搭配類別權重處理不平衡）', '絕不單看 Accuracy，必看 ROC-AUC 與 PR-AUC', 'SHAP 稽核無歧視欄位，LIME 向申貸人交代拒件原因', '打包進核貸微服務＋異常距離人工覆核'] },
+        { label: '🏭 工廠機台異常', cards: ['依感測器時間軸嚴格切分（過去週次訓 / 本週測）', '振動÷正常基線比＋溫度斜率＋StandardScaler', '有故障標籤用 KNN；無故障標籤改用 Isolation Forest', '漏報停機代價高 → 優先拉高 Recall 與緩衝區監控', 'LIME 指認軸承高頻異常 → 現場工程師直接換零件', '邊緣端 FastAPI + 距離漂移自動告警'] }
+      ];
+      let activeScIdx = 0;
+      const scTabsEl = document.getElementById('scenario-tabs');
+      const scCardEl = document.getElementById('scenario-card');
+      const scTitles = ['1. 資料與切分', '2. 特徵與標準化', '3. 演算法選型', '4. 驗證指標', '5. XAI 落地行動', '6. 上線部署'];
+      function renderScenarios() {
+        if (scTabsEl) {
+          scTabsEl.innerHTML = scenarios.map((s, i) => `<button type="button" data-sc="${i}" class="rounded-xl px-3.5 py-2 text-xs font-bold transition ${i === activeScIdx ? 'bg-purple-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${s.label}</button>`).join('');
+        }
+        if (scCardEl) {
+          scCardEl.innerHTML = `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">${scenarios[activeScIdx].cards.map((txt, idx) => `
+            <div class="rounded-2xl border border-purple-100 bg-purple-50/40 p-4">
+              <p class="font-extrabold text-purple-800">${scTitles[idx]}</p>
+              <p class="mt-1.5 leading-relaxed text-slate-700">${txt}</p>
+            </div>
+          `).join('')}</div>`;
+        }
+      }
+      if (scTabsEl) scTabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-sc]'); if (b) { activeScIdx = Number(b.getAttribute('data-sc')); renderScenarios(); } });
+      renderScenarios();
+
+      // Dark Checklist
+      const chkItems = [
+        '確認預測目標 y 與標籤乾淨度（有標籤→監督式分類）',
+        '檢查時間軸並用 shuffle=False 切分，fit 嚴禁碰測試集',
+        '先造商業比例交叉特徵，距離模型強制 StandardScaler',
+        '先跑 DummyClassifier 無腦基準線，拒掉 Accuracy 幻覺',
+        '用驗證曲線找最佳 K，並用 SHAP/LIME 檢查商業合理性',
+        '把前處理器與模型打包進同一個 joblib，監控上線漂移'
+      ];
+      let chkState = [false, false, false, false, false, false];
+      try { const sv = JSON.parse(localStorage.getItem('knn_align_chk_v1')); if (Array.isArray(sv) && sv.length === 6) chkState = sv; } catch (e) {}
+      const chkEl = document.getElementById('transfer-checklist');
+      function renderChk() {
+        const cnt = chkState.filter(Boolean).length;
+        document.getElementById('checklist-progress-text').textContent = `${cnt} / 6 完成`;
+        document.getElementById('checklist-bar').style.width = `${Math.round((cnt / 6) * 100)}%`;
+        if (chkEl) {
+          chkEl.innerHTML = chkItems.map((t, i) => `
+            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-xs transition ${chkState[i] ? 'border-emerald-400/50 bg-emerald-500/15' : 'border-white/10 bg-white/5 hover:bg-white/10'}">
+              <input type="checkbox" data-chk="${i}" ${chkState[i] ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded accent-emerald-400" />
+              <span class="${chkState[i] ? 'text-emerald-200 line-through' : 'text-slate-100'} font-medium">${i + 1}. ${t}</span>
+            </label>
+          `).join('');
+        }
+      }
+      if (chkEl) {
+        chkEl.addEventListener('change', (e) => {
+          const cb = e.target.closest('[data-chk]');
+          if (!cb) return;
+          chkState[Number(cb.getAttribute('data-chk'))] = cb.checked;
+          try { localStorage.setItem('knn_align_chk_v1', JSON.stringify(chkState)); } catch (err) {}
+          renderChk();
+        });
+      }
+      document.getElementById('checklist-reset-btn').addEventListener('click', () => {
+        chkState = [false, false, false, false, false, false];
+        try { localStorage.removeItem('knn_align_chk_v1'); } catch (e) {}
+        renderChk();
+      });
+      renderChk();
+
+      // ---------- Section 6: iPAS 50 Items + 6-Stage Flowchart + Accordion SVG Diagrams ----------
+      const ipasStages = [
+        { key: 'data', title: 'Step 1｜資料收集與清理', label: '1. 資料收集與時間防洩漏切分', color: 'border-sky-300 bg-sky-50/50' },
+        { key: 'features', title: 'Step 2｜特徵工程與數學', label: '2. 交叉特徵工程與標準化數學', color: 'border-teal-300 bg-teal-50/50' },
+        { key: 'algo', title: 'Step 3｜演算法與 AI 類型', label: '3. 演算法選型與數學', color: 'border-blue-300 bg-blue-50/50' },
+        { key: 'train', title: 'Step 4｜訓練調參與規模', label: '4. K 值網格訓練與規模權衡', color: 'border-purple-300 bg-purple-50/50' },
+        { key: 'eval', title: 'Step 5｜驗證評估與視覺化', label: '5. 基準線驗證與混淆矩陣判讀', color: 'border-amber-300 bg-amber-50/50' },
+        { key: 'xai', title: 'Step 6｜XAI、部署與治理', label: '6. SHAP/LIME 可解釋、FastAPI 部署與治理', color: 'border-emerald-300 bg-emerald-50/50' }
+      ];
+
+      const stageMetaByKey = {};
+      ipasStages.forEach((s) => { stageMetaByKey[s.key] = s; });
+
+      const linkLabelMap = {
+        '#sec-topview': '回 Section 1 全景導讀與流程圖',
+        '#step-1': '回 Section 2 Step 1 資料切分',
+        '#step-2': '回 Section 2 Step 2 特徵工程',
+        '#step-3': '回 Section 2 Step 3 演算法選型',
+        '#step-4': '回 Section 2 Step 4 訓練調參',
+        '#step-5': '回 Section 2 Step 5 驗證評估',
+        '#step-6': '回 Section 2 Step 6 XAI 與 API',
+        '#sec-sim': '前往深色六階段互動模擬實驗室',
+        '#sec-5w1h': '回 Section 3 5W1H 全解析',
+        '#sec-results': '回 Section 4 結果判讀與混淆矩陣',
+        '#sec-transfer': '回 Section 5 跨領域遷移套用'
+      };
+
+      const ipasData = [
+        // ===== 初級 科目一 (9) =====
+        { id: 'L11101', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '1. 人工智慧概念', item: 'AI 的定義與分類', level: 'core', stage: 'algo', svgType: 'venn', link: '#step-3',
+          focus: '本案定位：弱 AI × 監督式二元分類（KNN）',
+          origRef: '對應原網頁第 0 節演算法決策地圖、第 1 節規格表與本頁 Section 2 Step 3。',
+          analogy: '把 AI 想成「整個交通工具家族」，機器學習是其中的「汽車」，而本案的監督式 KNN 分類就像配備「歷史老司機導航」的導購專車，專攻判斷顧客買或不買。',
+          concept: '釐清人工智慧（AI）、機器學習（ML）與深度學習（DL）的階層包含關係，並區分專攻單一任務的「弱 AI（ANI）」與通用 AI（AGI），以及監督式／非監督式／強化學習差異。',
+          mapping: '本案屬於弱 AI 中的「監督式機器學習（二元分類）」，因資料含明確購買標籤（purchased=0/1），以距離加權 KNN 專攻電商下單機率預測。',
+          tip: '初級必考題：AI ⊃ 機器學習 ⊃ 深度學習之包含關係，以及弱 AI（現今所有商用系統）與強 AI 的本質差異；看到「有標準答案標籤」必選監督式！' },
+        { id: 'L11102', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '1. 人工智慧概念', item: 'AI 治理概念', level: 'core', stage: 'xai', svgType: 'shield', link: '#step-6',
+          focus: '可信賴 AI：自動化驗收閘門＋SHAP/LIME 透明化',
+          origRef: '對應原網頁第 4 節 XAI 與第 5 節 accuracy_verdict 驗收機制，及本頁 Section 2 Step 6。',
+          analogy: '就像醫院開藥不能只說「吃就對了」，必須附上檢驗報告（驗收指標）與診斷書（SHAP/LIME），確保每個決定都能被檢驗與負責。',
+          concept: '建立負責任與可信賴 AI 的治理框架，涵蓋透明性、可解釋性、公平性、可課責性與上線品質稽核機制。',
+          mapping: '本案在驗證階段寫入自動化品質閘門（accuracy_verdict = PASS），並用 SHAP 全站透明化＋LIME 個案說明理由，杜絕黑盒亂推商品。',
+          tip: '易錯陷阱：AI 治理不只是法律條文，還包含工程端的「可解釋性（XAI）」與「上線前自動化驗收門檻」。' },
+        { id: 'L11201', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '2. 資料處理與分析概念', item: '資料基本概念與來源', level: 'core', stage: 'data', svgType: 'split', link: '#step-1',
+          focus: '5,000 筆「用戶 × 商品」結構化互動資料表',
+          origRef: '對應原網頁第 3 節 ecommerce_knn_data.csv 生成與本頁 Section 2 Step 1。',
+          analogy: '像開餐廳前先把收銀機點菜單整理成「誰在幾點點了哪道菜、當時打幾折」的整齊 Excel 帳本，才能做後續分析。',
+          concept: '區分結構化（表格數值／類別）、半結構化（JSON/XML）與非結構化資料（圖文音訊），並確認資料來源與建模顆粒度。',
+          mapping: '本專案整合 500 位用戶消費力、200 件商品價格與點擊加購日誌，組成 5,000 筆結構化表格（8 原始特徵＋purchased 標籤）。',
+          tip: '考點速記：CSV／資料庫表格屬結構化資料；建模前必須對齊顆粒度（本案為「人 × 商品」單次互動）。' },
+        { id: 'L11202', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '2. 資料處理與分析概念', item: '資料整理與分析流程', level: 'core', stage: 'features', svgType: 'scale', link: '#step-2',
+          focus: '防洩漏切分 → 3 交叉特徵 → StandardScaler → OneHot',
+          origRef: '對應原網頁第 3 節 ColumnTransformer 管線與本頁 Section 2 Step 2、模擬實驗室 Step 2。',
+          analogy: '做菜前要先洗菜、切菜、統一度量衡（公克不要跟湯匙混算），最後才能下鍋炒出穩定美味。',
+          concept: '掌握資料清理、切分、特徵衍生、數值標準化與類別編碼的標準順序，避免前處理階段引入資料洩漏。',
+          mapping: '本案先依 timestamp 切分，再造 3 個商業交叉特徵，對 10 數值欄做 StandardScaler、5 品類做 OneHotEncoder，輸出 15 維標準向量。',
+          tip: '最高頻易錯陷阱：StandardScaler 必須先切分資料再對「訓練集」fit，測試集只能 transform，絕不可全資料一起 fit_transform！' },
+        { id: 'L11203', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '2. 資料處理與分析概念', item: '資料隱私與安全', level: 'ext', stage: 'xai', svgType: 'shield', link: '#sec-sim',
+          focus: '匿名 ID 去識別化＋API 最小化特徵輸入',
+          origRef: '對應原網頁第 3 節匿名 ID（1001–1500）與第 6 節 FastAPI Pydantic 欄位設計。',
+          analogy: '就像體檢報告送去統計分析時，只保留「病歷編號 #1001」與生理數值，把真實姓名、身分證和電話全部遮蔽。',
+          concept: '遵守個資法規與資料最小化原則，透過匿名化／去識別化與權限控管降低個資外洩衝擊。',
+          mapping: '本專案全程以 user_id 1001–1500 取代真實會員個資，FastAPI /recommend 亦僅收取推論必需的 8 個行為與價格欄位。',
+          tip: '考點速記：建模前移除 PII（個人識別資訊）是基本防線，且只蒐集與任務直接相關的最小必要欄位。' },
+        { id: 'L11301', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '3. 機器學習概念', item: '機器學習基本原理', level: 'core', stage: 'train', svgType: 'kcurve', link: '#step-4',
+          focus: '過擬合 (K=1) → 黃金平衡 (K=19) → 欠擬合 (K 過大)',
+          origRef: '對應原網頁第 4 節 K 值網格搜尋與本頁 Section 2 Step 4、模擬實驗室 Step 4。',
+          analogy: '死背考古題每一個錯字導致大考翻車叫「過擬合」；書完全沒讀只憑感覺亂猜叫「欠擬合」；融會貫通舉一反三才是最佳泛化。',
+          concept: '理解訓練集與測試集分工、模型泛化能力（Generalization），以及過擬合（Overfitting）與欠擬合（Underfitting）的成因與判別。',
+          mapping: '本案 K=1 時過度貼合單一雜訊點（AUC 僅 0.79，過擬合）；掃描選出 K=19 達黃金平衡（AUC 0.9525）；若 K 設 99 則退化成欠擬合。',
+          tip: '易錯陷阱：訓練分數極高但測試分數掉很多＝過擬合；訓練跟測試分數都很低＝欠擬合！' },
+        { id: 'L11302', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '3. 機器學習概念', item: '常見的機器學習模型', level: 'core', stage: 'algo', svgType: 'algo', link: '#step-3',
+          focus: 'KNN 距離加權 vs 樹模型（XGBoost/RF）與 K-Means',
+          origRef: '對應原網頁第 1 節 KNN vs 樹模型對照表、第 4 節 K-Means 背景壓縮與本頁 Step 3。',
+          analogy: 'KNN 是「問附近 19 位鄰居意見」，樹模型是「照是非題流程表一路分流」，K-Means 則是「把全站客人先分成 30 桌代表」。',
+          concept: '認識分類（KNN、決策樹、隨機森林、XGBoost、邏輯迴歸）與分群（K-Means）等經典演算法的核心原理與資料需求。',
+          mapping: '本案主用距離加權 KNN，於 Step 3 詳細對比 XGBoost/RF 的縮放需求與速度，並在 SHAP 階段搭配 K-Means(30) 壓縮背景樣本。',
+          tip: '必背對照：距離型模型（KNN、SVM、K-Means）必做標準化；樹狀模型（決策樹、RF、XGBoost）不需標準化！' },
+        { id: 'L11401', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '4. 鑑別式 AI 與生成式 AI 概念', item: '鑑別式 AI 與生成式 AI 的基本原理', level: 'core', stage: 'algo', svgType: 'venn', link: '#sec-topview',
+          focus: '本案 KNN 屬「鑑別式 AI」：估計條件購買機率 P(Buy|X)',
+          origRef: '對應原網頁第 0 節問題定位與本頁 Section 1 全景導讀。',
+          analogy: '鑑別式 AI 像「美食評審」專門打分數判好不好吃（買/不買）；生成式 AI 像「創意主廚」專門寫新食譜、畫新菜單。',
+          concept: '鑑別式 AI 學習決策邊界與條件機率 P(Y|X) 以執行分類／預測；生成式 AI 學習資料聯合分佈 P(X,Y) 以創造全新文本、圖像或影音。',
+          mapping: '本專案 KNN 透過 19 位鄰居計算顧客下單條件機率（如 Pt 的 34.99%），屬於最典型的鑑別式 AI 應用。',
+          tip: '秒殺口訣：預測「會不會、是不是、多少錢」＝鑑別式；創造「文章、圖片、程式碼」＝生成式。' },
+        { id: 'L11402', tier: '初級', group: '科目一', subj: 'L11 人工智慧基礎概論', chapter: '4. 鑑別式 AI 與生成式 AI 概念', item: '鑑別式 AI 與生成式 AI 的整合應用', level: 'ext', stage: 'xai', svgType: 'xai', link: '#sec-results',
+          focus: 'KNN+LIME 精準診斷 → 交由 LLM 生成專屬 8 折推播文案',
+          origRef: '對應原網頁第 4 節 LIME 處方建議與本頁 Section 4 單筆個案判讀。',
+          analogy: '先由專業分析師（鑑別式 KNN+LIME）找出客人為何猶豫，再交給金牌文案師（生成式 LLM）量身寫出打動人心的優惠通知！',
+          concept: '結合鑑別式模型的精準量化決策與生成式模型的自然語言表達力，打造端到端自動化商業工作流。',
+          mapping: '本案 LIME 抓出猶豫顧客 Pt 最大阻力是低折扣（-0.1245），實務上可把這份 JSON 診斷直接餵給 LLM，自動生成個人化 8 折限時推播。',
+          tip: '企業最常見整合模式：鑑別式負責「算準推給誰、缺什麼」，生成式負責「寫出怎麼說」。' },
+
+        // ===== 初級 科目二 (7) =====
+        { id: 'L12101', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '1. No code / Low code 概念', item: 'No Code / Low Code 的基本概念', level: 'concept', stage: 'train', svgType: 'algo', link: '#sec-5w1h',
+          focus: 'High-Code Python 管線 vs No-Code AutoML 平台對照',
+          origRef: '對應原網頁 Colab Python 全流程與本頁 Section 3 5W1H 拆解。',
+          analogy: 'No-Code 像買現成調理包微波加熱就能吃（快、門檻低）；本案 Python 寫程式像大廚自己調醬料控火候（彈性與精準度最高）。',
+          concept: '了解無程式碼／低程式碼平台如何以視覺化拖拉介面降低開發門檻，加速非工程人員建立原型與自動化流程。',
+          mapping: '本案採 Python + Scikit-learn + FastAPI 全程式碼開發，透過對照讓讀者明白何時該用 No-Code 快速試水溫、何時該寫程式深度客製。',
+          tip: '考點速記：No-Code 主打低門檻與快速上線原型（MVP），並非要完全取代工程師。' },
+        { id: 'L12102', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '1. No code / Low code 概念', item: 'No Code / Low Code 的優勢與限制', level: 'concept', stage: 'train', svgType: 'algo', link: '#step-2',
+          focus: '客製交叉特徵、防洩漏切分與獨立微服務凸顯 Low-Code 邊界',
+          origRef: '對應原網頁第 3 節自訂交叉特徵、第 6 節 FastAPI 部署與本頁 Step 2。',
+          analogy: '套版網站 10 分鐘就能開張，但當你要自訂「特殊折扣比例公式＋防偷看時間切分＋私有 API 串接」時，就必須回歸手寫程式。',
+          concept: '評估 No-Code/Low-Code 的優勢（省時省力）與限制（客製化受限、平台鎖定 Vendor Lock-in、資安合規與效能瓶頸）。',
+          mapping: '本專案需精準自訂 3 個商業交叉特徵、強制 shuffle=False 並打包為獨立 FastAPI 微服務，正好說明複雜商用 ML 仍需 High-Code 掌控底層。',
+          tip: '易錯陷阱：No-Code 並非萬能——遇到「高度客製特徵、私有化部署、高併發效能調校」即為其主要限制。' },
+        { id: 'L12201', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '2. 生成式 AI 應用領域與工具使用', item: '生成式 AI 應用領域與常見工具', level: 'concept', stage: 'xai', svgType: 'xai', link: '#sec-transfer',
+          focus: '運用程式輔助與行銷生成工具加速 Colab 實作與營運落地',
+          origRef: '對應原網頁 Colab 實戰與本頁 Section 5 跨領域遷移應用。',
+          analogy: '把生成式 AI 當成 24 小時待命的「程式副駕＋行銷文案助手」，幫你快速產出樣板程式與多版本優惠通知。',
+          concept: '認識文本生成、程式開發輔助、數據摘要與行銷素材等常見生成式 AI 工具與實務應用場景。',
+          mapping: '開發本專案時可請 LLM 輔助撰寫 Pandas 聚合、Pydantic Schema 與 Swagger 測試案例，營運端則搭配 LLM 產出個人化促銷文案。',
+          tip: '實務心法：讓生成式 AI 處理重複樣板碼，把人類時間留給商業問題定義與特徵設計。' },
+        { id: 'L12202', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '2. 生成式 AI 應用領域與工具使用', item: '如何善用生成式 AI 工具', level: 'concept', stage: 'xai', svgType: 'shield', link: '#sec-transfer',
+          focus: '以 6 步自檢清單作為審查 AI 產出程式碼的 Human-in-the-Loop 防線',
+          origRef: '對應本頁 Section 5 深色「新專案啟動自檢清單」。',
+          analogy: '就像機長不能把飛機完全交給自動駕駛睡大覺，你必須懂飛航儀表（防洩漏、標準化、Baseline）才能當稱職的審查官！',
+          concept: '掌握結構化提示工程（Prompt Engineering）、明確約束條件，以及人工驗證審查（Human-in-the-Loop）原則。',
+          mapping: '本頁第 5 區 6 步清單正是下 Prompt 與驗收 AI 程式碼的黃金標準：檢查有沒有漏掉 shuffle=False、StandardScaler 與 Baseline 對照！',
+          tip: '考點速記：善用生成式 AI 的前提是「人要具備驗證與糾錯能力」，不可盲目複製貼上。' },
+        { id: 'L12301', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '3. 生成式 AI 導入評估規劃', item: '生成式 AI 導入評估', level: 'ext', stage: 'eval', svgType: 'eval', link: '#sec-results',
+          focus: '先訂無腦基準線與 Precision@10 商業指標再評估導入價值',
+          origRef: '對應原網頁第 4 節 DummyClassifier 對照與本頁 Section 4 結果判讀。',
+          analogy: '花大錢請新顧問前，總得先算清楚他帶來的業績有沒有比「原本閉眼亂猜」還高，才決定要不要簽約！',
+          concept: '導入任何 AI 方案前，須盤點業務痛點、資料就緒度、量化評估基準（Baseline）與預期投資報酬（ROI）。',
+          mapping: '本案示範最嚴謹的導入評估：不只看 Accuracy，更驗證超越基準線 +0.4525 AUC 與首頁前 10 位 100% 命中率的具體營收價值。',
+          tip: '導入評估鐵律：沒有 Baseline 就無法衡量 AI 真正的淨貢獻！' },
+        { id: 'L12302', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '3. 生成式 AI 導入評估規劃', item: '生成式 AI 導入規劃', level: 'ext', stage: 'xai', svgType: 'shield', link: '#sec-topview',
+          focus: '從 Colab PoC → Joblib 封裝 → FastAPI 試點的端到端導入路線',
+          origRef: '對應原網頁第 2 節 5 大管線與第 5–8 節 FastAPI 上線部署。',
+          analogy: '開連鎖店一定先在中央廚房試菜（PoC）、寫標準食譜（Joblib）、開一間試營運門市（FastAPI + Tunnel），確認沒問題才全面展店。',
+          concept: '制定從概念驗證（PoC）、小規模試點（Pilot）、系統整合部署到後續維運迭代的分階段導入藍圖。',
+          mapping: '本案完整走完 Colab 原型驗證 → Joblib 版本打包 → FastAPI 微服務 → Swagger 實測 → Cloudflare Tunnel 對外試點。',
+          tip: '考點速記：完整的 AI 導入規劃必須涵蓋「PoC 驗證 → 系統整合 → 上線監控與維護」。' },
+        { id: 'L12303', tier: '初級', group: '科目二', subj: 'L12 生成式 AI 應用與規劃', chapter: '3. 生成式 AI 導入評估規劃', item: '生成式 AI 風險管理', level: 'ext', stage: 'xai', svgType: 'shield', link: '#sec-results',
+          focus: '防洩漏、防偏移、防黑盒、防百萬筆延遲的四大風險控管',
+          origRef: '對應本頁 Section 4「老司機 4 個警覺」與原網頁第 8 節擴充提醒。',
+          analogy: '車子跑得快更要裝安全氣囊與胎壓偵測器，才不會開到一半爆胎失控！',
+          concept: '識別 AI 專案的技術、資料、效能與合規風險，並事先建立預防措施與異常回退（Fallback）機制。',
+          mapping: '本案針對 4 大風險皆有解法：時間切分防洩漏、Joblib 綁縮放器防偏移、SHAP/LIME 防黑盒、百萬筆切換 FAISS 防推論逾時。',
+          tip: '易錯陷阱：AI 風險管理不只是個資合規，更包含「資料漂移（Data Drift）」與「系統效能瓶頸」！' },
+
+        // ===== 中級 L21 (9) =====
+        { id: 'L21101', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L211 AI 相關技術應用', item: 'L21101 自然語言處理技術與應用', level: 'concept', stage: 'algo', svgType: 'venn', link: '#sec-transfer',
+          focus: '延伸結合：把商品評論 NLP 情緒分數拼入 KNN 特徵向量',
+          origRef: '對應原網頁第 3 節結構化特徵與本頁 Section 5 延伸套用思維。',
+          analogy: '買東西除了看價格和折扣，也會滑一下「買家五星評論」；NLP 就是幫 AI 讀懂評論好壞並換算成分數。',
+          concept: '運用斷詞、詞嵌入（Embedding）、情緒分析與語意檢索等 NLP 技術，將非結構化文本轉為可供模型運算的數值向量。',
+          mapping: '本案目前使用 8 個結構化電商欄位；延伸實作可將商品評論文字轉成情緒分數或文字 Embedding 拼入特徵，與 KNN 距離無縫結合。',
+          tip: '中級整合考點：文字轉成 Embedding 向量後，一樣能用本案的歐氏距離或餘弦相似度做最近鄰檢索！' },
+        { id: 'L21102', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L211 AI 相關技術應用', item: 'L21102 電腦視覺技術與應用', level: 'concept', stage: 'algo', svgType: 'venn', link: '#step-3',
+          focus: '延伸結合：商品主圖特徵向量＋FAISS 實現以圖搜圖推薦',
+          origRef: '對應原網頁第 8 節 FAISS 近似最近鄰概念與本頁 Step 3。',
+          analogy: '在網拍看到一件超好看的外套，拍張照讓視覺模型抽出外型特徵，再用本案的「找最近鄰居」找出全站最像的 19 件同款！',
+          concept: '運用 CNN / Vision Transformer 抽取影像特徵，應用於物件偵測、瑕疵辨識與視覺相似商品檢索。',
+          mapping: '電商視覺推薦即是以 CV 模型抽取商品圖片向量，再沿用本案介紹的「最近鄰距離檢索＋FAISS」完成大規模以圖搜圖。',
+          tip: '考點速記：影像 Embedding ＋ FAISS 近似最近鄰＝現代電商以圖搜圖的核心架構。' },
+        { id: 'L21103', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L211 AI 相關技術應用', item: 'L21103 生成式 AI 技術與應用', level: 'concept', stage: 'xai', svgType: 'xai', link: '#sec-sim',
+          focus: '雙引擎電商：KNN 算精準排序＋LLM 依 LIME 寫個人化推播',
+          origRef: '對應原網頁第 4 節 LIME 解釋與本頁深色模擬實驗室 Step 6。',
+          analogy: 'KNN 是冷靜精準的數據軍師，決定該把 8 折券發給誰；LLM 是能言善道的行銷顧問，把冰冷數字寫成動人的專屬推播。',
+          concept: '掌握大型語言模型（LLM）、檢索增強生成（RAG）與提示工程在企業行銷、客服與知識問答的架構應用。',
+          mapping: '將本案 KNN 推薦結果與 LIME 局部因子（例如低折扣 -0.1245）作為 Prompt 上下文餵給 LLM，自動生成高轉換行銷訊息。',
+          tip: '企業實務愛考：鑑別式（精準決策）與生成式（自然語言互動）互補而非互相取代。' },
+        { id: 'L21104', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L211 AI 相關技術應用', item: 'L21104 多模態人工智慧應用', level: 'concept', stage: 'features', svgType: 'scale', link: '#step-2',
+          focus: '異質特徵融合基礎：數值＋類別 15 維向量，延伸融合圖文模態',
+          origRef: '對應原網頁第 3 節 ColumnTransformer 異質欄位融合與本頁 Step 2。',
+          analogy: '挑餐廳不只看價位表（數值），還看菜系分類（類別）、食物美照（影像）與食記（文字），把所有線索融合在一起做判斷。',
+          concept: '將文字、影像、音訊與表格數值等不同模態的特徵對齊並融合至共同向量空間，提升複雜任務表現。',
+          mapping: '本專案已示範以 ColumnTransformer 融合數值與類別成 15 維統一空間；進階再拼接商品圖片與評論向量即成多模態推薦引擎。',
+          tip: '考點速記：多模態融合的前提是「不同模態的特徵尺度必須對齊（標準化／正規化）」。' },
+        { id: 'L21201', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L212 AI 導入評估規劃', item: 'L21201 AI 導入評估', level: 'core', stage: 'eval', svgType: 'eval', link: '#sec-results',
+          focus: '雙重驗收門檻（AUC>0.75 且贏 Baseline +0.15）＋ Precision@10',
+          origRef: '對應原網頁第 4 節 accuracy_verdict 驗收邏輯與本頁 Section 4。',
+          analogy: '導入新機器前先立好驗收合約：良率至少要破 75 分，而且要比原本舊機器高出 15 分以上才准驗收付款！',
+          concept: '以業務 KPI、資料品質、基準線對照與成本效益綜合評估 AI 專案是否值得投入與上線。',
+          mapping: '本案明確設定 knn_auc > 0.75 且超越 DummyClassifier +0.15（實測 0.9525 vs 0.50），並以 Precision@10 = 100% 對應首頁曝光收益。',
+          tip: '必考心法：技術指標（ROC-AUC）必須能翻譯成業務指標（如前 10 個黃金版位命中率）。' },
+        { id: 'L21202', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L212 AI 導入評估規劃', item: 'L21202 AI 導入規劃', level: 'core', stage: 'xai', svgType: 'shield', link: '#sec-topview',
+          focus: '端到端 6 階段規劃＋破百萬筆切換 FAISS / Annoy 擴充路徑',
+          origRef: '對應原網頁第 2 節全景管線、第 8 節擴充架構與本頁 Section 1。',
+          analogy: '蓋房子不只畫一樓客廳，還要先預留未來加蓋電梯與水電管線的空間（擴充性規劃）。',
+          concept: '規劃完整資料管線、模型迭代、API 整合部署與系統規模擴充（Scalability）的實施藍圖。',
+          mapping: '本網頁全景圖完整切分 6 階段里程碑，並預先規劃當電商資料突破百萬筆時無縫切換 FAISS / Annoy 近似最近鄰。',
+          tip: '中級申論／選擇重點：導入規劃不可只停在建模，須含部署介面與未來效能擴充預案。' },
+        { id: 'L21203', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L212 AI 導入評估規劃', item: 'L21203 AI 風險管理', level: 'core', stage: 'xai', svgType: 'shield', link: '#sec-results',
+          focus: '用 API 回傳的 nearest_avg_distance 即時偵測資料漂移與離群客',
+          origRef: '對應原網頁第 6 節 API 回傳欄位與本頁 Section 4「老司機 4 個警覺」。',
+          analogy: '就像飛機雷達監測是否飛出已知航道：一旦新顧客離所有歷史鄰居都很遠，系統立刻亮警示燈改走安全熱門榜！',
+          concept: '建置模型上線後的資料漂移（Data Drift）監控、異常離群偵測（OOD）與安全回退（Fallback）機制。',
+          mapping: 'FastAPI 回傳 nearest_avg_distance（Swagger 實測 1.4217）即為漂移雷達，若雙 11 後距離暴增即自動觸發重訓或回退規則推薦。',
+          tip: '易錯陷阱：模型上線不是結束——真實世界分佈會隨季節促銷漂移，必須持續監控！' },
+        { id: 'L21301', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L213 AI 技術應用與系統部署', item: 'L21301 數據準備與模型選擇', level: 'core', stage: 'data', svgType: 'split', link: '#step-1',
+          focus: '時間切分防洩漏＋ColumnTransformer＋依情境選距離加權 KNN',
+          origRef: '對應原網頁第 1、3 節與本頁 Section 2 Step 1～3。',
+          analogy: '先確認食材新鮮度與份量（數據準備），再決定用哪種烹調技法（模型選擇），兩者互相搭配才不出錯。',
+          concept: '依據資料量級、特徵型態與商業可解釋需求，完成資料切分、管線封裝與候選演算法比較選型。',
+          mapping: '本案依時間切分 5,000 筆資料，以 ColumnTransformer 封裝縮放與編碼，比較樹模型後選定距離加權 KNN。',
+          tip: '考點速記：用 ColumnTransformer 綁定前處理可避免不同特徵漏做轉換。' },
+        { id: 'L21302', tier: '中級', group: 'L21', subj: 'L21 人工智慧技術應用與規劃', chapter: 'L213 AI 技術應用與系統部署', item: 'L21302 AI 技術系統集成與部署', level: 'core', stage: 'xai', svgType: 'shield', link: '#step-6',
+          focus: 'Joblib 綁定模型與前處理器＋FastAPI /health & /recommend',
+          origRef: '對應原網頁第 5–7 節 main.py、Swagger 實測與本頁深色模擬實驗室 Step 6。',
+          analogy: '把「主廚食譜（model）」跟「標準量杯（StandardScaler）」鎖進同一個行李箱（joblib）寄給分店（FastAPI），保證每杯飲料味道完全一致！',
+          concept: '掌握模型序列化（joblib/pickle/ONNX）、REST API 封裝、Pydantic 型別驗證與健康檢查端點設計。',
+          mapping: '本案將 model、preprocessor、best_k 與 metadata 整包存入 knn_rec_model.joblib，由 FastAPI 提供 GET /health 與 POST /recommend，推論只呼叫 transform()。',
+          tip: '必考死穴：上線 API 絕對不可對單筆新輸入重新呼叫 fit()，否則會爆發 Training-Serving Skew！' },
+
+        // ===== 中級 L22 (13) =====
+        { id: 'L22101', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L221 機率統計基礎', item: 'L22101 敘述性統計與資料摘要技術', level: 'core', stage: 'data', svgType: 'scale', link: '#sec-topview',
+          focus: '統計均值 μ=3,120、標準差 σ=1,658 與 71.4% 類別佔比',
+          origRef: '對應原網頁第 3 節 Z-Score 實例與第 4 節類別分佈、本頁 Section 1 公式卡。',
+          analogy: '老師發考卷前先公布「全班平均 70 分、標準差 10 分、七成人不及格」，讓你一眼看清整體局勢。',
+          concept: '運用平均數、標準差、中位數、四分位數與類別比例快速掌握資料分佈與潛在異常。',
+          mapping: '本案計算訓練集各欄均值 μ 與標準差 σ 作為 Z-Score 基準，並從目標比例發現 71.4% 未購多數類，提前預警準確率陷阱。',
+          tip: '考點速記：敘述性統計是發現「類別不平衡」與「尺度懸殊」的第一道工具。' },
+        { id: 'L22102', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L221 機率統計基礎', item: 'L22102 機率分佈與資料分佈模型', level: 'core', stage: 'data', svgType: 'split', link: '#step-1',
+          focus: '四大經典分佈實戰：Poisson 瀏覽 / Binomial 加購 / Exp 停留 / Beta 偏好',
+          origRef: '對應原網頁第 3 節 5,000 筆模擬資料生成程式碼與本頁 Section 2 Step 1。',
+          analogy: '不同生活事件各有專屬形狀：單位時間來客數是卜瓦松、投籃進球數是二項、排隊等待秒數是指數、0～1 喜歡程度是 Beta！',
+          concept: '分辨常態、卜瓦松（Poisson）、二項（Binomial）、指數（Exponential）與 Beta 分佈的物理意義與適用資料型態。',
+          mapping: '本案模擬電商行為精準運用：view_count_7d ~ Poisson(λ=4.0)、add_to_cart ~ Binomial(4, 0.28)、dwell_time ~ Exponential(45)、affinity ~ Beta(2.2, 2.0)。',
+          tip: '中級高頻考題：計數次數→Poisson；固定次數成功數→Binomial；等待停留時間→Exponential；0~1 機率比例→Beta！' },
+        { id: 'L22103', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L221 機率統計基礎', item: 'L22103 假設檢定與統計推論', level: 'ext', stage: 'eval', svgType: 'eval', link: '#step-5',
+          focus: '離線顯著勝過虛無基準線（0.50→0.9525），上線接續 A/B Test',
+          origRef: '對應原網頁第 4 節 Baseline 驗證與本頁 Section 2 Step 5。',
+          analogy: '新配方飲料不能自己說好喝，要找盲測對照組做檢定，確認勝出不是靠運氣！',
+          concept: '運用虛無假設（H0）、p-value、信賴區間與線上 A/B Test 推論新模型是否具統計顯著效益。',
+          mapping: '離線階段驗證 KNN（0.9525）壓倒性勝過隨機基準（0.50）；上線後應對照「KNN 推薦組 vs 舊規則組」做雙尾 A/B 檢定確認營收提升。',
+          tip: '考點速記：離線測試贏過 Baseline 只是入場券，線上 A/B Test 才是最終統計檢定。' },
+        { id: 'L22201', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L222 大數據處理技術', item: 'L22201 數據收集與清理', level: 'core', stage: 'data', svgType: 'split', link: '#step-2',
+          focus: '防除零（max/＋1）與 handle_unknown="ignore" 未知類別防護',
+          origRef: '對應原網頁第 3 節交叉特徵防呆與 OneHotEncoder 設定。',
+          analogy: '進廚房先挑掉爛菜葉，還要防「除以零」這種會讓整台機器當機的算術地雷！',
+          concept: '執行缺失值插補、異常值處理、分母防零保護與未知新類別（Unseen Category）防呆。',
+          mapping: '本案以 max(user_avg_spend, 1.0) 與 view_count_7d + 1.0 嚴防除零錯誤，並設 OneHotEncoder(handle_unknown="ignore") 防止線上出現新品類報錯。',
+          tip: '實戰必考：凡是造「比例特徵（A ÷ B）」必加分母防零；上線編碼器必開 handle_unknown="ignore"！' },
+        { id: 'L22202', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L222 大數據處理技術', item: 'L22202 數據儲存與管理', level: 'ext', stage: 'data', svgType: 'split', link: '#sec-5w1h',
+          focus: 'CSV 訓練集＋Joblib 模型封裝，企業級銜接 Feature Store',
+          origRef: '對應原網頁第 3 節 CSV 匯出、第 5 節 joblib 儲存與本頁 Section 3。',
+          analogy: '小攤販把帳本存 CSV、秘方存 Joblib；連鎖大企業則升級成中央特徵倉儲（Feature Store），所有分店統一取用最新食材。',
+          concept: '依資料量與存取模式選用檔案格式（CSV/Parquet）、資料倉儲、資料湖與特徵倉儲（Feature Store）。',
+          mapping: '本案將 5,000 筆資料存為 ecommerce_knn_data.csv、模型與縮放器存為 knn_rec_model.joblib；規模化時可升級為 Feature Store 統一離線與線上特徵。',
+          tip: '考點速記：Feature Store 是企業消除離線與線上特徵不一致（Skew）的標準架構。' },
+        { id: 'L22203', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L222 大數據處理技術', item: 'L22203 數據處理技術與工具', level: 'core', stage: 'data', svgType: 'split', link: '#sec-5w1h',
+          focus: 'NumPy(seed=42) × Pandas × Scikit-learn ColumnTransformer',
+          origRef: '對應原網頁 Colab 實作程式碼與本頁 Section 3 5W1H。',
+          analogy: '善用現代化料理機（Pandas/Scikit-learn），把重複切菜調味自動化，而且每次設定同一刻度（seed=42）都能重現相同成果。',
+          concept: '熟練 Python 數據處理工具鏈（NumPy、Pandas、Scikit-learn Pipeline）並了解大數據分散式處理框架（如 Spark）的切換時機。',
+          mapping: '本案以 np.random.seed(42) 確保實驗可重現，Pandas 排序與衍生特徵，ColumnTransformer 併行轉換數值與類別欄位。',
+          tip: '考點速記：固定隨機種子（Random Seed）＋ Pipeline 封裝是確保實驗可重現的工程鐵律。' },
+        { id: 'L22301', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L223 大數據分析方法與工具', item: 'L22301 統計學在大數據中的應用', level: 'core', stage: 'features', svgType: 'scale', link: '#sec-sim',
+          focus: 'Z-Score 消除量綱差異＋距離反比加權估計局部條件機率',
+          origRef: '對應原網頁第 3 節標準化計算與本頁深色模擬實驗室 Step 2。',
+          analogy: '國際比價要先統一換成同一種幣別（Z-Score），才不會把日圓 10,000 當成比美元 100 貴一百倍！',
+          concept: '應用統計標準化、正規化與加權估計解決多維異質特徵的量綱衝突，提升模型穩定性。',
+          mapping: '可在深色模擬實驗室 Step 2 親手關掉 StandardScaler，立刻看到商品價格獨佔 >99% 歐氏距離，開啟後各特徵才回歸公平統計尺度。',
+          tip: '易錯陷阱：只要演算法涉及「距離」或「梯度」，不同量級特徵未標準化就會嚴重失真！' },
+        { id: 'L22302', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L223 大數據分析方法與工具', item: 'L22302 常見的大數據分析方法', level: 'core', stage: 'xai', svgType: 'algo', link: '#sec-results',
+          focus: '單一專案串聯三大技法：KNN 分類＋PCA 2D 降維＋K-Means(30) 聚類',
+          origRef: '對應原網頁第 4 節 PCA 箭頭圖、SHAP K-Means 壓縮與本頁 Section 4。',
+          analogy: '同一個專案同時派三種專家上場：分類師（KNN）預測下單、繪圖師（PCA）把 15 維壓成平面地圖、壓縮師（K-Means）挑 30 位代表加速解釋！',
+          concept: '熟悉分類、迴歸、分群（K-Means）、降維（PCA）與關聯分析各自的角色與實務串接方式。',
+          mapping: '本案除了監督式 KNN 分類，還用 PCA 將 15 維降成 2D 繪製 Pt 最近鄰箭頭圖，並用 K-Means(30) 濃縮背景樣本讓 SHAP 運算快數十倍。',
+          tip: '考點速記：PCA 用於高維降維視覺化；K-Means 可用於壓縮大型背景資料加速 KernelSHAP。' },
+        { id: 'L22303', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L223 大數據分析方法與工具', item: 'L22303 數據可視化工具', level: 'core', stage: 'eval', svgType: 'eval', link: '#sec-results',
+          focus: '四圖聯動：K 值折線圖、SHAP 水平長條、互動混淆矩陣、LIME 拔河條',
+          origRef: '對應原網頁第 4 節 Colab 圖表與本頁 Section 4 雙圖表與互動矩陣。',
+          analogy: '好儀表板就像汽車時速表＋油表＋警告燈，讓駕駛不用翻厚重說明書，一秒就知道該加速還是進廠維修。',
+          concept: '依數據型態選擇適當視覺化圖表（折線看趨勢、長條比排序、矩陣看錯誤分佈、歸因條看正負貢獻）。',
+          mapping: '本網頁第 4 區搭配 K 值調參曲線、SHAP 重要度長條、互動混淆矩陣與 LIME 拔河條，把抽象數據轉成業務一眼懂的決策畫面。',
+          tip: '考點速記：視覺化的終極目標不是炫技，而是「指出具體的下一步商業行動」。' },
+        { id: 'L22401', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L224 大數據在人工智慧之應用', item: 'L22401 大數據與機器學習', level: 'core', stage: 'train', svgType: 'kcurve', link: '#sec-results',
+          focus: '資料規模瓶頸：5,000 筆暴力 KNN 毫秒級；破百萬筆改 FAISS / Annoy',
+          origRef: '對應原網頁第 8 節百萬筆擴充建議與本頁 Section 4 警覺卡 #3。',
+          analogy: '在 5,000 本書的小圖書館逐本找很快；但到千萬藏書的國家圖書館，一定要先建分類索引（FAISS）才不會找到天亮！',
+          concept: '理解大數據 Volume 與 Velocity 對演算法時間複雜度（O(N) vs 近似索引）與系統架構的衝擊。',
+          mapping: '暴力 KNN 每次推論須比對所有訓練點；本案 4,000 筆訓練集秒級完成，但若電商互動破百萬筆，必須換用 FAISS / Annoy 近似最近鄰檢索。',
+          tip: '中級必考延伸：KNN 遇到百萬級大數據的標準解方是「近似最近鄰（ANN）：FAISS / Annoy / HNSW」！' },
+        { id: 'L22402', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L224 大數據在人工智慧之應用', item: 'L22402 大數據在鑑別式 AI 中的應用', level: 'core', stage: 'algo', svgType: 'venn', link: '#sec-transfer',
+          focus: '電商下單預測典範，直接遷移至流失、違約與工廠機台預警',
+          origRef: '對應原網頁全案與本頁 Section 5「新問題套用轉換器」。',
+          analogy: '學會煮咖哩的「炒香→加料→燉煮」核心心法，換成牛肉就能煮羅宋湯，換成海鮮就能煮巧達湯！',
+          concept: '運用海量行為、交易與感測器日誌訓練鑑別式分類／迴歸模型，解決推薦、風控與預測維護問題。',
+          mapping: '本案即為標準電商鑑別式推薦系統，並於 Section 5 完整示範遷移到「訂閱流失、信用違約、工廠機台異常」四大場景。',
+          tip: '考點速記：凡具備歷史 0/1 標籤與行為特徵的大數據任務，皆屬鑑別式 AI 主戰場。' },
+        { id: 'L22403', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L224 大數據在人工智慧之應用', item: 'L22403 大數據在生成式 AI 中的應用', level: 'concept', stage: 'xai', svgType: 'xai', link: '#sec-results',
+          focus: '以 SHAP Top 3 與 LIME 個人阻力作為上下文驅動精準行銷生成',
+          origRef: '對應原網頁第 4 節 XAI 行銷洞察與本頁 Section 4 LIME 處方箋。',
+          analogy: '先用大數據查清楚這位客人的飲食禁忌與最愛口味，再交給主廚（生成式 AI）客製專屬邀請函，轉換率翻倍！',
+          concept: '透過大數據分群、特徵重要度與個案歸因提供精準事實依據（Grounding），大幅提升生成式 AI 商業內容品質。',
+          mapping: '將本案大數據算出的關鍵驅動因子（加購、價格比、折扣）與個案阻力餵給生成式模型，即可規模化產出高命中 EDM 與推播。',
+          tip: '考點速記：大數據＋生成式 AI 能解決 LLM 內容空泛、缺乏個人化依據的痛點。' },
+        { id: 'L22404', tier: '中級', group: 'L22', subj: 'L22 大數據處理分析與應用', chapter: 'L224 大數據在人工智慧之應用', item: 'L22404 大數據隱私保護、安全與合規', level: 'ext', stage: 'xai', svgType: 'shield', link: '#step-6',
+          focus: '匿名化儲存＋Cloudflare Tunnel HTTPS 加密＋Pydantic 輸入防護',
+          origRef: '對應原網頁第 6–7 節 FastAPI + Cloudflare Tunnel 部署。',
+          analogy: '貴重樣本不但要封裝匿名編號（儲存安全），還要用防彈加密專車（HTTPS）運送，進門前再由警衛核對清單（Pydantic）！',
+          concept: '落實大數據全生命週期之匿名化處理、傳輸層加密（TLS/HTTPS）、最小權限與輸入防注入合規要求。',
+          mapping: '本案以匿名 ID 建模、透過 Cloudflare Tunnel 提供 HTTPS 加密通道，並用 Pydantic 強制驗證 API 輸入格式防呆。',
+          tip: '安全三層記憶：儲存去識別、傳輸 HTTPS 加密、介面做型別驗證。' },
+
+        // ===== 中級 L23 (12) =====
+        { id: 'L23101', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L231 機器學習基礎數學', item: 'L23101 機率/統計之機器學習基礎應用', level: 'core', stage: 'features', svgType: 'scale', link: '#sec-topview',
+          focus: 'Z-Score 常態標準化、條件機率 P(Buy|X) 與 ROC-AUC 0.9525 排序機率',
+          origRef: '對應原網頁第 3–4 節公式與本頁 Section 1 公式卡、Section 4 圖表。',
+          analogy: 'ROC-AUC = 0.9525 的人話就是：隨便從考場抓 1 位買家跟 1 位不買的客人，AI 把買家排在前面的機率高達 95.25%！',
+          concept: '掌握條件機率、標準分數 Z-Score、機率閾值轉換與 ROC-AUC 之統計排序意義。',
+          mapping: '貫穿全案核心數學：Z-Score 標準化（z=-0.374）、距離加權購買機率（Pt 34.99%）與 ROC-AUC 0.9525。',
+          tip: '中級經典考題：ROC-AUC 對「預測機率的單調排序」敏感，不受類別不平衡像 Accuracy 那樣嚴重扭曲。' },
+        { id: 'L23102', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L231 機器學習基礎數學', item: 'L23102 線性代數之機器學習基礎應用', level: 'core', stage: 'features', svgType: 'scale', link: '#sec-topview',
+          focus: '15 維特徵向量、L2 歐氏距離範數（0.707）與 PCA 2D 線性投影',
+          origRef: '對應原網頁第 3 節歐氏距離實例與第 4 節 PCA 2D 箭頭圖。',
+          analogy: '把每位客人的消費習慣寫成一張 15 格座標卡，拿直尺量兩張卡的直線距離（L2 範數），再用投影機（PCA）投射到 2D 白板上看！',
+          concept: '理解高維特徵空間向量、L1/L2 距離範數（歐氏距離）與 PCA 特徵值分解降維之線性代數原理。',
+          mapping: '本案每筆互動轉成 15 維向量計算 L2 歐氏距離（例：√(0.5²+0.5²)=0.707），並以 PCA 投影至 2D 平面呈現 Pt 與 19 位鄰居箭頭圖。',
+          tip: '考點速記：歐氏距離＝向量差的 L2 範數；PCA 找的是資料變異數最大的正交主成分軸。' },
+        { id: 'L23103', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L231 機器學習基礎數學', item: 'L23103 數值優化技術與方法', level: 'ext', stage: 'train', svgType: 'kcurve', link: '#step-4',
+          focus: '非參數懶惰學習不跑梯度下降，改以離散網格搜尋優化 K 值',
+          origRef: '對應原網頁第 4 節 k_list 迴圈搜尋與本頁 Section 2 Step 4。',
+          analogy: '一般神經網路像蒙眼下山一步步找最低點（梯度下降）；KNN 沒山可爬，改用把 S/M/L/XL 尺碼全試穿一遍挑最合身（網格搜尋）！',
+          concept: '區分「參數模型（靠梯度下降 SGD/Adam 迭代權重）」與「非參數模型／超參數尋優（Grid Search / Random Search）」。',
+          mapping: 'KNN 訓練時沒有可微權重可跑梯度下降，本案改在離散集合 K=[1,3,5,7,9,11,15,19] 上執行網格搜尋，找出最大化 AUC 的 K=19。',
+          tip: '高頻考題陷阱：KNN 訓練階段「不會」用到梯度下降（Gradient Descent）或反向傳播！' },
+        { id: 'L23201', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L232 機器學習與深度學習', item: 'L23201 機器學習原理與技術', level: 'core', stage: 'algo', svgType: 'kcurve', link: '#sec-sim',
+          focus: '懶惰學習（訓練 O(1)、預測 O(N)）與 Bias-Variance 權衡',
+          origRef: '對應原網頁第 1、4 節與本頁深色模擬實驗室 Step 4。',
+          analogy: '平時只把筆記收進抽屜不整理（訓練快），考試時才一頁頁翻找最像的題目（預測慢）——這就是標準的懶惰學習！',
+          concept: '深入理解懶惰學習（Lazy）vs 積極學習（Eager）、偏差-變異權衡（Bias-Variance Tradeoff）與維度災難。',
+          mapping: '本案 KNN 屬懶惰學習；可在深色模擬實驗室 Step 4 拉動 K=1→19→99，親見高變異（過擬合）逐步轉為高偏差（欠擬合）。',
+          tip: '必背對應：KNN 的 K 越小→低偏差高變異（過擬合）；K 越大→高偏差低變異（欠擬合）！' },
+        { id: 'L23202', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L232 機器學習與深度學習', item: 'L23202 常見機器學習演算法', level: 'core', stage: 'algo', svgType: 'algo', link: '#sec-sim',
+          focus: '四強對決：KNN(distance) vs KNN(uniform) vs XGBoost vs Logistic',
+          origRef: '對應原網頁第 1 節比較表與本頁深色模擬實驗室 Step 3。',
+          analogy: '木工箱裡有鋸子、螺絲起子跟鐵鎚，沒有哪一把永遠最好，重點是看眼前要鎖螺絲還是釘釘子！',
+          concept: '比較 KNN、決策樹、隨機森林、XGBoost 與邏輯迴歸在縮放需求、非線性能力、速度與解釋力上的取捨。',
+          mapping: '本頁 Step 3 與模擬實驗室 Step 3 直接以四維體質條對比四種模型，說明為何 5,000 筆重視直覺解釋的電商場景選距離加權 KNN。',
+          tip: '考點速記：選型三看——看資料量、看特徵型態（表格/影像）、看業務是否要求高可解釋性。' },
+        { id: 'L23203', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L232 機器學習與深度學習', item: 'L23203 深度學習原理與框架', level: 'concept', stage: 'algo', svgType: 'venn', link: '#step-3',
+          focus: '中小表格選型原則：5,000 筆用輕量 KNN 達 0.9525，不必硬上深度學習',
+          origRef: '對應原網頁第 0–1 節模型選型原則與本頁 Step 3。',
+          analogy: '切一顆蘋果用鋒利水果刀（KNN）又快又順手，完全沒必要搬出吃電又難保養的工業雷射切割機（深度學習）！',
+          concept: '了解深度學習（CNN/RNN/Transformer）擅長海量非結構化資料，但在中小型結構化表格上往往不如傳統 ML 高效。',
+          mapping: '本案僅 5,000 筆結構化數據，用 CPU 跑 KNN 秒級達 AUC 0.9525 且免調複雜神經網路，完美示範「殺雞不用牛刀」的實務選型。',
+          tip: '中級實務考題：題目若給「數千筆表格資料＋需向業務解釋原因」，正解通常是傳統 ML 而非深度學習！' },
+        { id: 'L23301', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L233 機器學習建模與參數調校', item: 'L23301 數據準備與特徵工程', level: 'core', stage: 'features', svgType: 'scale', link: '#sec-results',
+          focus: '本案最大亮點：自造 price_to_avg_ratio 威力完勝原始 item_price 12 倍！',
+          origRef: '對應原網頁第 3 節交叉特徵、第 4 節 SHAP 實證與本頁 Section 4 圖 B。',
+          analogy: '把「原價 2,500 元」改寫成「只佔你平時消費的 0.85 倍」，就像把生冷財報翻譯成一眼看懂的 CP 值指標，模型功力瞬間大增！',
+          concept: '運用領域知識創造高訊噪比衍生特徵（比例、互動項），並針對距離模型執行標準化與 One-Hot 編碼。',
+          mapping: '本案造出 3 個交叉特徵後，SHAP 證實 price_to_avg_ratio (0.098) 貢獻度是原始 item_price (0.008) 的 12 倍以上！',
+          tip: 'ML 黃金定律：「資料與特徵決定模型的上限，演算法只是逼近這個上限。」' },
+        { id: 'L23302', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L233 機器學習建模與參數調校', item: 'L23302 模型選擇與架構設計', level: 'core', stage: 'algo', svgType: 'algo', link: '#step-3',
+          focus: '決策地圖定位二元分類 → ColumnTransformer + Joblib 同構架構',
+          origRef: '對應原網頁第 0、3、5 節與本頁 Section 2 Step 3。',
+          analogy: '設計自動化飲料產線時，從出杯口規格倒推回原料調配槽，確保研發室與量產工廠跑的是同一套流程。',
+          concept: '依問題型態（分類/迴歸/分群）選定演算法，並以 Pipeline 設計訓練與線上推論完全一致的系統架構。',
+          mapping: '由決策地圖定位「有標籤分類 → KNN」，並透過 ColumnTransformer + joblib 確保訓練與 FastAPI 推論 100% 同構。',
+          tip: '考點速記：好的架構設計要讓前處理步驟成為模型的一部分，避免手寫兩套重複轉換邏輯。' },
+        { id: 'L23303', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L233 機器學習建模與參數調校', item: 'L23303 模型訓練、評估與驗證', level: 'core', stage: 'eval', svgType: 'eval', link: '#sec-results',
+          focus: '時間切分＋Baseline 對決＋互動混淆矩陣（TP 275 / FP 100 / FN 11 / TN 614）',
+          origRef: '對應原網頁第 4 節評估報表與本頁 Section 4 互動混淆矩陣、模擬實驗室 Step 5。',
+          analogy: '不能只看體檢總分「88.9 分」，要逐格看懂紅字（誤推 100 人 vs 漏掉 11 位買家），再依行銷預算調門檻！',
+          concept: '防洩漏驗證切分、建立基準線對照，並依商業誤判代價權衡 Accuracy、Precision、Recall、F1 與 ROC-AUC。',
+          mapping: '本案對決 DummyClassifier（Acc 71.4%, AUC 0.50），KNN 達 AUC 0.9525、Precision@10 100%、Recall 96.08%、F1 0.9252。',
+          tip: '必考蹺蹺板：門檻調高→Precision 升、Recall 降（省行銷費）；門檻調低→Recall 升、Precision 降（不漏買家）！' },
+        { id: 'L23304', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L233 機器學習建模與參數調校', item: 'L23304 模型調整與優化', level: 'core', stage: 'train', svgType: 'kcurve', link: '#sec-results',
+          focus: '掃描 K=[1..19] 選出 K=19＋改用 weights="distance" 優化投票權重',
+          origRef: '對應原網頁第 4 節 K 值曲線與本頁 Section 4 圖 A、模擬實驗室 Step 4。',
+          analogy: '食譜寫「小火煮 7 分鐘」只是起點，真正大廚會試吃 1、3、5、7…19 分鐘，用數據找出最完美火候（K=19）！',
+          concept: '透過驗證曲線、網格搜尋與權重超參數調整，系統化提升模型在未見資料上的泛化表現。',
+          mapping: '原教學簡介拿 K=7 當概念舉例，Colab 實測網格搜尋選出最佳 K=19，並以 weights="distance" 取代均等投票衝上 0.9525。',
+          tip: '易錯陷阱：超參數（如 K 值、學習率、樹深度）必須靠「驗證集實驗」決定，絕不可看測試集調參或靠死背！' },
+        { id: 'L23401', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L234 機器學習治理', item: 'L23401 數據隱私、安全與合規', level: 'ext', stage: 'xai', svgType: 'shield', link: '#step-6',
+          focus: '去識別化建模＋Joblib 稽核中繼資料＋Pydantic 防異常注入',
+          origRef: '對應原網頁第 5–6 節 joblib metadata 與 Pydantic Schema。',
+          analogy: '食品出廠除了原料安全，包裝上還要印清楚檢驗合格章（accuracy_verdict）與批號，出事才能一秒追溯！',
+          concept: '落實機器學習模型全生命週期之個資保護、API 安全防護（防惡意輸入）與模型版本稽核追溯。',
+          mapping: '本案 joblib 封裝時一併寫入 best_k、model_auc 與 accuracy_verdict 作為稽核紀錄，FastAPI 則用 Pydantic 攔截非預期型別輸入。',
+          tip: '考點速記：模型檔案內附驗收指標中繼資料（Metadata）是企業 ML 治理與稽核追溯的好習慣。' },
+        { id: 'L23402', tier: '中級', group: 'L23', subj: 'L23 機器學習技術與應用', chapter: 'L234 機器學習治理', item: 'L23402 算法偏見與公平性', level: 'core', stage: 'xai', svgType: 'xai', link: '#sec-sim',
+          focus: 'SHAP 全域＋LIME 個案審查：確認推薦依據為正當消費行為而非歧視特徵',
+          origRef: '對應原網頁第 4 節 SHAP/LIME 視覺化與本頁深色模擬實驗室 Step 6。',
+          analogy: '銀行或電商不能偷偷因為性別、地區就差別待遇；SHAP 與 LIME 就像把評分表公開攤在陽光下接受檢驗！',
+          concept: '偵測並緩解訓練資料或特徵選擇引入的演算法偏見（Bias），確保不同群體獲得公平且可解釋的對待。',
+          mapping: '本案透過 SHAP 確認決策前三大依據全是合理消費行為（加購、價格比、折扣），並用 LIME 審查個案 Pt（34.99%）確保透明公平。',
+          tip: '中級高頻考題：審查模型是否存在隱性偏見與歧視，首選「SHAP（全域）＋ LIME（局部）」雙管齊下！' }
+      ];
+
+      let ipasTier = '全部';
+      let ipasGroup = '全部';
+      let ipasLevel = 'all';
+      let ipasStage = 'all';
+      let ipasQuery = '';
+      const expandedRows = new Set(['L11101']); // 預設展開第一列示範精美圖解結構
+
+      const ipasFlowGridEl = document.getElementById('ipas-stage-flow-grid');
+      const ipasTierEl = document.getElementById('ipas-tier-filters');
+      const ipasGroupEl = document.getElementById('ipas-subject-filters');
+      const ipasLevelEl = document.getElementById('ipas-level-filters');
+      const ipasBodyEl = document.getElementById('ipas-table-body');
+      const ipasCountEl = document.getElementById('ipas-count-badge');
+      const ipasSearchEl = document.getElementById('ipas-search');
+
+      function buildConceptSvg(row) {
+        const isJunior = row.tier === '初級';
+        const pillBg = isJunior ? '#0284c7' : '#7c3aed';
+        const t = row.svgType || 'venn';
+        let bodySvg = '';
+
+        if (t === 'venn') {
+          bodySvg = `
+            <ellipse cx="118" cy="112" rx="92" ry="52" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" />
+            <text x="118" y="75" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="800">AI 人工智慧</text>
+            <ellipse cx="118" cy="120" rx="68" ry="36" fill="#dbeafe" stroke="#0284c7" stroke-width="1.6" />
+            <text x="118" y="100" text-anchor="middle" fill="#0369a1" font-size="10.5" font-weight="800">機器學習 ML</text>
+            <ellipse cx="118" cy="128" rx="46" ry="18" fill="#0284c7" />
+            <text x="118" y="132" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">監督式 KNN 分類</text>
+            <line x1="164" y1="126" x2="226" y2="110" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4 3" />
+            <rect x="228" y="68" width="160" height="84" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="240" y="88" fill="#0f172a" font-size="10.5" font-weight="800">本案精準定位</text>
+            <text x="240" y="106" fill="#475569" font-size="9.5">• 任務：電商購買二元分類</text>
+            <text x="240" y="122" fill="#475569" font-size="9.5">• 資料：5,000 筆 × 15 維</text>
+            <text x="240" y="140" fill="#059669" font-size="9.5" font-weight="800">• 結論：輕量高解釋 ML 首選</text>
+          `;
+        } else if (t === 'split') {
+          bodySvg = `
+            <text x="24" y="78" fill="#0f172a" font-size="10.5" font-weight="800">依 timestamp 排序防洩漏（shuffle=False）</text>
+            <rect x="24" y="88" width="268" height="34" rx="8" fill="#0284c7" />
+            <text x="158" y="109" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">過去 80% 訓練集（4,000 筆）</text>
+            <rect x="296" y="88" width="88" height="34" rx="8" fill="#10b981" />
+            <text x="340" y="109" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="800">未來 20%</text>
+            <text x="24" y="142" fill="#64748b" font-size="9.5">• 8 原始欄位：Poisson / Binomial / Exp / Beta 分佈</text>
+            <text x="24" y="156" fill="#059669" font-size="9.5" font-weight="800">• 嚴禁隨機打亂，確保離線驗證等於真實上線</text>
+          `;
+        } else if (t === 'scale') {
+          bodySvg = `
+            <rect x="22" y="66" width="166" height="86" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.4" />
+            <text x="105" y="85" text-anchor="middle" fill="#be123c" font-size="10" font-weight="800">✕ 未標準化（量級懸殊）</text>
+            <text x="34" y="106" fill="#475569" font-size="9.5">item_price：250 ~ 6,000</text>
+            <text x="34" y="122" fill="#475569" font-size="9.5">discount：0.0 ~ 0.5</text>
+            <text x="34" y="140" fill="#be123c" font-size="9.5" font-weight="800">→ 價格霸凌 99.9% 距離</text>
+            <polygon points="196,104 208,109 196,114" fill="#0d9488" />
+            <rect x="214" y="66" width="174" height="86" rx="10" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.6" />
+            <text x="301" y="85" text-anchor="middle" fill="#0f766e" font-size="10" font-weight="800">✓ 交叉特徵＋StandardScaler</text>
+            <text x="226" y="106" fill="#334155" font-size="9.5">• price_to_avg_ratio (SHAP #2)</text>
+            <text x="226" y="122" fill="#334155" font-size="9.5">• Z = (x - μ) / σ → 15 維公平空間</text>
+            <text x="226" y="140" fill="#0f766e" font-size="9.5" font-weight="800">→ 威力勝過原價 12 倍！</text>
+          `;
+        } else if (t === 'kcurve') {
+          bodySvg = `
+            <line x1="42" y1="142" x2="372" y2="142" stroke="#94a3b8" stroke-width="1.4" />
+            <line x1="42" y1="142" x2="42" y2="64" stroke="#94a3b8" stroke-width="1.4" />
+            <path d="M 60 124 Q 140 78, 224 72 T 356 106" fill="none" stroke="#7c3aed" stroke-width="2.6" />
+            <circle cx="60" cy="124" r="4.5" fill="#e11d48" />
+            <text x="68" y="135" fill="#be123c" font-size="9.5" font-weight="800">K=1 過擬合 (0.79)</text>
+            <circle cx="224" cy="72" r="6" fill="#10b981" stroke="#fff" stroke-width="1.5" />
+            <text x="224" y="62" text-anchor="middle" fill="#047857" font-size="10" font-weight="800">★ 最佳 K=19 (AUC 0.9525)</text>
+            <circle cx="356" cy="106" r="4.5" fill="#64748b" />
+            <text x="330" y="122" text-anchor="middle" fill="#475569" font-size="9.5" font-weight="700">K 過大欠擬合</text>
+          `;
+        } else if (t === 'eval') {
+          bodySvg = `
+            <rect x="24" y="68" width="166" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="36" y="88" fill="#64748b" font-size="10" font-weight="800">無腦基準線 Baseline</text>
+            <text x="36" y="110" fill="#0f172a" font-size="12" font-weight="900">AUC = 0.5000</text>
+            <text x="36" y="128" fill="#64748b" font-size="9.5">全猜不買 Acc 仍有 71.4%</text>
+            <text x="36" y="142" fill="#e11d48" font-size="9.5" font-weight="700">買家 Recall = 0%（無用）</text>
+            <rect x="206" y="68" width="182" height="82" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+            <text x="218" y="88" fill="#047857" font-size="10" font-weight="800">KNN (K=19) 實測 PASS</text>
+            <text x="218" y="110" fill="#065f46" font-size="12" font-weight="900">AUC = 0.9525 (+0.45)</text>
+            <text x="218" y="128" fill="#047857" font-size="9.5" font-weight="700">Precision@10 = 100% (10/10)</text>
+            <text x="218" y="142" fill="#047857" font-size="9.5">Recall 96.08%｜F1 0.9252</text>
+          `;
+        } else if (t === 'xai') {
+          bodySvg = `
+            <text x="24" y="76" fill="#0f172a" font-size="10" font-weight="800">LIME 個案紅綠拔河（猶豫顧客 Pt, 34.99%）</text>
+            <text x="24" y="96" fill="#be123c" font-size="9.5" font-weight="700">低折扣阻力 (-0.1245)</text>
+            <rect x="160" y="86" width="145" height="12" rx="6" fill="#f43f5e" />
+            <text x="24" y="116" fill="#be123c" font-size="9.5" font-weight="700">低瀏覽/未加購 (-0.12)</text>
+            <rect x="160" y="106" width="118" height="12" rx="6" fill="#fb7185" />
+            <text x="24" y="136" fill="#047857" font-size="9.5" font-weight="700">價格比合理 (+0.0970)</text>
+            <rect x="160" y="126" width="112" height="12" rx="6" fill="#10b981" />
+            <text x="24" y="155" fill="#b45309" font-size="9.5" font-weight="800">→ 商業處方：推送限時 8 折券＋LLM 生成個人化文案！</text>
+          `;
+        } else if (t === 'algo') {
+          bodySvg = `
+            <rect x="20" y="68" width="112" height="82" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+            <text x="76" y="88" text-anchor="middle" fill="#1d4ed8" font-size="10" font-weight="800">KNN 距離加權</text>
+            <text x="76" y="108" text-anchor="middle" fill="#334155" font-size="9.5">必標準化</text>
+            <text x="76" y="124" text-anchor="middle" fill="#059669" font-size="9.5" font-weight="700">鄰居解釋最強</text>
+            <text x="76" y="140" text-anchor="middle" fill="#1d4ed8" font-size="9.5" font-weight="800">★ 本案首選</text>
+            <rect x="144" y="68" width="112" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="200" y="88" text-anchor="middle" fill="#334155" font-size="10" font-weight="800">樹模型 XGB/RF</text>
+            <text x="200" y="108" text-anchor="middle" fill="#059669" font-size="9.5">免標準化</text>
+            <text x="200" y="124" text-anchor="middle" fill="#475569" font-size="9.5">百萬筆極快</text>
+            <text x="200" y="140" text-anchor="middle" fill="#64748b" font-size="9.5">需搭 TreeSHAP</text>
+            <rect x="268" y="68" width="120" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4" />
+            <text x="328" y="88" text-anchor="middle" fill="#334155" font-size="10" font-weight="800">深度學習 DL</text>
+            <text x="328" y="108" text-anchor="middle" fill="#475569" font-size="9.5">擅長圖文影音</text>
+            <text x="328" y="124" text-anchor="middle" fill="#e11d48" font-size="9.5">小表格易過擬合</text>
+            <text x="328" y="140" text-anchor="middle" fill="#64748b" font-size="9.5">不殺雞用牛刀</text>
+          `;
+        } else {
+          // shield / deploy / governance
+          bodySvg = `
+            <rect x="20" y="70" width="106" height="76" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="73" y="94" text-anchor="middle" fill="#0369a1" font-size="10" font-weight="800">Joblib 封裝包</text>
+            <text x="73" y="112" text-anchor="middle" fill="#475569" font-size="9.2">model + Scaler</text>
+            <text x="73" y="128" text-anchor="middle" fill="#059669" font-size="9.2" font-weight="700">防偏移 Skew</text>
+            <polygon points="132,104 144,109 132,114" fill="#0284c7" />
+            <rect x="148" y="70" width="112" height="76" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5" />
+            <text x="204" y="94" text-anchor="middle" fill="#047857" font-size="10" font-weight="800">FastAPI 微服務</text>
+            <text x="204" y="112" text-anchor="middle" fill="#475569" font-size="9.2">/health &amp; /recommend</text>
+            <text x="204" y="128" text-anchor="middle" fill="#047857" font-size="9.2" font-weight="700">Pydantic 驗型別</text>
+            <polygon points="266,104 278,109 266,114" fill="#10b981" />
+            <rect x="282" y="70" width="108" height="76" rx="10" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5" />
+            <text x="336" y="94" text-anchor="middle" fill="#6b21a8" font-size="10" font-weight="800">治理與漂移雷達</text>
+            <text x="336" y="112" text-anchor="middle" fill="#475569" font-size="9.2">監控 avg_distance</text>
+            <text x="336" y="128" text-anchor="middle" fill="#7e22ce" font-size="9.2" font-weight="700">匿名 ID + HTTPS</text>
+          `;
+        }
+
+        const shortTitle = row.item.replace(/^L\d+\s*/, '');
+        const shortFocus = row.focus.length > 34 ? row.focus.slice(0, 34) + '…' : row.focus;
+        return `
+          <svg viewBox="0 0 410 218" class="w-full h-auto rounded-2xl border border-slate-200 bg-white shadow-xs" role="img" aria-label="${row.id} ${shortTitle} 專屬視覺化圖解">
+            <rect x="0" y="0" width="410" height="44" rx="14" fill="#f8fafc" />
+            <line x1="0" y1="44" x2="410" y2="44" stroke="#e2e8f0" stroke-width="1.2" />
+            <rect x="14" y="10" width="64" height="24" rx="12" fill="${pillBg}" />
+            <text x="46" y="26" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800">${row.id}</text>
+            <text x="88" y="26" fill="#0f172a" font-size="12" font-weight="900">${shortTitle}</text>
+            ${bodySvg}
+            <rect x="14" y="172" width="382" height="32" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2" />
+            <text x="26" y="192" fill="#334155" font-size="10" font-weight="800">⚙ 實戰重點：${shortFocus}</text>
+          </svg>
+        `;
+      }
+
+      function renderIpasFlowGrid() {
+        if (!ipasFlowGridEl) return;
+        ipasFlowGridEl.innerHTML = ipasStages.map((st) => {
+          const items = ipasData.filter((r) => r.stage === st.key);
+          const active = ipasStage === st.key;
+          return `
+            <div class="rounded-2xl border-2 p-3.5 transition ${active ? 'border-sky-600 bg-sky-50 ring-2 ring-sky-200' : st.color}">
+              <button type="button" data-ipas-stage-btn="${st.key}" class="flex w-full items-center justify-between text-left">
+                <span class="text-xs font-black text-slate-900">${st.title}</span>
+                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-slate-600 ring-1 ring-slate-200">${items.length} 項</span>
+              </button>
+              <div class="mt-2.5 flex flex-wrap gap-1">
+                ${items.map((it) => `
+                  <button type="button" data-ipas-pill-id="${it.id}" class="rounded-md px-1.5 py-0.5 text-[10px] font-bold transition ${
+                    it.tier === '初級' ? 'bg-sky-100 text-sky-800 hover:bg-sky-200' : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                  }" title="${it.item}">${it.id}</button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderIpas() {
+        renderIpasFlowGrid();
+        if (ipasTierEl) {
+          ipasTierEl.innerHTML = ['全部', '初級', '中級'].map((t) => `
+            <button type="button" data-ipas-tier="${t}" class="rounded-lg px-2.5 py-1.5 text-xs font-bold ${ipasTier === t ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${t === '全部' ? '全部 50' : t === '初級' ? '初級 16' : '中級 34'}</button>
+          `).join('');
+        }
+        if (ipasGroupEl) {
+          ipasGroupEl.innerHTML = ['全部', '科目一', '科目二', 'L21', 'L22', 'L23'].map((g) => `
+            <button type="button" data-ipas-group="${g}" class="rounded-lg px-2.5 py-1.5 text-xs font-bold ${ipasGroup === g ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g}</button>
+          `).join('');
+        }
+        if (ipasLevelEl) {
+          ipasLevelEl.innerHTML = [
+            ['all', '全部關聯'],
+            ['core', '● 核心實作'],
+            ['ext', '● 延伸連結'],
+            ['concept', '○ 概念對照']
+          ].map(([k, l]) => `
+            <button type="button" data-ipas-lv="${k}" class="rounded-lg px-2.5 py-1 ${ipasLevel === k ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${l}</button>
+          `).join('');
+        }
+
+        const q = ipasQuery.trim().toLowerCase();
+        const filtered = ipasData.filter((r) => {
+          const mT = ipasTier === '全部' || r.tier === ipasTier;
+          const mG = ipasGroup === '全部' || r.group === ipasGroup;
+          const mL = ipasLevel === 'all' || r.level === ipasLevel;
+          const mS = ipasStage === 'all' || r.stage === ipasStage;
+          const mQ = !q || [r.id, r.tier, r.group, r.subj, r.chapter, r.item, r.concept, r.mapping, r.tip, r.analogy, r.focus].join(' ').toLowerCase().includes(q);
+          return mT && mG && mL && mS && mQ;
+        });
+
+        if (ipasCountEl) {
+          const cCore = filtered.filter((r) => r.level === 'core').length;
+          const cExt = filtered.filter((r) => r.level === 'ext').length;
+          const cCon = filtered.filter((r) => r.level === 'concept').length;
+          ipasCountEl.textContent = `顯示 ${filtered.length} / ${ipasData.length} 項（核心實作 ${cCore}｜延伸連結 ${cExt}｜概念對照 ${cCon}）`;
+        }
+
+        if (ipasBodyEl) {
+          if (filtered.length === 0) {
+            ipasBodyEl.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">查無符合章節，請點右上「顯示全部 50 項」重設條件。</td></tr>`;
+          } else {
+            ipasBodyEl.innerHTML = filtered.map((r) => {
+              const isOpen = expandedRows.has(r.id);
+              const badge = r.level === 'core'
+                ? '<span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-700"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>核心實作</span>'
+                : r.level === 'ext'
+                  ? '<span class="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-700"><span class="h-2 w-2 rounded-full bg-sky-500"></span>延伸連結</span>'
+                  : '<span class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-600"><span class="h-2 w-2 rounded-full bg-slate-400"></span>概念對照</span>';
+              const tierTag = r.tier === '初級' ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200' : 'bg-purple-50 text-purple-700 ring-1 ring-purple-200';
+              const cleanTitle = r.item.replace(/^L\d+\s*/, '');
+              const stageInfo = stageMetaByKey[r.stage] || { label: r.stage };
+              const jumpLabel = linkLabelMap[r.link] || '回本頁對應區塊';
+
+              return `
+                <tr class="hover:bg-slate-50/80 transition ${isOpen ? 'bg-sky-50/30' : ''}">
+                  <td class="px-4 py-3.5 align-top">
+                    <span class="inline-block rounded-md px-2 py-0.5 text-[11px] font-extrabold ${tierTag}">${r.tier}</span>
+                  </td>
+                  <td class="px-4 py-3.5 align-top text-xs leading-relaxed text-slate-700">
+                    <span class="font-bold text-slate-900">${r.subj}</span>｜${r.chapter}
+                  </td>
+                  <td class="px-4 py-3.5 align-top text-xs font-extrabold">
+                    <button type="button" data-ipas-acc="${r.id}" class="text-left hover:underline">
+                      <span class="${r.tier === '初級' ? 'text-sky-700' : 'text-purple-700'}">${r.id}</span>
+                      <span class="ml-1 text-slate-900">${cleanTitle}</span>
+                    </button>
+                  </td>
+                  <td class="px-4 py-3.5 align-top">${badge}</td>
+                  <td class="px-4 py-3.5 align-top text-xs leading-relaxed text-slate-600">${r.mapping}</td>
+                  <td class="px-4 py-3.5 align-top text-center">
+                    <button type="button" data-ipas-acc="${r.id}" class="rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition ${
+                      isOpen
+                        ? 'bg-sky-600 text-white shadow-xs hover:bg-sky-700'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700'
+                    }">
+                      ${isOpen ? '收合圖解 ▼' : '點看圖解 ▶'}
+                    </button>
+                  </td>
+                </tr>
+                ${isOpen ? `
+                  <tr class="bg-slate-50/70">
+                    <td colspan="6" class="px-4 py-5 sm:px-6">
+                      <div class="grid gap-5 lg:grid-cols-12 items-start">
+                        <!-- Left: Exclusive SVG Diagram -->
+                        <div class="lg:col-span-5 space-y-2">
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="font-extrabold text-slate-800">📊 ${r.id} 專屬視覺化圖解</span>
+                            <span class="text-[11px] font-medium text-slate-400">文字可反白複製</span>
+                          </div>
+                          ${buildConceptSvg(r)}
+                        </div>
+
+                        <!-- Right: 4 Color-Coded Detail Cards (對齊截圖 4 區塊) -->
+                        <div class="lg:col-span-7 space-y-3 text-xs leading-relaxed">
+                          <!-- 1. 白話核心定義 (Blue) -->
+                          <div class="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+                            <p class="font-extrabold text-sky-900">📘 白話核心定義（${r.id} ${cleanTitle}）</p>
+                            <p class="mt-1.5 text-slate-700">${r.concept}</p>
+                          </div>
+
+                          <!-- 2. 生活化比喻 (Amber) -->
+                          <div class="rounded-2xl border border-amber-200 bg-amber-50/75 p-4">
+                            <p class="font-extrabold text-amber-900">💡 生活化比喻</p>
+                            <p class="mt-1.5 text-slate-800">${r.analogy}</p>
+                          </div>
+
+                          <!-- 3. 對應本網頁與原電商 KNN 專案細節 (Emerald) -->
+                          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/55 p-4 space-y-2">
+                            <p class="font-extrabold text-emerald-900">🌐 對應本網頁與原電商 KNN 專案細節</p>
+                            <p class="text-slate-700">${r.mapping}</p>
+                            <div class="border-t border-emerald-200/70 pt-2 space-y-1 text-slate-700">
+                              <p><strong class="text-slate-900">對應流程階段：</strong>${stageInfo.label}。</p>
+                              <p><strong class="text-slate-900">對應原網頁與本教學頁實作：</strong>${r.origRef}</p>
+                              <p><strong class="text-slate-900">本細項專屬連結：</strong>本案中 <code class="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-800 ring-1 ring-slate-200">${r.id}</code> 具體體現在「${r.focus}」，可搭配本頁 <a href="${r.link}" class="font-extrabold text-sky-700 underline hover:text-sky-900">${jumpLabel}</a> 進行互動驗證與雙圖對照。</p>
+                            </div>
+                          </div>
+
+                          <!-- 4. iPAS 考點速記與易錯陷阱 (Purple) -->
+                          <div class="rounded-2xl border border-purple-200 bg-purple-50/60 p-4">
+                            <p class="font-extrabold text-purple-900">🎓 iPAS 考點速記與易錯陷阱</p>
+                            <p class="mt-1.5 text-slate-800">${r.tip}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ` : ''}
+              `;
+            }).join('');
+          }
+        }
+      }
+
+      if (ipasFlowGridEl) {
+        ipasFlowGridEl.addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-ipas-pill-id]');
+          if (pill) {
+            const id = pill.getAttribute('data-ipas-pill-id');
+            ipasStage = 'all'; ipasTier = '全部'; ipasGroup = '全部'; ipasLevel = 'all';
+            ipasQuery = id;
+            if (ipasSearchEl) ipasSearchEl.value = id;
+            expandedRows.add(id);
+            renderIpas();
+            return;
+          }
+          const stBtn = e.target.closest('[data-ipas-stage-btn]');
+          if (stBtn) {
+            const st = stBtn.getAttribute('data-ipas-stage-btn');
+            ipasStage = (ipasStage === st) ? 'all' : st;
+            renderIpas();
+          }
+        });
+      }
+      document.getElementById('ipas-reset-all-btn').addEventListener('click', () => {
+        ipasTier = '全部'; ipasGroup = '全部'; ipasLevel = 'all'; ipasStage = 'all'; ipasQuery = '';
+        if (ipasSearchEl) ipasSearchEl.value = '';
+        renderIpas();
+      });
+      if (ipasTierEl) ipasTierEl.addEventListener('click', (e) => { const b = e.target.closest('[data-ipas-tier]'); if (b) { ipasTier = b.getAttribute('data-ipas-tier'); renderIpas(); } });
+      if (ipasGroupEl) ipasGroupEl.addEventListener('click', (e) => { const b = e.target.closest('[data-ipas-group]'); if (b) { ipasGroup = b.getAttribute('data-ipas-group'); renderIpas(); } });
+      if (ipasLevelEl) ipasLevelEl.addEventListener('click', (e) => { const b = e.target.closest('[data-ipas-lv]'); if (b) { ipasLevel = b.getAttribute('data-ipas-lv'); renderIpas(); } });
+      if (ipasSearchEl) ipasSearchEl.addEventListener('input', (e) => { ipasQuery = e.target.value; renderIpas(); });
+      if (ipasBodyEl) {
+        ipasBodyEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-ipas-acc]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-ipas-acc');
+          if (expandedRows.has(id)) expandedRows.delete(id);
+          else expandedRows.add(id);
+          renderIpas();
+        });
+      }
+      renderIpas();
+
+      // ---------- Init KaTeX, Lucide, Charts ----------
+      function renderMathSafely() {
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(document.body, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+            ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg'],
+            throwOnError: false
+          });
+        }
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+        initCharts();
+        renderMathSafely();
+      });
+      window.addEventListener('load', renderMathSafely);
+    })();
+  </script>
+</body>
+</html>
