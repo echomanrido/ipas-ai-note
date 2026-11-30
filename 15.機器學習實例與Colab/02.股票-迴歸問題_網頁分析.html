@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聯發科股價迴歸預測｜全景教學 — yfinance × RandomForest × FastAPI × xAI × iPAS 全對應</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    svg text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .nav-link.active-nav {
+      color: #2563eb;
+      background-color: #eff6ff;
+    }
+    .flow-card {
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .flow-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+    .tab-pill {
+      transition: all 0.18s ease;
+    }
+    .tab-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .diag-cell {
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .diag-cell:hover {
+      transform: translateY(-2px);
+    }
+    .diag-cell.selected {
+      box-shadow: 0 0 0 3px #2563eb;
+    }
+  </style>
+</head>
+<body id="top" class="antialiased">
+
+  <!-- Sticky Top Navigation Bar (Aligned with ipas-ai-note reference) -->
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <!-- Left Brand -->
+      <a href="#top" class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">
+          ML
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-slate-900 text-sm sm:text-base truncate">聯發科股價迴歸預測｜全景教學</div>
+          <div class="text-[11px] text-slate-500 truncate">yfinance × RandomForest × FastAPI × xAI</div>
+        </div>
+      </a>
+
+      <!-- Center 6 Chapter Anchors -->
+      <nav class="hidden xl:flex items-center gap-1 text-xs font-bold text-slate-600">
+        <a href="#sec-topview" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-topview">1. 全景導讀</a>
+        <a href="#sec-why" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-why">2. 為什麼這麼做</a>
+        <a href="#sec-5w1h" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-5w1h">3. 5W1H 拆解</a>
+        <a href="#sec-results" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-results">4. 解讀結果</a>
+        <a href="#sec-transfer" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-transfer">5. 遷移套用</a>
+        <a href="#sec-ipas" class="nav-link px-2.5 py-1.5 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition" data-sec="sec-ipas">6. iPAS全對應</a>
+      </nav>
+
+      <!-- Right Action Pills -->
+      <div class="hidden md:flex items-center gap-2 shrink-0 text-xs font-bold">
+        <a href="../index.html" title="返回知識庫首頁" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          <span>返回首頁</span>
+        </a>
+        <a href="02.股票-迴歸問題.html" class="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition">01. 實戰教學</a>
+        <a href="02.股票-迴歸問題_訓練資料.html" class="px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">02. 訓練資料</a>
+        <a href="#sec-simulator" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">🧪 六階段模擬器</a>
+      </div>
+
+      <button id="mobileMenuBtn" type="button" class="xl:hidden px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+        章節選單
+      </button>
+    </div>
+
+    <!-- Mobile Collapse Menu -->
+    <div id="mobileMenu" class="hidden xl:hidden border-t border-slate-200 bg-white px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700">
+      <a href="#sec-topview" class="mobile-link py-1.5 px-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700">1. 全景導讀</a>
+      <a href="#sec-why" class="mobile-link py-1.5 px-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700">2. 為什麼這麼做</a>
+      <a href="#sec-simulator" class="mobile-link py-1.5 px-2.5 rounded-lg bg-blue-50 text-blue-700">🧪 六階段模擬實驗室</a>
+      <a href="#sec-5w1h" class="mobile-link py-1.5 px-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700">3. 5W1H 拆解</a>
+      <a href="#sec-results" class="mobile-link py-1.5 px-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700">4. 解讀結果</a>
+      <a href="#sec-transfer" class="mobile-link py-1.5 px-2.5 rounded-lg hover:bg-blue-50 hover:text-blue-700">5. 遷移套用</a>
+      <a href="#sec-ipas" class="mobile-link py-1.5 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 col-span-2 sm:col-span-3">6. iPAS AI 全章節對應</a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-10">
+
+    <!-- ================================================================ -->
+    <!-- HERO SECTION (Dark Navy Gradient + Glassmorphism + 4 KPI Cards) -->
+    <!-- ================================================================ -->
+    <section class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-10 shadow-xl space-y-6">
+      <div class="flex flex-wrap gap-2">
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30">Top-View 全景導讀</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30">圖文並茂 × 生活比喻</span>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">iPAS 初級＋中級全章節對應</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-snug">
+        看懂「聯發科 (2454.TW) 股價迴歸預測」的底層邏輯
+      </h1>
+
+      <!-- BIG PICTURE Glass Box -->
+      <div class="bg-white/10 backdrop-blur border border-white/15 rounded-2xl p-4 sm:p-5 text-sm sm:text-base text-slate-100 leading-relaxed">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-blue-300 mb-1">一句話看懂這件事（BIG PICTURE）</div>
+        本案把聯發科（<code class="bg-white/15 px-1.5 py-0.5 rounded font-mono text-xs text-blue-200">2454.TW</code>）近一個月的日 K 線濃縮為 <strong>5 維技術指標</strong>，以 <strong>RandomForestRegressor</strong> 同時預測「明日具體收盤價」與「未來 5 天報酬率」，再誠實透過 <strong>Naive Baseline 基準線與 xAI 可解釋性分析</strong>揭露模型為何「❌ 不準」與樹狀模型無法外推的真相，最後封裝成 FastAPI 微服務並提煉成可套用到任何新問題的 AI 工程 SOP。
+      </div>
+
+      <!-- 4-Column KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold">資料來源與區間</div>
+          <div class="text-lg sm:text-xl font-extrabold text-white mt-1">2454.TW (1mo)</div>
+          <div class="text-xs text-blue-300 mt-1">OHLCV 日 K → 清洗後 12 筆</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold">特徵與雙預測目標</div>
+          <div class="text-lg sm:text-xl font-extrabold text-white mt-1">5 維指標 × 2 目標</div>
+          <div class="text-xs text-teal-300 mt-1">MA3/MA5/漲跌/量變 → 價與%</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold">實測誠實驗證結果</div>
+          <div class="text-lg sm:text-xl font-extrabold text-rose-300 mt-1">MAE 294 vs 135</div>
+          <div class="text-xs text-amber-300 mt-1">R² = -16.86 (❌ 輸給基準線)</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 font-semibold">iPAS 考綱全地圖</div>
+          <div class="text-lg sm:text-xl font-extrabold text-white mt-1">初級＋中級全覆蓋</div>
+          <div class="text-xs text-emerald-300 mt-1">科目一/二 + L21/L22/L23</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 1: TOP-VIEW READING GUIDE & OVERVIEW FLOWCHART -->
+    <!-- ================================================================ -->
+    <section id="sec-topview" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Section 01｜全景導讀</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">1. 如何讀這個網頁？先選你的閱讀路線</h2>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">先見森林，再看每棵樹</span>
+      </div>
+
+      <!-- 3 Reading Route Switcher Tabs (Aligned with reference) -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="route-tab tab-pill active px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold" data-route="fast">⚡ 5 分鐘速覽（主管／初學者）</button>
+          <button type="button" class="route-tab tab-pill px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100" data-route="deep">🛠️ 15 分鐘精讀（工程師實戰）</button>
+          <button type="button" class="route-tab tab-pill px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100" data-route="ipas">🎓 iPAS 備考路線（證照衝刺）</button>
+        </div>
+
+        <div id="routeGuideBox" class="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div class="lg:col-span-8 space-y-1.5">
+            <div id="routeTitle" class="font-extrabold text-slate-900 text-sm sm:text-base">⚡ 5 分鐘速覽路線：先看懂「為什麼不準反而是大收穫」</div>
+            <p id="routeDesc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              先點擊下方「鳥瞰全景互動流程圖」掌握 6 大步驟的生活比喻，接著直接跳到 <strong>Section 4 解讀結果</strong>看懂為什麼 MAE 294 輸給懶人猜法 135 元，並試拉模擬器體驗輸入 1280 元時的外推失真現象！
+            </p>
+          </div>
+          <div class="lg:col-span-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 leading-relaxed">
+            <strong class="block text-amber-800 mb-0.5">🍳 生活化比喻：先看廚房動線圖</strong>
+            <span id="routeAnalogy">學做料理別一開始就背幾克鹽；先看懂「買菜→切菜→選鍋→烹煮→試吃→看食譜調整」，整道菜的邏輯一秒通透。</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bird's-Eye Interactive Flowchart (Step 1~6 with 6-color coding) -->
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">🗺️ 鳥瞰全景互動流程圖（點擊任一階段查看生活比喻與核心任務）</h3>
+          <span class="text-xs text-slate-500 font-semibold">六階段專屬色彩貫穿全頁</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="birdFlowGrid">
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border-2 border-blue-600 bg-blue-50" data-bstep="1">
+            <div class="text-[11px] font-extrabold text-blue-700">STEP 1 · 資料</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">資料擷取清洗</div>
+            <div class="text-[11px] text-slate-600 mt-1">2454.TW OHLCV</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-white text-[10px] font-bold text-blue-700 border border-blue-200">🛒 買菜挑爛葉</div>
+          </button>
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white" data-bstep="2">
+            <div class="text-[11px] font-extrabold text-teal-700">STEP 2 · 特徵</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">技術指標工程</div>
+            <div class="text-[11px] text-slate-600 mt-1">MA3/MA5/漲跌/量變</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-teal-50 text-[10px] font-bold text-teal-700 border border-teal-200">⚖️ 看3/5天平均體重</div>
+          </button>
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white" data-bstep="3">
+            <div class="text-[11px] font-extrabold text-indigo-700">STEP 3 · 演算法</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">選隨機森林迴歸</div>
+            <div class="text-[11px] text-slate-600 mt-1">100 棵決策樹</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-indigo-50 text-[10px] font-bold text-indigo-700 border border-indigo-200">👥 百位房仲估價</div>
+          </button>
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white" data-bstep="4">
+            <div class="text-[11px] font-extrabold text-purple-700">STEP 4 · 訓練</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">時序切分訓練</div>
+            <div class="text-[11px] text-slate-600 mt-1">shuffle=False + .pkl</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-purple-50 text-[10px] font-bold text-purple-700 border border-purple-200">📚 寫考古題不偷看</div>
+          </button>
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white" data-bstep="5">
+            <div class="text-[11px] font-extrabold text-emerald-700">STEP 5 · 驗證</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">Baseline 誠實驗算</div>
+            <div class="text-[11px] text-slate-600 mt-1">MAE/RMSE/R²</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-emerald-50 text-[10px] font-bold text-emerald-700 border border-emerald-200">🌦️ PK 門口保全</div>
+          </button>
+          <button type="button" class="bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white" data-bstep="6">
+            <div class="text-[11px] font-extrabold text-rose-700">STEP 6 · xAI與部署</div>
+            <div class="font-extrabold text-slate-900 text-sm mt-1">可解釋性與 API</div>
+            <div class="text-[11px] text-slate-600 mt-1">重要性/外推/FastAPI</div>
+            <div class="mt-2 inline-block px-2 py-0.5 rounded bg-rose-50 text-[10px] font-bold text-rose-700 border border-rose-200">🩺 照X光＋附警語</div>
+          </button>
+        </div>
+
+        <!-- Dynamic Bird-View Detail Bar with Jump Button -->
+        <div class="bg-slate-900 text-white rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="birdBadge" class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold">STEP 1 · 資料階段</span>
+              <span id="birdAnalogyTag" class="text-xs text-amber-300 font-bold">🛒 生活比喻：買菜挑掉爛葉子並照新鮮度排隊</span>
+            </div>
+            <h4 id="birdTitle" class="text-base sm:text-lg font-extrabold">抓取聯發科 (2454.TW) 近 1 月 OHLCV 日 K，扁平化並清除 inf/NaN</h4>
+            <p id="birdDesc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              從 Yahoo Finance 下載開盤、最高、最低、收盤、成交量 5 欄，先 sort_index() 依日期由舊到新排序，再處理實測 2026-10-23 Volume=0 造成的無限大 (inf) 異常，確保乾淨資料進入下游。
+            </p>
+          </div>
+          <a id="birdJumpBtn" href="#why-step-1" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold text-center shrink-0 transition">
+            前往此步驟詳解 ↓
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 2: VERTICAL TIMELINE WHY + EMBEDDED DARK SIMULATOR LAB -->
+    <!-- ================================================================ -->
+    <section id="sec-why" class="space-y-6">
+      <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Section 02｜深度因果剖析</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">2. 為什麼這麼做？從資料到 xAI 的每一步理由與生活比喻</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">沿著單欄垂直時間軸，左側看懂工程邏輯、反面警告與生活比喻，右側直接對照真實數據與原理圖解。</p>
+        </div>
+
+        <!-- Single Vertical Timeline (No alternating left-right) -->
+        <div class="relative border-l-2 border-slate-200 pl-6 sm:pl-8 space-y-6 ml-2">
+
+          <!-- Step 1: Data (Blue) -->
+          <div id="why-step-1" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">1</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-extrabold">Step 1 · 資料階段 (Data)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">抓取 OHLCV 五欄、日期排序與 inf/NaN 清洗</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>單看收盤價看不見盤中支撐壓力（High/Low）與資金力道（Volume）。新版 <code class="bg-slate-200 px-1 rounded">yfinance</code> 會回傳雙層 MultiIndex 欄位，必須先降維並 <code class="bg-slate-200 px-1 rounded">sort_index()</code>；且實測 <code class="bg-slate-200 px-1 rounded">2026-10-23</code> 出現成交量為 0，除以 0 會生出 <code class="bg-slate-200 px-1 rounded">inf</code>，必須先轉 <code class="bg-slate-200 px-1 rounded">NaN</code> 再 <code class="bg-slate-200 px-1 rounded">dropna()</code>。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>日期亂序會把未來股價算進均線；殘留 <code class="bg-rose-100 px-1 rounded">inf</code> 會讓 scikit-learn 訓練直接報 ValueError 崩潰。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>🛒 生活化比喻：</strong>進廚房煮湯前先把泥土（NaN）和爛葉子（inf）挑乾淨，並按採買日期排好順序，食材壞了再厲害的主廚也煮不出好湯。
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-center space-y-2">
+                <div class="text-xs font-extrabold text-blue-700">OHLCV 單根 K 線角色分工</div>
+                <svg viewBox="0 0 300 165" class="w-full h-auto" aria-label="OHLCV K線圖解">
+                  <line x1="55" y1="14" x2="55" y2="122" stroke="#dc2626" stroke-width="2.5" />
+                  <rect x="40" y="38" width="30" height="58" rx="4" fill="#ef4444" />
+                  <rect x="37" y="135" width="36" height="18" rx="3" fill="#64748b" />
+                  <text x="86" y="22" font-size="10.5" font-weight="700" fill="#0f172a">High 最高價（盤中壓力）</text>
+                  <text x="86" y="46" font-size="10.5" font-weight="700" fill="#dc2626">Close 收盤價（核心基準）</text>
+                  <text x="86" y="96" font-size="10.5" font-weight="700" fill="#0f172a">Open 開盤價（跳空情緒）</text>
+                  <text x="86" y="122" font-size="10.5" font-weight="700" fill="#0f172a">Low 最低價（盤中支撐）</text>
+                  <text x="86" y="148" font-size="10.5" font-weight="700" fill="#475569">Volume 成交量（真假突破）</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Features (Teal) -->
+          <div id="why-step-2" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">2</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-extrabold">Step 2 · 特徵工程 (Feature)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">建構 5 維技術指標與「價格＋報酬率」雙目標</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>單日股價雜訊極大，透過 <code class="bg-slate-200 px-1 rounded">rolling(3/5).mean()</code> 計算短中期均線過濾雜訊，用 <code class="bg-slate-200 px-1 rounded">pct_change()</code> 算出漲跌幅與成交量變化率捕捉動能；同時建立 <code class="bg-slate-200 px-1 rounded">Target</code>（明日收盤價）與 <code class="bg-slate-200 px-1 rounded">Target_Return_5d</code>（未來 5 天報酬率%），對照尺度不變性。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>只餵原始價格，模型分不清現在是均線多頭還是量縮虛漲；且只預測絕對價格會卡死在歷史區間。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>⚖️ 生活化比喻：</strong>減肥量體重時，每天喝水吃飯會上下跳動；改看「最近 3 天與 5 天平均體重（MA）」配「增減百分比（Return）」，才能看出真實胖瘦趨勢。
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs space-y-2 flex flex-col justify-center">
+                <div class="text-teal-300 font-bold">🧮 2026-11-09 實測手算驗算</div>
+                <div>• Daily_Return = (3725 - 3390) / 3390 = <span class="text-emerald-400 font-bold">+9.88%</span></div>
+                <div>• Volume_Change = (9.20M - 21.32M) / 21.32M = <span class="text-rose-400 font-bold">-56.86%</span></div>
+                <div>• MA_3 = (3460 + 3390 + 3725) / 3 = <span class="text-amber-300 font-bold">3525.00</span></div>
+                <div>• MA_5 = (3675+3715+3460+3390+3725)/5 = <span class="text-amber-300 font-bold">3593.0</span></div>
+                <div class="pt-1 border-t border-slate-700 text-blue-300">→ Target(t+1) = 3830.0 | Ret5d = +1.88%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Algorithm (Indigo) -->
+          <div id="why-step-3" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">3</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-extrabold">Step 3 · 演算法 (Algorithm)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">選用 RandomForestRegressor（100 棵樹集成）</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>本案「有歷史標籤」且輸出為「連續數值」，走監督式迴歸。面對 5 維表格小樣本，隨機森林免正規化、能抓非線性量價關係、靠 100 棵樹取平均降低單樹過擬合，且內建特徵重要性。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>在小樣本硬套深度學習（LSTM）會嚴重過擬合且成黑盒子；但選隨機森林也必須防範其「無法外推」的天性。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>👥 生活化比喻：</strong>買房估價不聽單一房仲的片面之詞（單樹易偏頗），而是找 100 位看不同角度的資深估價師各自打分取平均（隨機森林）。
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-white rounded-xl border border-indigo-200 p-4 flex flex-col justify-center space-y-2.5">
+                <div class="text-xs font-extrabold text-indigo-700">演算法路徑與數學核心</div>
+                <div class="text-xs bg-indigo-50 rounded-lg p-2.5 font-bold text-indigo-900">有標籤 → 監督式 → 連續值（迴歸）→ RandomForestRegressor</div>
+                <div class="bg-slate-900 text-white rounded-lg p-3 text-center text-sm">
+                  <span class="math-tex">$$\hat{y} = \frac{1}{100}\sum_{t=1}^{100} h_t(x)$$</span>
+                </div>
+                <div class="text-[11px] text-slate-500">註：葉節點為歷史樣本平均，故預測值永遠被鎖在訓練區間 [3390, 4235] 內。</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Training (Purple) -->
+          <div id="why-step-4" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">4</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-xs font-extrabold">Step 4 · 模型訓練 (Training)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">嚴格時序切分 (<code class="font-mono">shuffle=False</code>) 與 joblib 封裝</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>時間序列嚴禁打亂順序！只用前 80% 過去交易日（10/23～11/06）擬合雙模型，留後 20%（11/09～11/11）當未來考卷；訓練完用 <code class="bg-slate-200 px-1 rounded">joblib.dump()</code> 將模型連同準度標籤存入 <code class="bg-slate-200 px-1 rounded">.pkl</code>。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>使用預設 <code class="bg-rose-100 px-1 rounded">shuffle=True</code> 會造成未來資訊洩漏（Look-ahead Bias），回測分數虛高、上線實盤慘賠。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>📚 生活化比喻：</strong>大考前只能做歷屆考古題（前 80%），絕不能把今年真題（後 20%）混進練習冊偷背；讀完整理成隨身小抄（.pkl）上考場直接用。
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-white rounded-xl border border-purple-200 p-4 flex flex-col justify-center space-y-3">
+                <div class="text-xs font-extrabold text-purple-700">時間軸防洩漏切分示意</div>
+                <div class="space-y-2">
+                  <div class="text-[11px] font-bold text-emerald-700">✅ 正確：shuffle=False（過去 → 未來）</div>
+                  <div class="flex rounded-lg overflow-hidden text-[10px] font-extrabold text-white text-center">
+                    <div class="w-4/5 bg-blue-600 py-2">訓練集 80% (10/23 ~ 11/06)</div>
+                    <div class="w-1/5 bg-rose-500 py-2">測試 20%</div>
+                  </div>
+                  <div class="text-[11px] font-bold text-rose-700 pt-1">❌ 錯誤：shuffle=True（未來答案外洩！）</div>
+                  <div class="grid grid-cols-6 gap-1 text-[10px] font-extrabold text-white text-center">
+                    <div class="bg-blue-500 py-1.5 rounded">訓</div>
+                    <div class="bg-rose-500 py-1.5 rounded">測</div>
+                    <div class="bg-blue-500 py-1.5 rounded">訓</div>
+                    <div class="bg-blue-500 py-1.5 rounded">訓</div>
+                    <div class="bg-rose-500 py-1.5 rounded">測</div>
+                    <div class="bg-blue-500 py-1.5 rounded">訓</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 5: Validation (Emerald) -->
+          <div id="why-step-5" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">5</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">Step 5 · 驗證評估 (Validation)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">對照 Naive Baseline 與四大誤差指標自動判定</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>單看「MAE = 294 元」很難判斷好壞，必須跟最笨的 <strong>Naive Baseline（猜明天=今天收盤價，MAE = 135 元）</strong>及 0% 零基準線對照。沒打敗基準線，程式就自動標註 <code class="bg-rose-100 text-rose-800 px-1 rounded font-bold">❌ 不準</code>。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>只看畫出來的預測曲線就自我感覺良好，根本不知道模型表現比「閉著眼睛猜今天價」還糟。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>🌦️ 生活化比喻：</strong>氣象台花大錢買超級電腦預測明天氣溫平均錯 3 度，結果門口保全直接猜「跟今天一樣」只錯 1.3 度，超級電腦就是不及格！
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-white rounded-xl border border-emerald-200 p-4 flex flex-col justify-center space-y-2 text-xs">
+                <div class="font-extrabold text-emerald-800">實測 Baseline PK 成績單</div>
+                <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex justify-between">
+                  <span>具體價格 MAE</span>
+                  <strong class="text-rose-700">294.22 元 &gt; 135.00 ❌</strong>
+                </div>
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex justify-between">
+                  <span>R² 決定係數</span>
+                  <strong class="text-slate-900">-16.8612 (負值) ❌</strong>
+                </div>
+                <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex justify-between">
+                  <span>5日報酬率方向 / MAE</span>
+                  <strong class="text-amber-800">66.7% / 8.12% &gt; 1.13% ❌</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 6: xAI & Deployment (Rose) -->
+          <div id="why-step-6" class="relative scroll-mt-24">
+            <span class="absolute -left-[35px] sm:-left-[43px] top-1 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center ring-4 ring-white">6</span>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-5">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold">Step 6 · xAI 與部署 (Explainability &amp; API)</span>
+                  <h3 class="font-extrabold text-slate-900 text-base">特徵重要性、殘差診斷、外推透視與 FastAPI 誠實警語</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  <strong>為什麼這麼做？</strong>金融模型絕不能當黑盒子！特徵重要性顯示 <code class="bg-slate-200 px-1 rounded">MA_5 (33%) + MA_3 (30%)</code> 合佔 63%，直接解釋急彈為何落後；殘差全正抓出系統性低估；單樹規則解釋為何 Swagger 輸入 1280 變成 3587.7；最後將 <code class="bg-slate-200 px-1 rounded">accuracy_verdict</code> 隨 FastAPI 回傳。
+                </p>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                  <strong>⚠️ 如果不這麼做：</strong>使用者看到 API 報 +180.29% 會以為挖到明牌，完全不知道這只是樹狀模型撞到下界天花板的假象。
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950">
+                  <strong>🩺 生活化比喻：</strong>好醫生不會只給一包神祕藥丸（黑盒子），而是會攤開 X 光片（xAI）告訴你病因，並在藥袋上清楚標註副作用警語（accuracy_verdict）。
+                </div>
+              </div>
+              <div class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs flex flex-col justify-center space-y-2">
+                <div class="text-rose-300 font-bold">POST /predict/price (輸入 Close=1280)</div>
+                <pre class="text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">{
+  "ticker": "2454.TW",
+  "predicted_next_close": 3587.7,
+  "predicted_change_pct": 180.29,
+  "accuracy_verdict": "❌ 不準（不可用於實盤）"
+}</pre>
+                <div class="text-[11px] text-amber-300">→ 改呼 /predict/return 則得合理 1452.15 元 (+13.45%)</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- EMBEDDED DARK LAB: SIX-STAGE END-TO-END INTERACTIVE SIMULATOR (Aligned with reference!) -->
+      <div id="sec-simulator" class="scroll-mt-24 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl space-y-6 border border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-bold">🧪 六階段端到端互動模擬實驗室</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-2">從資料 → 特徵 → 演算法 → 訓練 → 驗證 → xAI 全流程即時模擬</h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">切換下方 6 個階段或拖曳即時滑桿，每點一下都會在右側即時解說「發生了什麼、為什麼這樣設計、生活比喻與原案程式碼」！</p>
+          </div>
+          <!-- Preset Scenario Buttons (Aligned with reference) -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="lab-preset-btn px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition" data-lp="rebound">預設：正常反彈 (3725)</button>
+            <button type="button" class="lab-preset-btn px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition" data-lp="drop">預設：急跌破底 (3390)</button>
+            <button type="button" class="lab-preset-btn px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-xs font-bold transition" data-lp="extrap">預設：區間外低價 (1280)</button>
+          </div>
+        </div>
+
+        <!-- 6-Stage Tabs inside Lab -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-blue-400 bg-blue-600 text-white text-xs font-extrabold text-left transition" data-sstep="1">1. 資料清洗</button>
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition" data-sstep="2">2. 特徵工程</button>
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition" data-sstep="3">3. 選演算法</button>
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition" data-sstep="4">4. 時序訓練</button>
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition" data-sstep="5">5. 驗證 PK</button>
+          <button type="button" class="sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition" data-sstep="6">6. xAI 與 API</button>
+        </div>
+
+        <!-- Lab Split: Left Controls & Live Output / Right Live Click-to-Explain -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 bg-white text-slate-900 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <h3 id="simStageHeading" class="font-extrabold text-slate-900 text-sm sm:text-base">SIM 1：資料擷取與清洗模擬</h3>
+              <div class="flex gap-1.5">
+                <button id="simPrevBtn" type="button" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">← 上一步</button>
+                <button id="simNextBtn" type="button" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white">下一步 →</button>
+              </div>
+            </div>
+
+            <div id="simControlsArea" class="space-y-3"></div>
+            <div id="simVisualArea" class="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3"></div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white/5 border border-white/15 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">💡 點選即時解說面板</span>
+              <span id="simExplainBadge" class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[11px] font-bold">目前操作</span>
+            </div>
+            <div class="space-y-3 text-xs leading-relaxed">
+              <div>
+                <div class="text-[11px] font-bold text-slate-400">你剛剛點選的操作</div>
+                <div id="simExplainAction" class="font-bold text-white text-sm mt-0.5"></div>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1">
+                <div class="text-[11px] font-bold text-blue-300">🔍 技術原理與影響</div>
+                <p id="simExplainWhy" class="text-slate-200"></p>
+              </div>
+              <div class="bg-amber-500/15 border border-amber-400/30 rounded-xl p-3.5 space-y-1">
+                <div class="text-[11px] font-bold text-amber-300">🏡 生活化比喻</div>
+                <p id="simExplainAnalogy" class="text-amber-100"></p>
+              </div>
+              <div class="bg-slate-950 border border-slate-700 rounded-xl p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto">
+                <div class="text-[10px] text-slate-400 mb-1">// 對應原網頁 02.股票-迴歸問題.html 關鍵程式碼</div>
+                <pre id="simExplainCode" class="whitespace-pre-wrap"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 3: 5W1H STRUCTURED FRAMEWORK -->
+    <!-- ================================================================ -->
+    <section id="sec-5w1h" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-teal-600">Section 03｜結構化思考框架</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">3. 5W1H 全流程解析（資料 → 特徵 → 演算法 → 訓練 → 驗證 → xAI）</h2>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn5wCard" type="button" class="tab-pill active px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold">卡片檢視</button>
+          <button id="btn5wTable" type="button" class="tab-pill px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold">總表檢視</button>
+        </div>
+      </div>
+
+      <!-- Stage Filter Pills -->
+      <div id="w5FilterBar" class="flex flex-wrap gap-2">
+        <button type="button" class="w5-stage-btn tab-pill active px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold" data-wstep="all">全部六階段</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="data">1. 資料</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="feature">2. 特徵</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="algo">3. 演算法</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="train">4. 訓練</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="val">5. 驗證</button>
+        <button type="button" class="w5-stage-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-wstep="xai">6. xAI</button>
+      </div>
+
+      <!-- 2-Column Cards View -->
+      <div id="w5CardsView" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+
+      <!-- Summary Table View -->
+      <div id="w5TableView" class="hidden overflow-x-auto border border-slate-200 rounded-2xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-900 text-white">
+            <tr>
+              <th class="py-3 px-3 font-bold whitespace-nowrap">階段</th>
+              <th class="py-3 px-3 font-bold">What 做什麼</th>
+              <th class="py-3 px-3 font-bold">Why 為什麼</th>
+              <th class="py-3 px-3 font-bold">Who 對象</th>
+              <th class="py-3 px-3 font-bold">When 時機</th>
+              <th class="py-3 px-3 font-bold">Where 地點</th>
+              <th class="py-3 px-3 font-bold">How 怎麼做</th>
+            </tr>
+          </thead>
+          <tbody id="w5TableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 4: RESULT INTERPRETATION & 2x2 INTERACTIVE DIAGNOSIS -->
+    <!-- ================================================================ -->
+    <section id="sec-results" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-rose-600">Section 04｜結果判讀與批判思維</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">4. 如何看待結果？看懂圖表、2×2 診斷矩陣與「不準背後的 4 個警覺」</h2>
+      </div>
+
+      <!-- 2 Side-by-Side Chart.js Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="border border-slate-200 rounded-2xl p-4 space-y-3">
+          <h3 class="font-bold text-slate-900 text-xs sm:text-sm">圖表 1：測試集實際值 vs 隨機森林 vs 懶人基準線（11/09～11/11）</h3>
+          <div class="relative h-64">
+            <canvas id="resCompareChart"></canvas>
+          </div>
+          <p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">
+            <strong>判讀重點：</strong>紅線（RF 預測 3543～3628）全程低於藍線（實際 3830～3990）近 300 元，連灰虛線（Naive Baseline 135 元）都更貼近，揭露 1mo 訓練期只見下跌段導致的嚴重滯後。
+          </p>
+        </div>
+
+        <div class="border border-slate-200 rounded-2xl p-4 space-y-3">
+          <h3 class="font-bold text-slate-900 text-xs sm:text-sm">圖表 2：xAI 特徵重要性排序（揭露模型過度依賴均線）</h3>
+          <div class="relative h-64">
+            <canvas id="resXaiChart"></canvas>
+          </div>
+          <p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 leading-relaxed">
+            <strong>判讀重點：</strong><code class="bg-slate-200 px-1 rounded">MA_5 (33%)</code> 與 <code class="bg-slate-200 px-1 rounded">MA_3 (30%)</code> 合計佔 <strong>63% 決策權重</strong>，說明模型本質上成了「落後均線跟隨器」，急漲反彈時必然反應慢半拍。
+          </p>
+        </div>
+      </div>
+
+      <!-- Interactive 2x2 Diagnosis Matrix (Aligned with reference's interactive 2x2 matrix!) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch bg-slate-50 border border-slate-200 rounded-2xl p-5">
+        <div class="lg:col-span-6 space-y-3">
+          <div class="text-xs font-extrabold text-slate-700">互動式 2×2 實測診斷矩陣（點擊任一格查看實盤代價與生活比喻）</div>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" class="diag-cell selected text-left p-4 rounded-2xl bg-rose-50 border border-rose-300" data-dc="mae">
+              <div class="text-[11px] font-extrabold text-rose-700">① 具體價格誤差</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">294.22 元</div>
+              <div class="text-[11px] text-rose-700 mt-1">輸給 Baseline 135 ❌</div>
+            </button>
+            <button type="button" class="diag-cell text-left p-4 rounded-2xl bg-slate-100 border border-slate-300" data-dc="r2">
+              <div class="text-[11px] font-extrabold text-slate-700">② R² 決定係數</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">-16.8612</div>
+              <div class="text-[11px] text-slate-600 mt-1">負值＝不如猜平均數</div>
+            </button>
+            <button type="button" class="diag-cell text-left p-4 rounded-2xl bg-amber-50 border border-amber-300" data-dc="ret">
+              <div class="text-[11px] font-extrabold text-amber-800">③ 5日報酬率表現</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">66.7% 方向</div>
+              <div class="text-[11px] text-amber-800 mt-1">幅度 8.12% &gt; 1.13% ❌</div>
+            </button>
+            <button type="button" class="diag-cell text-left p-4 rounded-2xl bg-indigo-50 border border-indigo-300" data-dc="extrap">
+              <div class="text-[11px] font-extrabold text-indigo-700">④ Swagger 1280 實測</div>
+              <div class="text-lg font-extrabold text-slate-900 mt-1">3587 vs 1452</div>
+              <div class="text-[11px] text-indigo-700 mt-1">外推失真 vs 尺度不變</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <span id="dcTag" class="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">診斷項目 ①</span>
+            <h4 id="dcTitle" class="font-extrabold text-slate-900 text-base">具體價格 MAE = 294.22 元（輸給懶人猜法 135 元）</h4>
+            <p id="dcDetail" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              測試集 3 天（11/09～11/11）誤差分別為 286.25、374.70、221.70 元，平均 294.22 元；而直接猜「明天=今天」的 Baseline 僅錯 135.00 元，證明 1mo 訓練樣本不足以捕捉反彈波段。
+            </p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 leading-relaxed">
+            <strong>💡 生活化比喻與實盤代價：</strong>
+            <span id="dcAnalogy">花大錢建氣象電腦卻輸給門口保全「猜明天跟今天一樣」，若貿然用來實盤下單，平均每一張股票每天會承受近 30 萬元的價差誤判風險！</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Yellow 4-Alert Card Block (Aligned with reference's "老司機看結果") -->
+      <div class="bg-amber-50 border border-amber-300 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-amber-950 text-sm sm:text-base">⚠️ 老司機看結果：為什麼看到「❌ 不準」反而最有價值？（4 個必懂警覺與修正）</h3>
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 text-xs font-bold">批判性思維</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-1">
+            <div class="font-extrabold text-amber-900">警覺 1 · 1mo 樣本太少</div>
+            <p class="text-slate-600 leading-relaxed">扣完頭尾 NaN 只剩 12 筆（測試 3 筆），訓練期只看過下跌段，應立刻將 <code class="bg-slate-100 px-1 rounded">period</code> 拉長至 <code class="bg-slate-100 px-1 rounded">1y～3y</code>。</p>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-1">
+            <div class="font-extrabold text-amber-900">警覺 2 · 樹模型無法外推</div>
+            <p class="text-slate-600 leading-relaxed">只要股價創歷史新高或跌破歷史低點，隨機森林就會被鎖在邊界葉節點；解方是改預測「報酬率 %」。</p>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-1">
+            <div class="font-extrabold text-amber-900">警覺 3 · 單純均線太落後</div>
+            <p class="text-slate-600 leading-relaxed">MA_5 + MA_3 佔 63% 權重造成急彈延遲，應加入 RSI、ATR 波動率、外資籌碼與乖離率特徵。</p>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 space-y-1">
+            <div class="font-extrabold text-amber-900">警覺 4 · 升級滾動驗證</div>
+            <p class="text-slate-600 leading-relaxed">避免只靠最後 3 天定生死，應改用 <code class="bg-slate-100 px-1 rounded">TimeSeriesSplit</code>（Walk-Forward）跨越多個行情段落檢驗。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 5: TRANSFER TO NEW PROBLEMS + CHECKLIST WITH PROGRESS -->
+    <!-- ================================================================ -->
+    <section id="sec-transfer" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-purple-600">Section 05｜舉一反三・實戰遷移</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">5. 面對新問題，如何把這套聯發科迴歸經驗直接套用？</h2>
+      </div>
+
+      <!-- Horizontal 6-Question Cross-Domain Thinking Flowchart SVG -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 overflow-x-auto">
+        <div class="text-xs font-extrabold text-slate-700 mb-2">🧭 跨領域遷移思考流程圖（遇到任何新預測題目，依序問這 6 題）</div>
+        <svg viewBox="0 0 980 108" class="w-full min-w-[760px] h-auto" aria-label="跨領域遷移六問流程圖">
+          <defs><marker id="tr-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/></marker></defs>
+          <rect x="8" y="14" width="144" height="80" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/><text x="80" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">問 1 · 目標型態</text><text x="80" y="58" text-anchor="middle" font-size="9.5" fill="#334155">猜連續值或比例？</text><text x="80" y="74" text-anchor="middle" font-size="9" fill="#64748b">能轉報酬率嗎？</text>
+          <line x1="152" y1="54" x2="170" y2="54" stroke="#7c3aed" stroke-width="2" marker-end="url(#tr-arr)"/>
+          <rect x="174" y="14" width="144" height="80" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6"/><text x="246" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#0e7490">問 2 · 時間與清洗</text><text x="246" y="58" text-anchor="middle" font-size="9.5" fill="#334155">有時序先後嗎？</text><text x="246" y="74" text-anchor="middle" font-size="9" fill="#64748b">抓 0 值與 inf</text>
+          <line x1="318" y1="54" x2="336" y2="54" stroke="#7c3aed" stroke-width="2" marker-end="url(#tr-arr)"/>
+          <rect x="340" y="14" width="144" height="80" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6"/><text x="412" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#4338ca">問 3 · 領域特徵</text><text x="412" y="58" text-anchor="middle" font-size="9.5" fill="#334155">如何平滑雜訊？</text><text x="412" y="74" text-anchor="middle" font-size="9" fill="#64748b">滑動平均＋變化率</text>
+          <line x1="484" y1="54" x2="502" y2="54" stroke="#7c3aed" stroke-width="2" marker-end="url(#tr-arr)"/>
+          <rect x="506" y="14" width="144" height="80" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.6"/><text x="578" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#6d28d9">問 4 · 切分與基準</text><text x="578" y="58" text-anchor="middle" font-size="9.5" fill="#334155">shuffle=False？</text><text x="578" y="74" text-anchor="middle" font-size="9" fill="#64748b">訂懶人 Baseline</text>
+          <line x1="650" y1="54" x2="668" y2="54" stroke="#7c3aed" stroke-width="2" marker-end="url(#tr-arr)"/>
+          <rect x="672" y="14" width="144" height="80" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/><text x="744" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#047857">問 5 · xAI 健檢</text><text x="744" y="58" text-anchor="middle" font-size="9.5" fill="#334155">殘差偏向同側？</text><text x="744" y="74" text-anchor="middle" font-size="9" fill="#64748b">會不會外推卡死？</text>
+          <line x1="816" y1="54" x2="834" y2="54" stroke="#7c3aed" stroke-width="2" marker-end="url(#tr-arr)"/>
+          <rect x="838" y="14" width="134" height="80" rx="12" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6"/><text x="905" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#be123c">問 6 · API 護欄</text><text x="905" y="58" text-anchor="middle" font-size="9.5" fill="#334155">Pydantic 鎖契約</text><text x="905" y="74" text-anchor="middle" font-size="9" fill="#64748b">附帶準度警語</text>
+        </svg>
+      </div>
+
+      <!-- 3x2 New Problem Converter -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-900 text-sm">🔄 新問題套用轉換器（點擊切換 4 種情境，查看 3×2 六宮格實作對照）</h3>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="scenario-btn tab-pill active px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold" data-sc="orig">📊 聯發科 2454 (原案對照)</button>
+          <button type="button" class="scenario-btn tab-pill px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-sc="tsmc">📈 台積電 2330 (長週期升級)</button>
+          <button type="button" class="scenario-btn tab-pill px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-sc="house">🏠 區域房價估價</button>
+          <button type="button" class="scenario-btn tab-pill px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-sc="ecom">🛒 電商明日營業額</button>
+        </div>
+        <div id="scenarioDetail" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- Interactive Pre-Launch Checklist with Progress Bar & Reset (Aligned with reference!) -->
+      <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-extrabold text-sm sm:text-base text-amber-300">✅ 新專案啟動自檢清單（勾選確認你已避開所有實戰地雷）</h3>
+            <p class="text-xs text-slate-400 mt-0.5">每次啟動新的迴歸或時間序列專案前，逐一打勾驗收</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="chkCounter" class="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-extrabold font-mono">0 / 6 完成</span>
+            <button id="chkResetBtn" type="button" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 transition">重設</button>
+          </div>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="chkProgressBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>1. 確認目標與尺度：</strong>已評估直接預測「絕對值」會不會踩樹狀外推坑，並考慮轉成「變化率 %」。</span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>2. 清理排序與極端值：</strong>已確認 <code class="bg-white/10 px-1 rounded">sort_index()</code> 由舊到新，且處理除以 0 產生的 <code class="bg-white/10 px-1 rounded">inf</code> 與缺值。</span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>3. 嚴守防洩漏切分：</strong>時間序列已強制設 <code class="bg-white/10 px-1 rounded">shuffle=False</code>，特徵絕未偷用到未來欄位。</span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>4. 設立懶人 Baseline：</strong>已算出最簡單對照組誤差，確定 AI 模型真的打敗基準線才准上線。</span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>5. 完成 xAI 與殘差健檢：</strong>已檢查特徵重要性與殘差是否偏向同側，排除系統性偏差。</span>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+            <input type="checkbox" class="launch-chk mt-0.5 accent-emerald-400 w-4 h-4 shrink-0" />
+            <span><strong>6. 鎖定 API 契約與警語：</strong>FastAPI 已用 Pydantic 鎖定欄位順序與正數檢查，並回傳 <code class="bg-white/10 px-1 rounded">accuracy_verdict</code>。</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 6: iPAS AI FULL SYLLABUS MAP (FLOWCHART + 4 KPI + ACCORDION) -->
+    <!-- ================================================================ -->
+    <section id="sec-ipas" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Section 06｜證照考綱全地圖（逐條稽核版）</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">6. 對應到 iPAS AI 應用規劃師全章節（初級＋中級全收錄）</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">上方 6 欄流程圖點擊「階段標題」可篩選該階段，點擊任一「章節膠囊」直接展開下方圖文詳解！</p>
+        </div>
+      </div>
+
+      <!-- 6-Column Solid Color Header + Clickable Chapter Pills Flowchart (Aligned with reference!) -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-900 text-xs sm:text-sm">🗺️ 官方 iPAS 全章節 × 六大機器學習實戰階段對應流程圖</h3>
+          <button id="ipasResetStageBtn" type="button" class="px-3 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition">顯示全部 6 階段</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3" id="ipasFlowColumns"></div>
+      </div>
+
+      <!-- 4 Statistics Cards (Aligned with reference) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-bold text-slate-500">總收錄官方章節</div>
+          <div id="statTotal" class="text-2xl font-extrabold text-slate-900 mt-1">45</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">初級科一/二 ＋ 中級 L21~L23</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+          <div class="text-xs font-bold text-rose-700">★★★ 核心直擊</div>
+          <div id="statCore" class="text-2xl font-extrabold text-rose-900 mt-1">0</div>
+          <div class="text-[11px] text-rose-700 mt-0.5">本案程式碼直接實作必考</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200">
+          <div class="text-xs font-bold text-blue-700">★★ 高度延伸</div>
+          <div id="statMid" class="text-2xl font-extrabold text-blue-900 mt-1">0</div>
+          <div class="text-[11px] text-blue-700 mt-0.5">架構延伸與統計診斷重點</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-bold text-slate-600">★ 概念對照</div>
+          <div id="statLow" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">跨領域對比記憶不混淆</div>
+        </div>
+      </div>
+
+      <!-- Composite Filter Bar + Collapse All Button -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="ipas-grp-btn tab-pill active px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold" data-grp="all">全部級別</button>
+            <button type="button" class="ipas-grp-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-grp="L1">初級 (科一/科二)</button>
+            <button type="button" class="ipas-grp-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-grp="L21">中級 L21</button>
+            <button type="button" class="ipas-grp-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-grp="L22">中級 L22</button>
+            <button type="button" class="ipas-grp-btn tab-pill px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold" data-grp="L23">中級 L23</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="ipasRelSelect" class="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700">
+              <option value="all">全部關聯度</option>
+              <option value="core">★★★ 只看核心直擊</option>
+              <option value="mid">★★ 只看高度延伸</option>
+              <option value="low">★ 只看概念對照</option>
+            </select>
+            <input id="ipasSearchInput" type="text" placeholder="搜尋代碼或關鍵字 (如 L233, 外推)..." class="w-48 sm:w-56 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="collapseAllIpasBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">收合目前詳解</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expandable Accordion Table (Aligned with reference!) -->
+      <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+            <tr>
+              <th class="py-3.5 px-3 font-extrabold whitespace-nowrap">級別</th>
+              <th class="py-3.5 px-3 font-extrabold">科目／評鑑主題</th>
+              <th class="py-3.5 px-3 font-extrabold">評鑑細項（含官方編號）</th>
+              <th class="py-3.5 px-3 font-extrabold whitespace-nowrap">關聯程度</th>
+              <th class="py-3.5 px-3 font-extrabold">與「聯發科股價迴歸預測」之對應摘要</th>
+              <th class="py-3.5 px-3 font-extrabold text-right whitespace-nowrap">圖文詳解</th>
+            </tr>
+          </thead>
+          <tbody id="ipasTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+      <div id="ipasEmptyMsg" class="hidden text-center py-6 text-xs text-slate-500 font-semibold">找不到符合條件的章節，請嘗試清除篩選或更換關鍵字。</div>
+    </section>
+
+  </main>
+
+  <!-- Minimalist Single-Row Footer (Aligned with reference, no bottom-right floating button) -->
+  <footer class="bg-white border-t border-slate-200 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>資料依據：<strong class="text-slate-700">聯發科 (2454.TW) 股價迴歸預測實戰教學（02.股票-迴歸問題.html）</strong></div>
+      <div>iPAS AI 應用規劃師初級＋中級全章節對應教學頁</div>
+    </div>
+  </footer>
+
+  <script>
+    function runKaTeX() {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ],
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "svg"]
+        });
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      runKaTeX();
+
+      // Mobile menu
+      const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+      const mobileMenu = document.getElementById("mobileMenu");
+      mobileMenuBtn.addEventListener("click", () => mobileMenu.classList.toggle("hidden"));
+      document.querySelectorAll(".mobile-link").forEach((a) => {
+        a.addEventListener("click", () => mobileMenu.classList.add("hidden"));
+      });
+
+      // Scroll-spy active nav highlighting
+      const navLinks = document.querySelectorAll(".nav-link");
+      const secIds = ["sec-topview", "sec-why", "sec-5w1h", "sec-results", "sec-transfer", "sec-ipas"];
+      window.addEventListener("scroll", () => {
+        let cur = "sec-topview";
+        for (const id of secIds) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= 140) cur = id;
+        }
+        navLinks.forEach((l) => l.classList.toggle("active-nav", l.getAttribute("data-sec") === cur));
+      });
+
+      // ============================================================
+      // SECTION 1: READING ROUTES + BIRD'S-EYE FLOWCHART
+      // ============================================================
+      const routes = {
+        fast: {
+          title: "⚡ 5 分鐘速覽路線：先看懂「為什麼不準反而是大收穫」",
+          desc: "先點擊下方「鳥瞰全景互動流程圖」掌握 6 大步驟的生活比喻，接著直接跳到 Section 4 解讀結果看懂為什麼 MAE 294 輸給懶人猜法 135 元，並到模擬實驗室體驗輸入 1280 元時的外推失真現象！",
+          analogy: "學做料理別一開始就背幾克鹽；先看懂「買菜→切菜→選鍋→烹煮→試吃→看食譜調整」，整道菜的邏輯一秒通透。"
+        },
+        deep: {
+          title: "🛠️ 15 分鐘精讀路線：從資料清洗、時序防洩漏到 xAI 全實戰",
+          desc: "沿著 Section 2 時間軸精讀每一步的工程原因與手算驗算，接著在「六階段互動模擬實驗室」親手切換 shuffle=True 陷阱與滑桿，再透過 Section 3 的 5W1H 與 Section 5 遷移轉換器套用到自己的專案。",
+          analogy: "進階大廚不只照著食譜做，更要懂「為什麼這步不能省火、換成別種食材要怎麼微調配方」。"
+        },
+        ipas: {
+          title: "🎓 iPAS 備考路線：用一個實戰案例串起初級＋中級全考綱",
+          desc: "直接進入 Section 6「iPAS 考綱全地圖」，先從 6 欄流程圖看懂每個官方章節落在專案的哪一段，再點擊「★★★ 只看核心直擊」展開手風琴圖文詳解，把抽象考點變成有畫面的記憶！",
+          analogy: "死背單字容易忘，把 45 個考點掛在「聯發科股價預測」這條真實故事線上，考場看到題目立刻浮現畫面。"
+        }
+      };
+
+      const routeTabs = document.querySelectorAll(".route-tab");
+      routeTabs.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          routeTabs.forEach((b) => { b.classList.remove("active"); b.classList.add("bg-white", "text-slate-700"); });
+          btn.classList.add("active"); btn.classList.remove("bg-white", "text-slate-700");
+          const r = routes[btn.getAttribute("data-route")];
+          document.getElementById("routeTitle").textContent = r.title;
+          document.getElementById("routeDesc").textContent = r.desc;
+          document.getElementById("routeAnalogy").textContent = r.analogy;
+        });
+      });
+
+      const birdData = {
+        "1": { badge: "STEP 1 · 資料階段", color: "border-blue-600 bg-blue-50", analogy: "🛒 生活比喻：買菜挑掉爛葉子並照新鮮度排隊", title: "抓取聯發科 (2454.TW) 近 1 月 OHLCV 日 K，扁平化並清除 inf/NaN", desc: "從 Yahoo Finance 下載開盤、最高、最低、收盤、成交量 5 欄，先 sort_index() 依日期由舊到新排序，再處理實測 2026-10-23 Volume=0 造成的無限大 (inf) 異常，確保乾淨資料進入下游。" },
+        "2": { badge: "STEP 2 · 特徵工程", color: "border-teal-600 bg-teal-50", analogy: "⚖️ 生活比喻：看 3 天／5 天平均體重，過濾單日喝水誤差", title: "從原始日 K 提煉 5 維技術指標＋雙預測目標", desc: "計算 MA_3、MA_5、Daily_Return、Volume_Change 作為輸入 X，再以 shift(-1) 對齊明日收盤價、shift(-5) 對齊未來 5 天報酬率%，輸出 2454_regression_data.csv。" },
+        "3": { badge: "STEP 3 · 演算法選型", color: "border-indigo-600 bg-indigo-50", analogy: "👥 生活比喻：請 100 位房仲各自估價取平均，降低單人偏頗", title: "有標籤＋連續數值 → 監督式迴歸 → RandomForestRegressor", desc: "面對 5 維表格小樣本，選用 100 棵決策樹組成的隨機森林迴歸，免正規化、抗過擬合且具特徵重要性；但必須警覺樹狀模型「無法外推」的先天邊界。" },
+        "4": { badge: "STEP 4 · 模型訓練", color: "border-purple-600 bg-purple-50", analogy: "📚 生活比喻：寫歷屆考古題準備大考，絕不偷看今年真題", title: "嚴格時序切分 (shuffle=False) 訓練雙模型並存為 .pkl", desc: "前 80% 過去交易日（10/23～11/06）訓練、後 20% 未來交易日（11/09～11/11）測試防未來洩漏；用 joblib.dump() 將雙模型連同準度標籤打包。" },
+        "5": { badge: "STEP 5 · 驗證評估", color: "border-emerald-600 bg-emerald-50", analogy: "🌦️ 生活比喻：氣象電腦一定要贏過門口保全「猜跟今天一樣」", title: "對照 Naive Baseline 驗算 MAE / RMSE / MAPE / R²", desc: "實測具體價格 MAE = 294.22 元輸給 Baseline 135.00 元、R² = -16.86；5日報酬率方向 66.7% 但誤差 8.12% 仍高於零基準 1.13%，誠實判定「❌ 不準」。" },
+        "6": { badge: "STEP 6 · xAI 與部署", color: "border-rose-600 bg-rose-50", analogy: "🩺 生活比喻：好醫生攤開 X 光片講病因，藥袋附副作用警語", title: "xAI 拆解 63% 均線依賴與外推失真，FastAPI 附警語上線", desc: "特徵重要性與殘差全正揪出系統性低估；單樹規則解釋輸入 1280 變成 3587.7；最後於 FastAPI 雙端點強制回傳 accuracy_verdict 守護線上安全。" }
+      };
+
+      const birdNodes = document.querySelectorAll(".bird-node");
+      birdNodes.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const st = btn.getAttribute("data-bstep");
+          const d = birdData[st];
+          birdNodes.forEach((n) => {
+            n.className = "bird-node flow-card text-left p-3.5 rounded-2xl border border-slate-200 bg-white";
+          });
+          btn.className = `bird-node flow-card text-left p-3.5 rounded-2xl border-2 ${d.color}`;
+          document.getElementById("birdBadge").textContent = d.badge;
+          document.getElementById("birdAnalogyTag").textContent = d.analogy;
+          document.getElementById("birdTitle").textContent = d.title;
+          document.getElementById("birdDesc").textContent = d.desc;
+          document.getElementById("birdJumpBtn").setAttribute("href", `#why-step-${st}`);
+        });
+      });
+
+      // ============================================================
+      // SECTION 2 EMBEDDED LAB: 6-STAGE INTERACTIVE SIMULATOR
+      // ============================================================
+      let currentSimStep = 1;
+      const simState = {
+        s1Mode: "raw",
+        s2Day: "1109",
+        s2Feat: "ma5",
+        s3Algo: "rf",
+        s4Shuffle: false,
+        s4Trees: 100,
+        s5Case: "price_1mo",
+        s5Metric: "mae",
+        s6Price: 1280,
+        s6Case: "1280"
+      };
+
+      function setExplain(badge, action, why, analogy, code) {
+        document.getElementById("simExplainBadge").textContent = badge;
+        document.getElementById("simExplainAction").textContent = action;
+        document.getElementById("simExplainWhy").textContent = why;
+        document.getElementById("simExplainAnalogy").textContent = analogy;
+        document.getElementById("simExplainCode").textContent = code;
+      }
+
+      const stepActiveClasses = {
+        1: "border-blue-400 bg-blue-600 text-white",
+        2: "border-teal-400 bg-teal-600 text-white",
+        3: "border-indigo-400 bg-indigo-600 text-white",
+        4: "border-purple-400 bg-purple-600 text-white",
+        5: "border-emerald-400 bg-emerald-600 text-white",
+        6: "border-rose-400 bg-rose-600 text-white"
+      };
+
+      function renderSimStep(step) {
+        currentSimStep = step;
+        document.querySelectorAll(".sim-step-tab").forEach((btn) => {
+          const s = Number(btn.getAttribute("data-sstep"));
+          btn.className = s === step
+            ? `sim-step-tab px-3 py-2.5 rounded-xl border text-xs font-extrabold text-left transition ${stepActiveClasses[s]}`
+            : "sim-step-tab px-3 py-2.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10 text-xs font-extrabold text-left transition";
+        });
+        document.getElementById("simPrevBtn").disabled = step === 1;
+        document.getElementById("simPrevBtn").style.opacity = step === 1 ? "0.4" : "1";
+        document.getElementById("simNextBtn").disabled = step === 6;
+        document.getElementById("simNextBtn").style.opacity = step === 6 ? "0.4" : "1";
+
+        if (step === 1) renderSim1();
+        if (step === 2) renderSim2();
+        if (step === 3) renderSim3();
+        if (step === 4) renderSim4();
+        if (step === 5) renderSim5();
+        if (step === 6) renderSim6();
+      }
+
+      // Preset buttons at top of Dark Lab jump to SIM 6 with preset price/case
+      document.querySelectorAll(".lab-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lp = btn.getAttribute("data-lp");
+          if (lp === "rebound") { simState.s6Price = 3725; simState.s6Case = "1109"; simState.s2Day = "1109"; }
+          if (lp === "drop") { simState.s6Price = 3390; simState.s6Case = "1110"; simState.s2Day = "1106"; }
+          if (lp === "extrap") { simState.s6Price = 1280; simState.s6Case = "1280"; }
+          renderSimStep(6);
+        });
+      });
+
+      function renderSim1() {
+        document.getElementById("simStageHeading").textContent = "SIM 1：資料擷取與清洗模擬（點選動作看資料狀態變化）";
+        const modes = [
+          { id: "raw", label: "① 原始下載 (含亂序與 Vol=0)" },
+          { id: "sorted", label: "② 執行 sort_index() 排序" },
+          { id: "clean", label: "③ 執行 replace(inf)+dropna()" },
+          { id: "1y", label: "④ 升級抓取 1y (240 筆)" }
+        ];
+        document.getElementById("simControlsArea").innerHTML = `
+          <div class="flex flex-wrap gap-2">
+            ${modes.map((m) => `<button type="button" class="s1-act-btn px-3 py-1.5 rounded-xl border text-xs font-bold transition ${simState.s1Mode === m.id ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"}" data-s1m="${m.id}">${m.label}</button>`).join("")}
+          </div>`;
+        const visual = document.getElementById("simVisualArea");
+        if (simState.s1Mode === "raw") {
+          visual.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg bg-rose-50 border border-rose-200"><div class="text-slate-500">資料狀態</div><div class="font-extrabold text-rose-700">❌ 含 inf / 亂序</div></div>
+              <div class="p-2 rounded-lg bg-white border"><div class="text-slate-500">異常紀錄</div><div class="font-extrabold text-slate-900">10/23 Vol=0</div></div>
+              <div class="p-2 rounded-lg bg-rose-50 border border-rose-200"><div class="text-slate-500">可訓練？</div><div class="font-extrabold text-rose-700">報 ValueError</div></div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-xs font-mono text-right border-collapse bg-white rounded-lg">
+              <thead class="bg-slate-100 text-slate-600"><tr><th class="p-2 text-left">Date</th><th class="p-2">Close</th><th class="p-2">Volume</th><th class="p-2">Vol_Chg</th><th class="p-2">狀態</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="bg-amber-50"><td class="p-2 text-left">2026-10-28</td><td class="p-2">4235</td><td class="p-2">6,960,000</td><td class="p-2 text-rose-600 font-bold">inf (除以0!)</td><td class="p-2 text-rose-700">⚠️ 崩潰</td></tr>
+                <tr class="bg-rose-50"><td class="p-2 text-left">2026-10-23</td><td class="p-2">4010</td><td class="p-2 text-rose-600 font-bold">0</td><td class="p-2">-1.0000</td><td class="p-2 text-amber-700">⚠️ 順序錯</td></tr>
+                <tr><td class="p-2 text-left">2026-11-09</td><td class="p-2">3725</td><td class="p-2">9,200,218</td><td class="p-2">-0.5686</td><td class="p-2 text-slate-500">正常</td></tr>
+              </tbody>
+            </table></div>`;
+          setExplain("SIM 1 · 原始資料", "載入剛從 yfinance 下載的未清理日 K 原始檔", "原始資料可能同時存在日期亂序與 2026-10-23 Volume=0 導致隔天 pct_change() 變 inf。若直接送進模型會立刻報錯當機。", "就像剛從菜市場提回來的菜，混著泥土（NaN）和爛葉子（inf），還沒洗就下鍋一定煮壞。", 'df = yf.download("2454.TW", period="1mo", interval="1d")\n# 尚未 sort_index() 與 dropna()，含 inf 異常值！');
+        } else if (simState.s1Mode === "sorted") {
+          visual.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-slate-500">時間軸</div><div class="font-extrabold text-emerald-700">✅ 由舊到新</div></div>
+              <div class="p-2 rounded-lg bg-rose-50 border border-rose-200"><div class="text-slate-500">異常值</div><div class="font-extrabold text-rose-700">仍含 inf/NaN</div></div>
+              <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><div class="text-slate-500">下一步</div><div class="font-extrabold text-amber-800">需清除缺值</div></div>
+            </div>
+            <div class="p-3 rounded-lg bg-white border text-xs font-mono text-slate-700">2026-10-16 (前4天 MA_5=NaN) → 2026-10-23 (Vol=0) → 2026-11-06 (3390) → 2026-11-09 (3725)</div>`;
+          setExplain("SIM 1 · 日期排序", "執行 sort_index() 強制依交易日由舊到新排列", "在計算 rolling() 移動平均與 shift(-1) 目標位移前，必須保證時間軸嚴格遞增，否則均線會把「未來的股價」算進今天！", "整理日記本一定要照日期順序排好，不然翻「前 5 天紀錄」會翻到下個月去。", 'if isinstance(df.columns, pd.MultiIndex):\n    df.columns = df.columns.get_level_values(0)\ndf = df.sort_index()[["Open","High","Low","Close","Volume"]]');
+        } else if (simState.s1Mode === "clean") {
+          visual.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-slate-500">清洗狀態</div><div class="font-extrabold text-emerald-700">✅ 100% 乾淨</div></div>
+              <div class="p-2 rounded-lg bg-blue-50 border border-blue-200"><div class="text-slate-500">有效樣本</div><div class="font-extrabold text-blue-700">12 筆 (1mo)</div></div>
+              <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-slate-500">產出檔案</div><div class="font-extrabold text-emerald-700">CSV 就緒</div></div>
+            </div>
+            <div class="p-3 rounded-lg bg-white border text-xs text-slate-700">已將所有 inf 替換為 NaN 並整列 dropna()，成功儲存 <strong>2454_regression_data.csv</strong>（但 1mo 有效樣本僅 12 筆偏少）。</div>`;
+          setExplain("SIM 1 · 清洗完成", "執行 replace(inf) 與 dropna()，產出 2454_regression_data.csv", "清除前 4 筆（MA_5 不足）與尾端（缺未來 Target）及 inf 列後，剩下完全合法數值可安心建模，但也暴露 1mo 樣本數過少的先天限制。", "洗切好的淨菜裝盒（CSV），每一份都乾淨可下鍋，但只有 12 盤份量太少。", 'df.replace([np.inf, -np.inf], np.nan, inplace=True)\ndf_clean = df.dropna().copy()\ndf_clean.to_csv("2454_regression_data.csv", index=True)');
+        } else {
+          visual.innerHTML = `
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-slate-500">抓取區間</div><div class="font-extrabold text-emerald-700">period="1y"</div></div>
+              <div class="p-2 rounded-lg bg-blue-50 border border-blue-200"><div class="text-slate-500">有效樣本</div><div class="font-extrabold text-blue-700">~235 筆 (↑19倍)</div></div>
+              <div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200"><div class="text-slate-500">行情涵蓋</div><div class="font-extrabold text-indigo-700">完整多空循環</div></div>
+            </div>
+            <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">拉長至 1 年後，訓練集約 188 筆、測試集約 47 筆，能讓模型同時學過上漲、下跌與盤整行情！</div>`;
+          setExplain("SIM 1 · 擴充資料量", "將抓取區間從 period='1mo' 升級為 period='1y'", "實測不準的頭號元兇就是 1mo 樣本太少！把資料拉長到 1y～3y 是提升模型泛化能力最立竿見影的第一步（對應 iPAS L22401）。", "只看過 1 個月冬天氣溫一定猜錯春天回暖；至少看滿一年四季（1y）才懂氣候規律。", 'df = yf.download("2454.TW", period="1y", interval="1d", progress=False)');
+        }
+        document.querySelectorAll(".s1-act-btn").forEach((b) => {
+          b.addEventListener("click", () => { simState.s1Mode = b.getAttribute("data-s1m"); renderSim1(); });
+        });
+      }
+
+      function renderSim2() {
+        document.getElementById("simStageHeading").textContent = "SIM 2：特徵工程手算模擬（選日期＋點特徵看算式）";
+        const dayRows = {
+          "1105": { date: "2026-11-05 (急跌)", close: 3460, prevClose: 3715, ma3List: [3675, 3715, 3460], ma5List: [3915, 3970, 3675, 3715, 3460], vol: 11880000, prevVol: 13880000, target: 3390, ret5d: "+11.27%" },
+          "1106": { date: "2026-11-06 (破底爆量)", close: 3390, prevClose: 3460, ma3List: [3715, 3460, 3390], ma5List: [3970, 3675, 3715, 3460, 3390], vol: 21324422, prevVol: 11880000, target: 3725, ret5d: "+21.53%" },
+          "1109": { date: "2026-11-09 (強彈反攻)", close: 3725, prevClose: 3390, ma3List: [3460, 3390, 3725], ma5List: [3675, 3715, 3460, 3390, 3725], vol: 9200218, prevVol: 21324422, target: 3830, ret5d: "+1.88%" }
+        };
+        const d = dayRows[simState.s2Day];
+        const ma3 = (d.ma3List.reduce((a, b) => a + b, 0) / 3).toFixed(2);
+        const ma5 = (d.ma5List.reduce((a, b) => a + b, 0) / 5).toFixed(1);
+        const ret = (((d.close - d.prevClose) / d.prevClose) * 100).toFixed(2);
+        const vchg = (((d.vol - d.prevVol) / d.prevVol) * 100).toFixed(2);
+        const feats = [
+          { id: "ma3", label: `MA_3=${ma3}` },
+          { id: "ma5", label: `MA_5=${ma5}` },
+          { id: "ret", label: `Return=${Number(ret) >= 0 ? "+" : ""}${ret}%` },
+          { id: "vchg", label: `Vol_Chg=${Number(vchg) >= 0 ? "+" : ""}${vchg}%` },
+          { id: "target", label: `Target=${d.target}` },
+          { id: "ret5d", label: `Ret5d=${d.ret5d}` }
+        ];
+        document.getElementById("simControlsArea").innerHTML = `
+          <div class="flex flex-wrap gap-1.5">
+            ${Object.keys(dayRows).map((k) => `<button type="button" class="s2-day-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${simState.s2Day === k ? "bg-teal-600 text-white border-teal-600" : "bg-white text-slate-700 border-slate-300"}" data-s2d="${k}">${dayRows[k].date}</button>`).join("")}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${feats.map((f) => `<button type="button" class="s2-feat-btn px-2.5 py-1.5 rounded-lg border font-mono text-xs font-bold ${simState.s2Feat === f.id ? "bg-slate-900 text-amber-300 border-slate-900" : "bg-white text-slate-700 border-slate-300"}" data-s2f="${f.id}">${f.label}</button>`).join("")}
+          </div>`;
+        const fInfo = {
+          ma3: { formula: `MA_3 = (${d.ma3List.join(" + ")}) / 3 = ${ma3}`, action: `計算 ${d.date} 的 3 日移動平均 (MA_3)`, why: "平滑單日極端波動，捕捉超短線趨勢方向。", analogy: "減肥看近 3 天平均體重，不受單日喝水干擾。", code: 'df["MA_3"] = df["Close"].rolling(window=3).mean()' },
+          ma5: { formula: `MA_5 = (${d.ma5List.join(" + ")}) / 5 = ${ma5}`, action: `計算 ${d.date} 的 5 日移動平均 (MA_5 週線)`, why: "本案特徵重要性第 1 名 (33%)，穩定但急漲反轉時反應偏慢。", analogy: "看本週平均開銷，穩定但不易立刻反映今天突發大消費。", code: 'df["MA_5"] = df["Close"].rolling(window=5).mean()' },
+          ret: { formula: `Daily_Return = (${d.close} - ${d.prevClose}) / ${d.prevClose} = ${Number(ret) >= 0 ? "+" : ""}${ret}%`, action: `計算 ${d.date} 當日漲跌幅`, why: "轉成相對百分比衡量動能，消除股價絕對位階差異。", analogy: "100 公斤瘦 2 公斤 (-2%) 與 50 公斤瘦 2 公斤 (-4%)，看百分比才公平。", code: 'df["Daily_Return"] = df["Close"].pct_change()' },
+          vchg: { formula: `Volume_Change = (${d.vol.toLocaleString()} - ${d.prevVol.toLocaleString()}) / ${d.prevVol.toLocaleString()} = ${Number(vchg) >= 0 ? "+" : ""}${vchg}%`, action: `計算 ${d.date} 成交量變化率`, why: "量能是真假突破的試金石，11/06 爆量 +79.5% 顯示低檔劇烈換手。", analogy: "漲價又排隊（放量上漲）才真熱賣，沒客人（量縮）漲價難持久。", code: 'df["Volume_Change"] = df["Volume"].pct_change()' },
+          target: { formula: `Target(t) = Close(t+1) = ${d.target} 元`, action: `透過 shift(-1) 對齊明日收盤價當監督答案`, why: "監督式學習必須把明天答案移回今天配對，但特徵 X 絕不能用 shift(-1)！", analogy: "把明天真實成績抄在今天考卷旁做成標準解答本。", code: 'df["Target"] = df["Close"].shift(-1)' },
+          ret5d: { formula: `Target_Return_5d = (Close(t+5) / ${d.close} - 1) × 100% = ${d.ret5d}`, action: `建構具備尺度不變性的未來 5 日報酬率目標`, why: "預測百分比比例能有效緩解樹狀模型創高或破底時無法外推的死穴。", analogy: "改猜「比今天多賺幾 %」，不管店面規模大小規律都通用。", code: 'df["Target_Return_5d"] = (df["Close"].shift(-5) / df["Close"] - 1) * 100' }
+        };
+        const cur = fInfo[simState.s2Feat];
+        document.getElementById("simVisualArea").innerHTML = `
+          <div class="text-xs text-slate-600 font-mono">當日原始：Close=${d.close} | 前日=${d.prevClose} | Volume=${d.vol.toLocaleString()}</div>
+          <div class="p-3.5 rounded-xl bg-slate-900 text-amber-300 font-mono text-xs sm:text-sm font-bold">${cur.formula}</div>`;
+        setExplain("SIM 2 · 特徵手算", cur.action, cur.why, cur.analogy, cur.code);
+        document.querySelectorAll(".s2-day-btn").forEach((b) => b.addEventListener("click", () => { simState.s2Day = b.getAttribute("data-s2d"); renderSim2(); }));
+        document.querySelectorAll(".s2-feat-btn").forEach((b) => b.addEventListener("click", () => { simState.s2Feat = b.getAttribute("data-s2f"); renderSim2(); }));
+      }
+
+      function renderSim3() {
+        document.getElementById("simStageHeading").textContent = "SIM 3：機器學習演算法選型對決（點選比較 4 種模型）";
+        const algos = {
+          rf: { name: "RandomForest ★主模型", scores: [["小樣本表格表現", 85, "bg-blue-600"], ["抗單樹過擬合", 88, "bg-emerald-600"], ["可解釋性", 85, "bg-indigo-600"], ["區間外外推能力", 10, "bg-rose-500"]], p1280: "3587.7 元（❌ 無法外推，卡在最低葉節點）", action: "選擇 RandomForestRegressor (100 棵樹)", why: "免正規化、抗過擬合、自帶特徵重要性，最適合 5 維表格小樣本；弱點是無法外推，故搭配報酬率雙模型補強。", analogy: "100 位房仲估價取平均很穩，但遇到史上最便宜怪屋（1280）也只能報記憶裡最低價（3587）。", code: 'model = RandomForestRegressor(n_estimators=100, random_state=42)' },
+          lr: { name: "LinearRegression", scores: [["小樣本表現", 65, "bg-blue-600"], ["抗極端值干擾", 40, "bg-amber-500"], ["可解釋性", 98, "bg-indigo-600"], ["區間外外推能力", 90, "bg-emerald-600"]], p1280: "約 1295 元（✅ 可依斜率外推，但難抓非線性轉折）", action: "對照線性迴歸 (Linear / Ridge)", why: "可線性外推且權重係數最直覺，但股市量價關係高度非線性，單純直線常太簡化。", analogy: "拿直尺延伸線條（能外推），但貼不上彎彎曲曲的山路。", code: 'from sklearn.linear_model import Ridge\nmodel = Ridge(alpha=1.0)' },
+          gbdt: { name: "GBDT / XGBoost", scores: [["中大型表格精度", 95, "bg-blue-600"], ["抗小樣本過擬合", 55, "bg-amber-500"], ["可解釋性", 82, "bg-indigo-600"], ["區間外外推能力", 10, "bg-rose-500"]], p1280: "約 3550 元（❌ 同屬樹狀模型，一樣無法外推）", action: "對照 GradientBoosting / XGBoost", why: "資料拉長至 1y+ 時常比 RF 更準，但在 9 筆訓練樣本下極易過度死背，且同樣無法外推。", analogy: "專門訂正錯題的學生，題庫多時進步神速，題庫只有 9 題就會死背。", code: 'from sklearn.ensemble import GradientBoostingRegressor\nmodel = GradientBoostingRegressor(n_estimators=100)' },
+          lstm: { name: "LSTM 深度學習", scores: [["小樣本 (12筆) 表現", 20, "bg-rose-500"], ["海量時序潛力", 90, "bg-emerald-600"], ["可解釋性", 25, "bg-rose-500"], ["部署輕量度", 30, "bg-amber-500"]], p1280: "小樣本嚴重過擬合（殺雞用牛刀）", action: "對照 LSTM 深度神經網路", why: "參數過多需數千筆以上資料，小樣本硬套只會過擬合且成黑盒子。", analogy: "買 3 顆蘋果卻開 35 噸聯結車載貨，不如騎腳踏車（隨機森林）快又穩。", code: '# 小樣本表格數據首選樹模型，累積千筆以上再評估深度學習' }
+        };
+        document.getElementById("simControlsArea").innerHTML = `<div class="flex flex-wrap gap-2">${Object.keys(algos).map((k) => `<button type="button" class="s3-algo-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${simState.s3Algo === k ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-300"}" data-s3a="${k}">${algos[k].name}</button>`).join("")}</div>`;
+        const a = algos[simState.s3Algo];
+        document.getElementById("simVisualArea").innerHTML = `
+          <div class="space-y-2">${a.scores.map(([k, v, c]) => `<div><div class="flex justify-between text-xs font-bold text-slate-700"><span>${k}</span><span>${v}/100</span></div><div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${c} rounded-full" style="width:${v}%"></div></div></div>`).join("")}</div>
+          <div class="p-3 rounded-lg bg-white border text-xs text-slate-700"><strong>輸入 Close = 1280 元反應：</strong>${a.p1280}</div>`;
+        setExplain("SIM 3 · 演算法選型", a.action, a.why, a.analogy, a.code);
+        document.querySelectorAll(".s3-algo-btn").forEach((b) => b.addEventListener("click", () => { simState.s3Algo = b.getAttribute("data-s3a"); renderSim3(); }));
+      }
+
+      function renderSim4() {
+        document.getElementById("simStageHeading").textContent = "SIM 4：時序切分與訓練模擬（切換體驗未來資訊洩漏）";
+        document.getElementById("simControlsArea").innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="s4-shuf-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${!simState.s4Shuffle ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-slate-300"}" data-shuf="false">✅ shuffle=False (正確時序)</button>
+            <button type="button" class="s4-shuf-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${simState.s4Shuffle ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-700 border-slate-300"}" data-shuf="true">🚨 shuffle=True (洗牌作弊)</button>
+            ${[1, 10, 100].map((n) => `<button type="button" class="s4-tree-btn px-2.5 py-1.5 rounded-lg border text-xs font-bold ${simState.s4Trees === n ? "bg-purple-600 text-white border-purple-600" : "bg-white text-slate-700 border-slate-300"}" data-tr="${n}">${n} 棵樹</button>`).join("")}
+          </div>`;
+        const days = ["10/23", "10/28", "10/29", "10/30", "11/02", "11/03", "11/04", "11/05", "11/06", "11/09", "11/10", "11/11"];
+        const testIdx = simState.s4Shuffle ? [1, 5, 10] : [9, 10, 11];
+        const mae = simState.s4Shuffle ? (simState.s4Trees === 1 ? 78 : simState.s4Trees === 10 ? 52 : 41) : (simState.s4Trees === 1 ? 345 : simState.s4Trees === 10 ? 312 : 294.22);
+        document.getElementById("simVisualArea").innerHTML = `
+          <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 text-center font-mono text-[10px]">
+            ${days.map((d, i) => `<div class="p-1.5 rounded border font-bold ${testIdx.includes(i) ? "bg-rose-100 border-rose-400 text-rose-800" : "bg-blue-100 border-blue-300 text-blue-800"}"><div>${d}</div><div>${testIdx.includes(i) ? "測" : "訓"}</div></div>`).join("")}
+          </div>
+          <div class="p-3 rounded-lg border text-xs ${simState.s4Shuffle ? "bg-rose-50 border-rose-300 text-rose-900" : "bg-emerald-50 border-emerald-300 text-emerald-900"}">
+            ${simState.s4Shuffle ? `🚨 <strong>未來洩漏！</strong>測試日被包夾在訓練日之間，MAE 虛假降到 <strong>${mae} 元</strong>，但實盤無法使用！` : `✅ <strong>嚴格過去→未來！</strong>以 ${simState.s4Trees} 棵樹訓練並測試 11/09～11/11，誠實測得 MAE = <strong>${mae} 元</strong>。`}
+          </div>`;
+        if (simState.s4Shuffle) {
+          setExplain("SIM 4 · 洗牌陷阱", "開啟了危險的 shuffle=True 隨機打亂", "train_test_split 預設 shuffle=True，會讓模型偷看明天價格去猜昨天，回測神準但實盤大賠。", "把今年考題偷混進歷屆考古題背答案，模擬考滿分上考場卻慘敗！", 'X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=True) # ❌ 錯誤');
+        } else {
+          setExplain("SIM 4 · 正確訓練", `設定 shuffle=False 並訓練 ${simState.s4Trees} 棵決策樹`, `嚴格用前 80% 過去訓練、後 20% 未來驗證；增加樹數至 100 棵可有效壓低單棵樹的預測變異數。`, "只寫歷屆考古題，並請 100 位老師輪流批改取共識。", `X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, shuffle=False)\nmodel = RandomForestRegressor(n_estimators=${simState.s4Trees}, random_state=42)`);
+        }
+        document.querySelectorAll(".s4-shuf-btn").forEach((b) => b.addEventListener("click", () => { simState.s4Shuffle = b.getAttribute("data-shuf") === "true"; renderSim4(); }));
+        document.querySelectorAll(".s4-tree-btn").forEach((b) => b.addEventListener("click", () => { simState.s4Trees = Number(b.getAttribute("data-tr")); renderSim4(); }));
+      }
+
+      function renderSim5() {
+        document.getElementById("simStageHeading").textContent = "SIM 5：驗證評估與 Baseline PK 模擬";
+        const cases = {
+          price_1mo: { label: "① 實測：1mo 具體價格", verdict: "❌ 不準 (294.22 > 135)", pass: false, mv: 294.22, bv: 135, u: "元", m: { mae: ["294.22 元 (基準 135)", "(286.25+374.70+221.70)/3 = 294.22", "平均每天猜錯近 300 元，輸給直接猜今天價！", "氣象電腦錯 3 度，門口保全猜跟今天一樣只錯 1.3 度。"], rmse: ["300.83 元", "sqrt((81939+140400+49151)/3) = 300.83", "平方放大懲罰 11/10 (錯 374.7 元) 的大失誤。", "壓線扣分平方計算，錯太大直接不及格。"], r2: ["-16.8612 (負值)", "1 - (271490 / 15200) = -16.8612", "負數代表比直接猜測試集平均數還要差！", "考試不只零分還倒扣。"] } },
+          ret_1mo: { label: "② 實測：1mo 5日報酬率", verdict: "❌ 不準 (幅度 8.12% > 1.13%)", pass: false, mv: 8.12, bv: 1.13, u: "%", m: { mae: ["8.12% (零基準 1.13%)", "3 筆測試集 5 日報酬率平均誤差 8.12%", "方向命中 66.7% (2/3)，但幅度誤差仍輸給猜 0%。", "看對變冷變熱，但把升溫 1 度猜成 9 度。"], rmse: ["約 9.45%", "受單筆急彈轉折拉高均方根誤差", "樣本過少導致誤差波動劇烈。", "投籃兩次擦邊一次大麵包，穩定度不足。"], r2: ["負值 (樣本僅3筆)", "3 筆樣本計算 R² 統計上極不穩定", "需拉長資料區間才能穩定評估。", "只考 3 題選擇題定學期成績運氣成分太大。"] } },
+          ret_1y: { label: "③ 改善目標：1y 報酬率", verdict: "✅ 達標情境 (2.15% < 2.85%)", pass: true, mv: 2.15, bv: 2.85, u: "%", m: { mae: ["2.15% < 零基準 2.85% ✅", "拉長至 1y (47 筆測試集) 理想達標範例", "誤差低於基準且方向勝率 59.6%，代表學到有效訊號！", "氣象電腦終於贏過門口保全，取得上線門票。"], rmse: ["2.78% (平穩)", "RMSE 與 MAE 接近，無離譜大失誤", "風控穩定度顯著提升。", "每次投籃都穩穩落在籃框附近。"], r2: ["+0.18 (正值具參考性)", "SSE < SST，勝過盲猜平均報酬率", "高雜訊金融市場能穩居正 R² 已相當難得。", "長期維持近 6 成勝率即可穩定佔優。"] } }
+        };
+        document.getElementById("simControlsArea").innerHTML = `
+          <div class="flex flex-wrap gap-2">
+            ${Object.keys(cases).map((k) => `<button type="button" class="s5-case-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${simState.s5Case === k ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-slate-300"}" data-s5c="${k}">${cases[k].label}</button>`).join("")}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${[["mae", "MAE 平均誤差"], ["rmse", "RMSE 均方根"], ["r2", "R² 決定係數"]].map(([k, l]) => `<button type="button" class="s5-met-btn px-2.5 py-1 rounded-lg border text-xs font-bold ${simState.s5Metric === k ? "bg-slate-900 text-amber-300 border-slate-900" : "bg-white text-slate-700 border-slate-300"}" data-s5m="${k}">${l}</button>`).join("")}
+          </div>`;
+        const c = cases[simState.s5Case];
+        const [v, calc, why, ana] = c.m[simState.s5Metric];
+        const maxV = Math.max(c.mv, c.bv) * 1.15;
+        document.getElementById("simVisualArea").innerHTML = `
+          <div class="flex justify-between items-center text-xs"><span class="font-bold">自動判定：</span><span class="px-2.5 py-0.5 rounded-full font-extrabold ${c.pass ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">${c.verdict}</span></div>
+          <div class="space-y-1.5 text-xs">
+            <div><div class="flex justify-between font-bold"><span>AI 模型</span><span>${c.mv} ${c.u}</span></div><div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${c.pass ? "bg-emerald-500" : "bg-rose-500"}" style="width:${Math.round(c.mv / maxV * 100)}%"></div></div></div>
+            <div><div class="flex justify-between font-bold"><span>懶人 Baseline</span><span>${c.bv} ${c.u}</span></div><div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-slate-400" style="width:${Math.round(c.bv / maxV * 100)}%"></div></div></div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-xs"><div class="text-amber-300 font-bold">${v}</div><div class="text-slate-300 mt-0.5">${calc}</div></div>`;
+        setExplain("SIM 5 · 驗證驗算", `檢視「${c.label}」的 ${simState.s5Metric.toUpperCase()}`, why, ana, 'price_ok = (mae < baseline_mae) and (mape < 2.0)\nverdict = "✅ 準" if price_ok else "❌ 不準（輸給基準線）"');
+        document.querySelectorAll(".s5-case-btn").forEach((b) => b.addEventListener("click", () => { simState.s5Case = b.getAttribute("data-s5c"); renderSim5(); }));
+        document.querySelectorAll(".s5-met-btn").forEach((b) => b.addEventListener("click", () => { simState.s5Metric = b.getAttribute("data-s5m"); renderSim5(); }));
+      }
+
+      function renderSim6() {
+        document.getElementById("simStageHeading").textContent = "SIM 6：xAI 透視與即時股價外推滑桿（訓練區間 3390～4235）";
+        const p = simState.s6Price;
+        let predPrice = p < 3390 ? 3587.7 : (p > 4235 ? 4125.0 : Number((p * 0.96 + 150).toFixed(1)));
+        const pricePct = (((predPrice - p) / p) * 100).toFixed(2);
+        const retEst = (p * 1.1345).toFixed(1);
+        const light = p < 3390 || p > 4235 ? { bg: "bg-rose-100 text-rose-800 border-rose-300", txt: "RED 🚨 超出訓練區間（嚴重外推失真）" } : { bg: "bg-emerald-100 text-emerald-800 border-emerald-300", txt: "GREEN ✅ 位於訓練區間內 [3390, 4235]" };
+
+        document.getElementById("simControlsArea").innerHTML = `
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-bold">
+              <label for="labPriceSlider">拖曳輸入今日收盤價 (Close)：</label>
+              <span class="font-mono text-rose-600 text-sm font-extrabold">${p} 元</span>
+            </div>
+            <input id="labPriceSlider" type="range" min="1000" max="5000" step="10" value="${p}" class="w-full accent-rose-600 cursor-pointer" />
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="s6-quick px-2.5 py-1 rounded-lg border text-xs font-bold ${p === 1280 ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-700 border-slate-300"}" data-qp="1280">實測 1280 元</button>
+              <button type="button" class="s6-quick px-2.5 py-1 rounded-lg border text-xs font-bold ${p === 3725 ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-700 border-slate-300"}" data-qp="3725">反彈 3725 元</button>
+              <button type="button" class="s6-quick px-2.5 py-1 rounded-lg border text-xs font-bold ${p === 4800 ? "bg-amber-500 text-white border-amber-500" : "bg-white text-slate-700 border-slate-300"}" data-qp="4800">創高 4800 元</button>
+            </div>
+          </div>`;
+
+        document.getElementById("simVisualArea").innerHTML = `
+          <div class="px-3 py-1.5 rounded-lg border text-xs font-extrabold ${light.bg}">${light.txt}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-white border border-rose-200">
+              <div class="font-bold text-rose-700">POST /predict/price (具體價格)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900 mt-1">${predPrice} 元</div>
+              <div class="font-mono text-rose-600 font-bold">預估漲跌：${Number(pricePct) >= 0 ? "+" : ""}${pricePct}%</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-emerald-200">
+              <div class="font-bold text-emerald-700">POST /predict/return (5日報酬%)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900 mt-1">${retEst} 元</div>
+              <div class="font-mono text-emerald-600 font-bold">預估 5 日報酬：+13.45%</div>
+            </div>
+          </div>
+          <div class="text-xs font-bold text-slate-600">xAI 特徵貢獻剖析（為何反應慢／為何卡邊界）：</div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between"><span>MA_5 週線 (33% 權重，落後拖累)</span><span class="font-mono font-bold text-rose-600">-118.5 元</span></div>
+            <div class="flex justify-between"><span>MA_3 均線 (30% 權重，低檔記憶)</span><span class="font-mono font-bold text-rose-600">-96.2 元</span></div>
+            <div class="flex justify-between"><span>Close &amp; Daily_Return (當日動能)</span><span class="font-mono font-bold text-emerald-600">+42.9 元</span></div>
+          </div>`;
+
+        if (p < 3390) {
+          setExplain("SIM 6 · 下界外推失真", `輸入 ${p} 元（低於訓練最低價 3390）`, `隨機森林所有 100 棵決策樹全落入最低葉節點，強制輸出 3587.7 元（算出 ${pricePct}% 荒謬暴漲）！而 /predict/return 因具備尺度不變性，乘上比例得出合理的 ${retEst} 元。`, "像只賣大中小三號衣服的販賣機，投進超迷你尺碼也只能吐出最小號（3587.7）！", 'return PricePredictionResponse(..., predicted_next_close=3587.7, accuracy_verdict="❌ 不準")');
+        } else if (p > 4235) {
+          setExplain("SIM 6 · 上界創高卡死", `輸入 ${p} 元（高於訓練最高價 4235）`, `股價創歷史新高時，樹狀模型無法往上外推，預測值會被死鎖在訓練集最高葉節點 4125 元附近（顯示看跌），這正是量化實務改預測報酬率的主因！`, "沒看過破紀錄高溫的舊溫度計，刻度最高只印到 42 度，再熱也只能指著 42 度。", '# 解方：改用 POST /predict/return 預測相對報酬率 %');
+        } else {
+          setExplain("SIM 6 · 區間內 xAI 拆解", `輸入 ${p} 元（位於訓練區間 [3390, 4235] 內）`, `落於歷史見過的價格區間內，100 棵樹可正常內插平均；但 xAI 仍揭露 MA_5+MA_3 佔 63% 導致急彈時系統性低估。`, "醫生照 X 光發現不是今天沒退燒，而是前 5 天發燒平均值把總分拖低了！", 'importances = pd.Series(model.feature_importances_, index=feature_cols)');
+        }
+
+        document.getElementById("labPriceSlider").addEventListener("input", (e) => { simState.s6Price = Number(e.target.value); renderSim6(); });
+        document.querySelectorAll(".s6-quick").forEach((b) => b.addEventListener("click", () => { simState.s6Price = Number(b.getAttribute("data-qp")); renderSim6(); }));
+      }
+
+      document.querySelectorAll(".sim-step-tab").forEach((b) => b.addEventListener("click", () => renderSimStep(Number(b.getAttribute("data-sstep")))));
+      document.getElementById("simPrevBtn").addEventListener("click", () => { if (currentSimStep > 1) renderSimStep(currentSimStep - 1); });
+      document.getElementById("simNextBtn").addEventListener("click", () => { if (currentSimStep < 6) renderSimStep(currentSimStep + 1); });
+      renderSimStep(1);
+
+      // ============================================================
+      // SECTION 3: 5W1H (2-COLUMN CARDS + TABLE + STAGE FILTER)
+      // ============================================================
+      const w5Data = [
+        { id: "data", badge: "Step 1 · 資料", color: "border-blue-200 bg-blue-50/40", tagC: "bg-blue-600", title: "資料擷取與清洗", analogy: "🛒 去菜市場挑新鮮菜、按日期排好並挑掉爛葉子 (inf/NaN)。", what: "抓取 2454.TW 近 1 月 OHLCV 5 欄日 K，扁平化 MultiIndex 並清除缺值與 inf。", why: "實測 10/23 出現 Volume=0，不清洗會生 inf 讓模型崩潰；不排序會造成未來洩漏。", who: "資料工程師 / stage1_data_eda.py (來源 Yahoo Finance)。", when: "階段一開頭，每次重訓前執行。", where: "Google Colab / Python 環境，存為 2454_regression_data.csv。", how: "yf.download() → get_level_values(0) → sort_index() → replace(inf, nan) → dropna()。" },
+        { id: "feature", badge: "Step 2 · 特徵", color: "border-teal-200 bg-teal-50/40", tagC: "bg-teal-600", title: "特徵工程與目標對齊", analogy: "⚖️ 減肥不只看今天體重，要看 3/5 天平均體重與增減百分比。", what: "計算 Close、MA_3、MA_5、Daily_Return、Volume_Change 與雙目標 Target / Target_Return_5d。", why: "過濾單日股價雜訊、捕捉量價動能，並透過報酬率克服絕對價格尺度問題。", who: "資料科學家 / 量化研究員。", when: "資料排序清洗後、訓練之前。", where: "Pandas DataFrame 中計算並落地 CSV 稽核（如 11/09 手算）。", how: "rolling(3/5).mean()、pct_change()、shift(-1) 與 shift(-5) 對齊未來答案。" },
+        { id: "algo", badge: "Step 3 · 演算法", color: "border-indigo-200 bg-indigo-50/40", tagC: "bg-indigo-600", title: "選取機器學習演算法", analogy: "👥 找 100 位不同角度的資深房仲估價取平均，不聽單人片面之詞。", what: "依決策樹選定監督式迴歸模型 RandomForestRegressor (100 棵決策樹)。", why: "5 維小樣本表格數據最適合樹狀集成：免正規化、抗過擬合、自帶特徵重要性。", who: "機器學習工程師。", when: "確認任務為連續值迴歸後（階段二前段）。", where: "scikit-learn (sklearn.ensemble.RandomForestRegressor)。", how: "設定 n_estimators=100、random_state=42，並警覺樹狀模型無法外推。" },
+        { id: "train", badge: "Step 4 · 訓練", color: "border-purple-200 bg-purple-50/40", tagC: "bg-purple-600", title: "時序切分與模型訓練", analogy: "📚 只寫歷屆考古題，絕不把今年考卷偷混進來背答案。", what: "依時間前 80%（10/23～11/06）訓練雙迴歸模型，並以 joblib 序列化存檔。", why: "嚴格設 shuffle=False 防止未來資訊洩漏；存成 .pkl 讓線上 API 免重訓。", who: "stage2_train_eval.py 離線訓練腳本。", when: "CSV 產出稽核無誤後。", where: "Colab RAM 擬合，寫入 2454_reg_model.pkl 與 2454_ret5d_model.pkl。", how: "train_test_split(..., test_size=0.2, shuffle=False) → fit() → joblib.dump()。" },
+        { id: "val", badge: "Step 5 · 驗證", color: "border-emerald-200 bg-emerald-50/40", tagC: "bg-emerald-600", title: "驗證評估與基準線 PK", analogy: "🌦️ 超級氣象電腦一定要贏過門口保全「猜明天跟今天一樣」。", what: "在後 20% 測試集計算 MAE/RMSE/MAPE/R² 與方向準確率，對照 Naive Baseline。", why: "沒基準線無法判斷好壞；誠實輸出 ❌ 不準 才能防範實盤虧損。", who: "stage2_train_eval.py 自動驗算模組。", when: "fit() 完成後、上線部署前把關。", where: "終端機逐筆算式明細與 2×2 雙語驗證儀表板 PNG。", how: "實測 MAE 294.22 > Baseline 135、R²=-16.86 → 自動判定 ❌ 不準。" },
+        { id: "xai", badge: "Step 6 · xAI與部署", color: "border-rose-200 bg-rose-50/40", tagC: "bg-rose-600", title: "xAI 可解釋性與 FastAPI 上線", analogy: "🩺 好醫生攤開 X 光片講病因，藥袋上印清楚副作用警語。", what: "透過特徵重要性、殘差圖、外推診斷與 FastAPI 回傳 accuracy_verdict 透明化決策。", why: "拒絕金融黑盒子；看懂 MA 佔 63% 與 1280 外推卡界才能對症改善。", who: "風控審查者、FastAPI main.py 與 API 呼叫者。", when: "驗證診斷階段與每次線上推論回傳時。", where: "2×2 儀表板子圖 3/4、模擬實驗室與 Swagger /docs。", how: "feature_importances_ + 殘差全正診斷 + Pydantic 驗證 + cloudflared 公開測試。" }
+      ];
+
+      let active5wStage = "all";
+      let is5wTable = false;
+
+      function render5w() {
+        const list = active5wStage === "all" ? w5Data : w5Data.filter((d) => d.id === active5wStage);
+        document.getElementById("w5CardsView").innerHTML = list.map((d) => `
+          <div class="rounded-2xl border ${d.color} p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full ${d.tagC} text-white text-xs font-extrabold">${d.badge}</span>
+              <span class="font-extrabold text-slate-900 text-sm">${d.title}</span>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-950 font-semibold">${d.analogy}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 leading-relaxed">
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-blue-700">What：</strong>${d.what}</div>
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-rose-700">Why：</strong>${d.why}</div>
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-indigo-700">Who：</strong>${d.who}</div>
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-emerald-700">When：</strong>${d.when}</div>
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-purple-700">Where：</strong>${d.where}</div>
+              <div class="bg-white rounded-lg p-2.5 border border-slate-200"><strong class="text-amber-800">How：</strong>${d.how}</div>
+            </div>
+          </div>`).join("");
+
+        document.getElementById("w5TableBody").innerHTML = list.map((d) => `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-3 px-3 font-extrabold text-slate-900 whitespace-nowrap">${d.badge}</td>
+            <td class="py-3 px-3 text-slate-700">${d.what}</td>
+            <td class="py-3 px-3 text-slate-700">${d.why}</td>
+            <td class="py-3 px-3 text-slate-600">${d.who}</td>
+            <td class="py-3 px-3 text-slate-600">${d.when}</td>
+            <td class="py-3 px-3 text-slate-600">${d.where}</td>
+            <td class="py-3 px-3 text-slate-700">${d.how}</td>
+          </tr>`).join("");
+
+        document.getElementById("w5CardsView").classList.toggle("hidden", is5wTable);
+        document.getElementById("w5TableView").classList.toggle("hidden", !is5wTable);
+      }
+
+      document.getElementById("btn5wCard").addEventListener("click", () => {
+        is5wTable = false;
+        document.getElementById("btn5wCard").classList.add("active"); document.getElementById("btn5wCard").classList.remove("bg-white", "text-slate-700");
+        document.getElementById("btn5wTable").classList.remove("active"); document.getElementById("btn5wTable").classList.add("bg-white", "text-slate-700");
+        render5w();
+      });
+      document.getElementById("btn5wTable").addEventListener("click", () => {
+        is5wTable = true;
+        document.getElementById("btn5wTable").classList.add("active"); document.getElementById("btn5wTable").classList.remove("bg-white", "text-slate-700");
+        document.getElementById("btn5wCard").classList.remove("active"); document.getElementById("btn5wCard").classList.add("bg-white", "text-slate-700");
+        render5w();
+      });
+      document.querySelectorAll(".w5-stage-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll(".w5-stage-btn").forEach((x) => { x.classList.remove("active"); x.classList.add("bg-white", "text-slate-700"); });
+          b.classList.add("active"); b.classList.remove("bg-white", "text-slate-700");
+          active5wStage = b.getAttribute("data-wstep");
+          render5w();
+        });
+      });
+      render5w();
+
+      // ============================================================
+      // SECTION 4: CHARTS + INTERACTIVE 2x2 DIAGNOSIS MATRIX
+      // ============================================================
+      new Chart(document.getElementById("resCompareChart"), {
+        type: "line",
+        data: {
+          labels: ["11-09", "11-10", "11-11"],
+          datasets: [
+            { label: "實際收盤價 (Actual)", data: [3830, 3990, 3850], borderColor: "#2563eb", backgroundColor: "#2563eb", borderWidth: 3, pointRadius: 5 },
+            { label: "懶人基準線 (Naive Baseline, MAE=135)", data: [3725, 3830, 3990], borderColor: "#64748b", borderDash: [6, 4], borderWidth: 2, pointRadius: 4 },
+            { label: "隨機森林預測 (RF Pred, MAE=294.22)", data: [3543.75, 3615.30, 3628.30], borderColor: "#dc2626", backgroundColor: "#dc2626", borderWidth: 3, pointRadius: 5 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { min: 3400, max: 4100 } } }
+      });
+
+      new Chart(document.getElementById("resXaiChart"), {
+        type: "bar",
+        data: {
+          labels: ["MA_5 (5日均線)", "MA_3 (3日均線)", "Volume_Change", "Close (今日收盤)", "Daily_Return"],
+          datasets: [{ label: "特徵重要性 (%)", data: [33.0, 30.0, 15.0, 14.5, 7.5], backgroundColor: ["#f97316", "#fb923c", "#60a5fa", "#93c5fd", "#cbd5e1"], borderRadius: 8 }]
+        },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { max: 40 } } }
+      });
+
+      const diagInfo = {
+        mae: { tag: "診斷項目 ① · 誤差輸給基準線", title: "具體價格 MAE = 294.22 元（輸給懶人猜法 135 元）", detail: "測試集 3 天（11/09～11/11）誤差分別為 286.25、374.70、221.70 元，平均 294.22 元；而直接猜「明天=今天」的 Baseline 僅錯 135.00 元，證明 1mo 訓練樣本不足以捕捉反彈波段。", analogy: "花大錢建氣象電腦卻輸給門口保全「猜明天跟今天一樣」，若貿然用來實盤下單，平均每張股票每天將承受近 30 萬元的價差誤判風險！" },
+        r2: { tag: "診斷項目 ② · 負決定係數警訊", title: "R² = -16.8612（遠不如直接猜測試集平均數）", detail: "R² = 1 - SSE/SST = 1 - (271490 / 15200) = -16.8612。當模型預測誤差平方和遠超資料本身變異時就會變負數，代表模型系統性偏離真實行情。", analogy: "就像考試不僅一題沒對還被倒扣分——提醒你問題出在「資料與目標設計」，不是微調幾個超參數就能救的。" },
+        ret: { tag: "診斷項目 ③ · 方向準但幅度不穩", title: "5日報酬率方向準確率 66.7%，但 MAE 8.12% > 1.13%", detail: "3 筆測試集猜對 2 筆漲跌方向（達標 >55%），但報酬率幅度誤差 8.12% 仍高於「猜 0% 不動」的零基準線 1.13%，因此系統同樣誠實判定 ❌ 不準。", analogy: "像看對明天會變熱（方向對），卻把升溫 1 度猜成升溫 9 度（幅度太誇張），必須兩項同時過關才給上線。" },
+        extrap: { tag: "診斷項目 ④ · 雙端點實測對照", title: "輸入 1280 元：/price 爆衝 3587.7 vs /return 合理 1452.2", detail: "因訓練資料股價落在 3390～4235 元，隨機森林無法外推低於 3390 的價格而卡在最低葉節點 3587.7 (+180.29%)；改用具備尺度不變性的報酬率模型則得出合理的 1452.15 元 (+13.45%)。", analogy: "具體價格模型像刻死在 3390～4235 的舊尺；報酬率模型像伸縮百分比捲尺，任何股價都能合理換算！" }
+      };
+
+      document.querySelectorAll(".diag-cell").forEach((cell) => {
+        cell.addEventListener("click", () => {
+          document.querySelectorAll(".diag-cell").forEach((c) => c.classList.remove("selected"));
+          cell.classList.add("selected");
+          const d = diagInfo[cell.getAttribute("data-dc")];
+          document.getElementById("dcTag").textContent = d.tag;
+          document.getElementById("dcTitle").textContent = d.title;
+          document.getElementById("dcDetail").textContent = d.detail;
+          document.getElementById("dcAnalogy").textContent = d.analogy;
+        });
+      });
+
+      // ============================================================
+      // SECTION 5: SCENARIO CONVERTER + INTERACTIVE CHECKLIST
+      // ============================================================
+      const scenarios = {
+        orig: [
+          ["1. 資料來源", "yfinance 抓 2454.TW 近 1 個月日 K (OHLCV)，處理 MultiIndex 與 10/23 Vol=0。"],
+          ["2. 特徵工程", "MA_3、MA_5、Daily_Return、Volume_Change + 明日價與 5 日報酬率雙目標。"],
+          ["3. 演算法選型", "RandomForestRegressor (100 棵樹)，抗過擬合但無法外推。"],
+          ["4. 切分與訓練", "嚴格 shuffle=False 前 80% 過去訓練、後 20% 未來測試，joblib 存 .pkl。"],
+          ["5. 驗證與 xAI", "對照 Naive Baseline 判 ❌ 不準；特徵重要性揭露 MA 佔 63% 滯後。"],
+          ["6. 部署與護欄", "FastAPI + Pydantic 鎖 5 維順序，雙端點強制回傳 accuracy_verdict。"]
+        ],
+        tsmc: [
+          ["1. 資料來源", "換成 2330.TW 並將 period 拉長至 2y (~500 筆)，涵蓋完整多空週期。"],
+          ["2. 特徵工程", "升級為 MA_5/MA_20、乖離率、ADR 溢價率與外資連買天數。"],
+          ["3. 演算法選型", "RandomForest / LightGBM 迴歸，主攻「5 日報酬率 %」避開創高外推坑。"],
+          ["4. 切分與訓練", "從單次 80/20 升級為 TimeSeriesSplit 滾動視窗訓練驗證。"],
+          ["5. 驗證與 xAI", "對照 0% 零基準與買進持有報酬，用 SHAP 解釋外資與大盤單日貢獻。"],
+          ["6. 部署與護欄", "沿用 main.py 架構，連續 5 日誤差超標時自動觸發重訓警示。"]
+        ],
+        house: [
+          ["1. 資料來源", "實價登錄 CSV（坪數、屋齡、樓層、行政區、距捷運距離、總價）。"],
+          ["2. 特徵工程", "改預測「單價（萬/坪）」減少尺度差異；類別欄位做編碼處理。"],
+          ["3. 演算法選型", "RandomForest / XGBoost 迴歸，特別留意超高價豪宅的外推天花板。"],
+          ["4. 切分與訓練", "跨年度房價仍建議「舊年度訓練 → 最新年度測試」防止通膨洩漏。"],
+          ["5. 驗證與 xAI", "Baseline 設為「同行政區平均單價」；用 SHAP 向屋主說明坪數/地段加減分。"],
+          ["6. 部署與護欄", "FastAPI 擋掉負坪數/負屋齡輸入，超出歷史坪數上限時回傳人工估價提示。"]
+        ],
+        ecom: [
+          ["1. 資料來源", "電商資料庫每日營收、訪客數、廣告花費與節慶檔期紀錄。"],
+          ["2. 特徵工程", "套用 Lag_1 昨日營收、MA_7 週均營收與「星期幾／雙11」週期特徵。"],
+          ["3. 演算法選型", "RandomForest / GBDT 迴歸，預測明日營收或相較上週成長率 %。"],
+          ["4. 切分與訓練", "嚴格依日期切分（1～10 月訓練、11～12 月測試），絕不洗牌。"],
+          ["5. 驗證與 xAI", "Baseline 設為「上週同一天營收」；用殘差與特徵重要性檢視廣告邊際效益。"],
+          ["6. 部署與護欄", "遇到破紀錄大促流量時，API 附帶「超出歷史流量區間」警語提醒備貨。"]
+        ]
+      };
+
+      function renderScenario(key) {
+        document.getElementById("scenarioDetail").innerHTML = scenarios[key].map(([k, v]) => `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
+            <div class="text-xs font-extrabold text-purple-700">${k}</div>
+            <p class="text-xs text-slate-700 leading-relaxed">${v}</p>
+          </div>`).join("");
+      }
+      document.querySelectorAll(".scenario-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll(".scenario-btn").forEach((x) => { x.classList.remove("active"); x.classList.add("bg-white", "text-slate-700"); });
+          b.classList.add("active"); b.classList.remove("bg-white", "text-slate-700");
+          renderScenario(b.getAttribute("data-sc"));
+        });
+      });
+      renderScenario("orig");
+
+      // Interactive Checklist
+      const chks = document.querySelectorAll(".launch-chk");
+      function updateChecklist() {
+        const done = Array.from(chks).filter((c) => c.checked).length;
+        document.getElementById("chkCounter").textContent = `${done} / ${chks.length} 完成`;
+        document.getElementById("chkProgressBar").style.width = `${Math.round((done / chks.length) * 100)}%`;
+      }
+      chks.forEach((c) => c.addEventListener("change", updateChecklist));
+      document.getElementById("chkResetBtn").addEventListener("click", () => {
+        chks.forEach((c) => { c.checked = false; });
+        updateChecklist();
+      });
+
+      // ============================================================
+      // SECTION 6: iPAS FULL SYLLABUS FLOWCHART + ACCORDION TABLE
+      // ============================================================
+      const stageMeta = {
+        S1: { label: "STAGE 1", title: "導入評估＆抓資料", bg: "bg-blue-600", border: "border-blue-200", pill: "bg-blue-50 text-blue-700 border-blue-200", svgTitle: "STAGE 1：導入評估與資料收集", svgLines: ["yfinance 2454.TW (OHLCV)", "MultiIndex 降維 + sort_index", "Volume=0 → inf → dropna()", "產出 2454_regression_data.csv"] },
+        S2: { label: "STAGE 2", title: "特徵工程＆EDA圖", bg: "bg-teal-600", border: "border-teal-200", pill: "bg-teal-50 text-teal-700 border-teal-200", svgTitle: "STAGE 2：特徵工程與 EDA", svgLines: ["MA_3 / MA_5 滾動移動平均", "Daily_Return / Volume_Change", "Target(t+1) 與 Ret5d(t+5)", "Noto CJK 雙語價量雙子圖"] },
+        S3: { label: "STAGE 3", title: "演算法選型＆架構", bg: "bg-indigo-600", border: "border-indigo-200", pill: "bg-indigo-50 text-indigo-700 border-indigo-200", svgTitle: "STAGE 3：演算法與架構選型", svgLines: ["監督式 → 連續值 (迴歸)", "RandomForest (100 棵樹)", "對照線性/GBDT/LSTM/生成AI", "雙模型＋離線線上解耦架構"] },
+        S4: { label: "STAGE 4", title: "時序訓練＆調校", bg: "bg-purple-600", border: "border-purple-200", pill: "bg-purple-50 text-purple-700 border-purple-200", svgTitle: "STAGE 4：時序訓練與優化", svgLines: ["train_test_split(shuffle=False)", "前80%過去訓練 / 後20%測試", "Bootstrap抽樣 + MSE切分優化", "joblib.dump 封裝雙 .pkl"] },
+        S5: { label: "STAGE 5", title: "驗證評估＆xAI", bg: "bg-emerald-600", border: "border-emerald-200", pill: "bg-emerald-50 text-emerald-700 border-emerald-200", svgTitle: "STAGE 5：驗證與 xAI 診斷", svgLines: ["MAE 294.22 vs Baseline 135 ❌", "R² = -16.86 / 殘差全正低估", "MA_5(33%)+MA_3(30%) 佔63%", "揪出樣本偏差與外推限制"] },
+        S6: { label: "STAGE 6", title: "API部署＆AI治理", bg: "bg-rose-600", border: "border-rose-200", pill: "bg-rose-50 text-rose-700 border-rose-200", svgTitle: "STAGE 6：部署與風險治理", svgLines: ["FastAPI /price & /return", "Pydantic 強型別正數防呆", "cloudflared 公開 Swagger 200", "強制回傳 accuracy_verdict"] }
+      };
+
+      const ipasRows = [
+        { code: "L1-科一-1a", stage: "S1", group: "L1", level: "初級 · 科目一", chapter: "1. 人工智慧概念 — AI 的定義與分類", rel: "core", def: "區分人工智慧、機器學習與深度學習，並依有無標籤與輸出型態劃分監督式（迴歸／分類）、非監督式與強化學習。", analogy: "有標準答案叫監督式（寫考卷），沒答案自己分堆叫非監督式（整理房間），靠獎懲試錯叫強化學習（訓練狗狗）。", map: "對應原網頁 Section 0「演算法決策地圖」與本頁 Part 1：完整推導聯發科股價預測屬「有標籤 → 監督式 → 連續值（迴歸）」。", tip: "考場常考：預測明日具體價格或報酬率＝迴歸；預測明天漲或跌＝分類。" },
+        { code: "L1-科一-1b", stage: "S6", group: "L1", level: "初級 · 科目一", chapter: "1. 人工智慧概念 — AI 治理概念", rel: "core", def: "建立負責任 AI 的透明性、可解釋性、公平性與當責機制，避免未經檢驗的黑盒模型造成業務與社會風險。", analogy: "像藥廠上市前必須清楚標示療效與副作用，不能隱瞞風險硬賣。", map: "對應原網頁 Section 4 誠實宣告「❌ 不準（不可用於實盤）」與 FastAPI 主動回傳 accuracy_verdict 警語欄位。", tip: "治理四大核心：透明、公平、安全、當責。" },
+        { code: "L1-科一-2a", stage: "S1", group: "L1", level: "初級 · 科目一", chapter: "2. 資料處理與分析概念 — 資料基本概念與來源", rel: "core", def: "辨識結構化（表格、時序數值）與非結構化資料（影像、文字），並評估外部 API 資料來源的穩定性與欄位意義。", analogy: "股價日 K 表就像規矩整齊的成績單（結構化），新聞文章與圖片則是作文與畫作（非結構化）。", map: "對應原網頁 Section 3「為什麼抓 OHLCV 五欄？」：透過 yfinance 下載 2454.TW 結構化時間序列日 K 線。", tip: "掌握開高低收量（OHLCV）在金融時序中的各自角色。" },
+        { code: "L1-科一-2b", stage: "S2", group: "L1", level: "初級 · 科目一", chapter: "2. 資料處理與分析概念 — 資料整理與分析流程", rel: "core", def: "包含缺值填補／刪除、極端值處理、欄位轉換與探索性資料分析（EDA），是建模前最耗時也最關鍵的基礎工程。", analogy: "煮菜前洗菜挑掉泥沙與爛葉，食材乾淨才能炒出好菜。", map: "對應 stage1_data_eda.py：MultiIndex 扁平化、sort_index()、處理 10/23 Volume=0 的 inf、dropna() 與價量雙子圖。", tip: "實務常考：除以 0 生出 inf，必須先 replace 為 NaN 才能被 dropna() 清除。" },
+        { code: "L1-科一-2c", stage: "S6", group: "L1", level: "初級 · 科目一", chapter: "2. 資料處理與分析概念 — 資料隱私與安全", rel: "low", def: "保護個人隱私（去識別化、最小權限）與確保資料傳輸、API 存取的安全性與防竄改。", analogy: "公開天氣預報不用打馬賽克，但進機房的門還是要刷門禁卡（API Key）。", map: "本案股市行情屬公開資料無個資風險；但 FastAPI 透過 Pydantic 阻擋非法輸入，正式環境應加 API Key 與 HTTPS。", tip: "區分個資去識別化與系統 API 輸入防呆安全。" },
+        { code: "L1-科一-3a", stage: "S4", group: "L1", level: "初級 · 科目一", chapter: "3. 機器學習概念 — 機器學習基本原理", rel: "core", def: "透過訓練集學習輸入特徵 X 與標籤 y 的映射關係，並以未看過的測試集檢驗泛化能力，防範過擬合與資料洩漏。", analogy: "寫歷屆考古題（訓練集）學解題思維，而不是偷背今年考卷（測試集）答案。", map: "對應原網頁 Section 4 與本頁 SIM 4：80/20 切分、嚴格 shuffle=False 與訓練集貼合但測試集低估的診斷。", tip: "泛化能力（沒看過的題目也能答對）才是 ML 真正的分數。" },
+        { code: "L1-科一-3b", stage: "S3", group: "L1", level: "初級 · 科目一", chapter: "3. 機器學習概念 — 常見的機器學習模型", rel: "core", def: "認識線性迴歸、決策樹、隨機森林、SVM、K-Means 等經典模型的特性與適用場景。", analogy: "工具箱裡有鐵鎚、螺絲起子與扳手，要依螺絲形狀挑對工具。", map: "對應原網頁 Section 0 與 Section 9：以 RandomForestRegressor（100 棵樹 Bagging）為主模型並與 GBDT/線性/SVR 對照。", tip: "隨機森林屬 Bagging 集成學習，用多棵樹平均有效壓低變異數。" },
+        { code: "L1-科一-4a", stage: "S3", group: "L1", level: "初級 · 科目一", chapter: "4. 鑑別式 AI 與生成式 AI 概念 — 基本原理", rel: "mid", def: "鑑別式 AI 學習決策邊界或條件機率以進行分類／預測；生成式 AI 學習資料聯合分佈以生成全新文字、圖像或程式碼。", analogy: "鑑別式像鑑定師（估價、辨真假），生成式像畫家或工程師助理（從無到有創作）。", map: "本案 RandomForest 預測股價屬鑑別式/預測式 AI；原網頁 Section 10 用 LLM 生成程式碼則屬生成式 AI。", tip: "考場常考兩者輸出差異：數值／類別判斷 vs 全新內容生成。" },
+        { code: "L1-科一-4b", stage: "S3", group: "L1", level: "初級 · 科目一", chapter: "4. 鑑別式 AI 與生成式 AI 概念 — 整合應用", rel: "mid", def: "結合鑑別式 AI 的精算風控能力與生成式 AI 的自然語言互動能力，打造端到端智慧應用。", analogy: "會計師（鑑別式）算出精準報表，秘書（生成式）幫老闆翻譯成白話簡報。", map: "對應原網頁 Section 10 與 Section 6：LLM 生成量化程式與教學頁，進階可讓 LLM 呼叫 FastAPI 預測端點撰寫分析摘要。", tip: "企業落地主流就是「預測模型算數字＋LLM 做解釋與互動」。" },
+        { code: "L1-科二-1", stage: "S6", group: "L1", level: "初級 · 科目二", chapter: "1. No code / Low code 概念 — 基本概念、優勢與限制", rel: "low", def: "透過視覺化拖拉介面快速建置應用，降低開發門檻並加速原型，但在底層演算法客製化與效能調校上較受限。", analogy: "寫 Python 像自己從零蓋房子（彈性滿分），Low-Code 像拼樂高（超快但受限於現有積木）。", map: "本案採全程式碼（Python + FastAPI）保留完整特徵與模型控制權；實務可用 Node-RED（Low-Code）直接串接本 API 做看板。", tip: "優點：快、省人力；限制：客製彈性、廠商鎖定與複雜邏輯受限。" },
+        { code: "L1-科二-2", stage: "S3", group: "L1", level: "初級 · 科目二", chapter: "2. 生成式 AI 應用領域與工具使用 — 應用與善用工具", rel: "mid", def: "掌握提示詞工程（角色、背景、步驟、格式、限制）以引導生成式 AI 產出高品質、低幻覺的專業成果。", analogy: "交代助理工作時，把目標、格式與驗收標準講清楚，成品才不會歪樓。", map: "直接對應原網頁 Section 10：展示 Phase 0 一句話發想 Prompt 與完整三階段工程規格 Prompt。", tip: "好 Prompt 必備：明確角色、清晰規格、輸出格式與邊界檢查條件。" },
+        { code: "L1-科二-3", stage: "S1", group: "L1", level: "初級 · 科目二", chapter: "3. 生成式 AI 導入評估規劃 — 評估、規劃與風險管理", rel: "mid", def: "導入前須評估商業痛點、資料準備度、成本效益（ROI），並建立幻覺防範與人工覆核機制。", analogy: "開店前先試賣擺攤（MVP），算過成本與風險再決定要不要簽三年店租。", map: "對應原網頁 Section 11 階段 1 可行性評估與誠實警語：先用免費 yfinance 驗證管線，發現不準立刻攔下。", tip: "導入三問：痛點明確嗎？資料夠嗎？錯了能承擔嗎？" },
+
+        { code: "L21101", stage: "S3", group: "L21", level: "中級 · L21", chapter: "L21101 自然語言處理技術與應用", rel: "low", def: "讓電腦理解與處理人類語言（分詞、詞嵌入、情緒分析、摘要），從非結構化文本萃取有價值訊號。", analogy: "數字 K 線只看體溫，NLP 像聽病人口述症狀，結合起來診斷更全面。", map: "本案目前僅用價量數字；進階升級可爬取聯發科新聞與法說會逐字稿做情緒分數併入特徵表。", tip: "金融實務常以「價量特徵＋新聞情緒分數」提升轉折點預測力。" },
+        { code: "L21102", stage: "S3", group: "L21", level: "中級 · L21", chapter: "L21102 電腦視覺技術與應用", rel: "low", def: "透過 CNN、YOLO、ViT 等技術對影像進行分類、物件偵測與分割。", analogy: "看 X 光片找病灶用眼睛（CV），看 Excel 財務數字直接算表（樹模型）更精準。", map: "對應原網頁 Section 11 選型提醒：結構化股價數字直接用樹狀模型建模，比把 K 線截圖丟 CNN 更直接有效。", tip: "中級常考題：依資料型態選正確 AI 領域技術，避免盲目套用影像模型。" },
+        { code: "L21103", stage: "S3", group: "L21", level: "中級 · L21", chapter: "L21103 生成式 AI 技術與應用", rel: "mid", def: "運用 Transformer、Diffusion 等生成模型輔助程式碼生成、知識檢索（RAG）與自動化內容產出。", analogy: "讓資深 AI 副駕幫你寫樣板程式，但主駕駛（工程師）一定要負責驗車與測試。", map: "對應原網頁 Section 10 提示詞工程：快速生成三階段 Colab 量化腳本與互動網頁，並經實測驗算把關。", tip: "生成式 AI 輔助開發後，仍須搭配單元測試與基準線驗證防範程式碼幻覺。" },
+        { code: "L21104", stage: "S3", group: "L21", level: "中級 · L21", chapter: "L21104 多模態人工智慧應用", rel: "low", def: "同時融合兩種以上資料模態（如數值＋文字＋影像）進行跨模態特徵對齊與聯合推論。", analogy: "單模態只靠眼睛看，多模態是眼看數字＋耳聽法說會＋讀財報綜合判斷。", map: "本案屬單模態（純數值時間序列），未來可融合財報文字與籌碼圖表升級為多模態量化助理。", tip: "辨識單模態與多模態的架構差異與資料對齊挑戰。" },
+        { code: "L21201", stage: "S1", group: "L21", level: "中級 · L21", chapter: "L21201 AI 導入評估", rel: "core", def: "從業務需求、技術可行性、資料可得性與算力成本四維度評估專案是否值得啟動。", analogy: "蓋橋前先勘查地質與預算，免得蓋到一半才發現地基不穩。", map: "對應原網頁 Section 1 方法定位與 Section 11 階段 1：評估「價格 vs 報酬率」難度與免 GPU 低成本驗證優勢。", tip: "本案用 1mo 快速暴露樣本不足，正是低成本 PoC/MVP 評估的經典示範。" },
+        { code: "L21202", stage: "S1", group: "L21", level: "中級 · L21", chapter: "L21202 AI 導入規劃", rel: "core", def: "規劃分階段開發里程碑、產出物（CSV／模型／API）、團隊分工與上線驗收標準。", analogy: "建築施工圖把工程拆成「整地→灌漿→裝潢」，每關驗收過才進下一關。", map: "對應原網頁 Section 1 總覽表、Section 2 五步管線與 Section 11 六階段 MLOps 藍圖。", tip: "清晰定義每階段 Artifacts（CSV → .pkl → API）是專案可控的關鍵。" },
+        { code: "L21203", stage: "S6", group: "L21", level: "中級 · L21", chapter: "L21203 AI 風險管理", rel: "core", def: "識別模型失效、資料飄移、外推失真與合規風險，並設計監控指標與降級護欄。", analogy: "汽車不只裝引擎，更要裝安全氣囊與胎壓警示燈。", map: "對應原網頁 Section 6.2 狀態機（PASS/WARNING/FAIL/CRITICAL 外推失真）與 API 回傳 accuracy_verdict 警語。", tip: "風險管理核心是「承認模型邊界」並把警示寫進系統程式碼中。" },
+        { code: "L21301", stage: "S2", group: "L21", level: "中級 · L21", chapter: "L21301 數據準備與模型選擇", rel: "core", def: "建立標準化資料前處理管線與特徵契約，並依問題規模挑選最合適的演算法。", analogy: "工廠標準化零件規格，確保生產線與維修站拿到的螺絲尺寸完全吻合。", map: "對應原網頁 Section 6.1 雙檔契約：訓練與推論嚴格鎖定 5 維特徵順序，並選用 RandomForestRegressor。", tip: "防止 Training-Serving Skew（訓練與上線特徵計算不一致）是必考重點。" },
+        { code: "L21302", stage: "S6", group: "L21", level: "中級 · L21", chapter: "L21302 AI 技術系統集成與部署", rel: "core", def: "將離線訓練好的模型透過序列化、REST API 微服務與容器／通道技術整合進線上系統提供低延遲推論。", analogy: "中央廚房先做好調理包（.pkl），餐廳前台（FastAPI）收到點單 5 毫秒加熱出餐。", map: "直接對應原網頁 Section 6（FastAPI main.py、uvicorn + cloudflared、UML 循序圖）與 Section 8（joblib .pkl 橋接）。", tip: "離線訓練與線上推論解耦，啟動時預載模型至 RAM 才能達到毫秒級回應。" },
+
+        { code: "L22101", stage: "S2", group: "L22", level: "中級 · L22", chapter: "L22101 敘述性統計與資料摘要技術", rel: "core", def: "以平均數、中位數、標準差、比率與滾動統計量快速掌握資料集中趨勢與離散程度。", analogy: "看全班平均分與最高最低分，3 秒掌握這次考試難易分布。", map: "對應原網頁 Section 3 算式手算（2026-11-09）：MA_3 (3525)、MA_5 (3593)、漲跌幅 (+9.88%) 與 MAE (294.22)。", tip: "移動平均（MA）就是滾動視窗的算術平均數，用來平滑雜訊。" },
+        { code: "L22102", stage: "S5", group: "L22", level: "中級 · L22", chapter: "L22102 機率分佈與資料分佈模型", rel: "mid", def: "理解常態分佈、偏態與平穩性（Stationarity），並透過殘差分佈檢視模型假設是否成立。", analogy: "射箭若全部偏左上方，代表準心歪了（系統偏差），不是手抖隨機誤差。", map: "對應原網頁 Section 4 子圖 3 殘差圖：3 筆全為正值顯示分布嚴重右偏；且股價非平穩，轉為報酬率分佈更穩。", tip: "理想迴歸殘差應以 0 為中心隨機對稱分布。" },
+        { code: "L22103", stage: "S5", group: "L22", level: "中級 · L22", chapter: "L22103 假設檢定與統計推論", rel: "mid", def: "設定虛無假設與對照基準，以客觀數據檢驗模型改進是否具備統計意義而非純屬巧合。", analogy: "新藥要跟安慰劑對照組比，顯著更有效才能宣稱有療效。", map: "對應原網頁 Section 4：以 Naive Baseline（135 元）與 0% 零基準線當對照組，證實 1mo 模型未勝過盲猜。", tip: "沒打敗 Baseline 就不能宣稱模型有效。" },
+        { code: "L22201", stage: "S1", group: "L22", level: "中級 · L22", chapter: "L22201 數據收集與清理", rel: "core", def: "透過 API／爬蟲收集原始數據，並系統性處理缺失值、重複值、異常 0 值與無窮大（inf）。", analogy: "淘金前先把沙石濾掉，留下純金砂。", map: "對應 stage1_data_eda.py：yfinance 下載、MultiIndex 降維、處理 2026-10-23 Volume=0 造成的 inf 與 dropna()。", tip: "真實金融數據常有休市或零成交量，防呆清洗不可省略。" },
+        { code: "L22202", stage: "S1", group: "L22", level: "中級 · L22", chapter: "L22202 數據儲存與管理", rel: "mid", def: "依資料結構與讀寫需求選擇合適儲存格式（CSV、Parquet、關聯資料庫或二進位物件）。", analogy: "帳本印成表格方便肉眼查帳（CSV），機器零件則裝箱封存（.pkl）。", map: "對應原網頁 Section 8：特徵數據存為純文字 2454_regression_data.csv (~3KB)，模型物件以 joblib 存為雙 .pkl。", tip: "CSV 利於稽核檢視，二進位 .pkl 利於保留樹結構與快速載入。" },
+        { code: "L22203", stage: "S2", group: "L22", level: "中級 · L22", chapter: "L22203 數據處理技術與工具", rel: "core", def: "熟練運用 Python Pandas、NumPy 等向量化工具執行大規模資料篩選、群組聚合與時序視窗轉換。", analogy: "用自動化切菜機（向量化運算）取代一刀一刀手切（for 迴圈）。", map: "對應 stage1 與 stage2：大量運用 Pandas sort_index()、rolling()、shift()、pct_change() 與 NumPy 誤差陣列計算。", tip: "熟記 shift(1) 取過去、shift(-1) 取未來，正負號反了就變資料洩漏。" },
+        { code: "L22301", stage: "S5", group: "L22", level: "中級 · L22", chapter: "L22301 統計學在大數據中的應用", rel: "mid", def: "運用誤差平方和（SSE）、總變異（SST）、RMSE 與 MAPE 等統計指標量化大規模預測誤差。", analogy: "用尺量誤差（MAE）看平均偏多少，用平方懲罰（RMSE）抓有沒有離譜大錯。", map: "對應原網頁 Section 4 逐筆算式驗算：實算 MAE 294.22、RMSE 300.83、MAPE 7.54% 與 R² = -16.8612。", tip: "RMSE 永遠 >= MAE，兩者落差越大代表有少數極端大誤判。" },
+        { code: "L22302", stage: "S5", group: "L22", level: "中級 · L22", chapter: "L22302 常見的大數據分析方法", rel: "core", def: "涵蓋時間序列分析、迴歸分析、分類、分群與殘差診斷分析等核心資料分析方法論。", analogy: "不同病症配不同檢查儀器：看走勢用時間序列，估數值用迴歸。", map: "本專案完整演練「時間序列分析＋監督式迴歸＋殘差診斷分析」三大方法。", tip: "時間序列分析第一鐵律：不可破壞時間前後因果順序。" },
+        { code: "L22303", stage: "S2", group: "L22", level: "中級 · L22", chapter: "L22303 數據可視化工具", rel: "core", def: "運用 Matplotlib、Chart.js、SVG 等工具繪製清晰無亂碼的圖表，幫助決策者秒懂數據趨勢與異常。", analogy: "一張好圖勝過千行數字表格，3 秒就能看出紅線全部偏低。", map: "對應原網頁步驟 0（Colab 裝 fonts-noto-cjk 解中文亂碼）、去休市缺口價量圖、2×2 驗證儀表板與本頁互動圖。", tip: "視覺化常見痛點：中文方塊字、X 軸日期重疊與休市日空白斷層。" },
+        { code: "L22401", stage: "S1", group: "L22", level: "中級 · L22", chapter: "L22401 大數據與機器學習", rel: "core", def: "理解資料規模、多樣性與時間覆蓋度如何決定機器學習模型的泛化上限。", analogy: "只看過 9 天冬天氣溫的小孩，遇到春天回暖一定猜錯。", map: "對應本案 1mo 實測慘敗教訓（僅 12 筆有效樣本），印證必須拉長至 1y～3y 覆蓋完整多空循環。", tip: "資料量與代表性往往比微調演算法超參數更決定成敗。" },
+        { code: "L22402", stage: "S1", group: "L22", level: "中級 · L22", chapter: "L22402 大數據在鑑別式 AI 中的應用", rel: "core", def: "以大量高品質標註特徵數據訓練監督式分類與迴歸模型，驅動精準預測與決策。", analogy: "給鑑定師看過上千件真假古董（標註大數據），眼力才會越來越準。", map: "本聯發科專案全流程即為數據驅動的鑑別式／迴歸 AI 實戰範例。", tip: "鑑別式 AI 高度依賴精準的 X 與 y 標註對齊。" },
+        { code: "L22403", stage: "S1", group: "L22", level: "中級 · L22", chapter: "L22403 大數據在生成式 AI 中的應用", rel: "low", def: "生成式大模型依賴海量無標註語料進行自監督預訓練，與任務導向的監督式小模型形成對比。", analogy: "先讀遍圖書館所有書（預訓練 LLM），再學特定專業表格精算（迴歸模型）。", map: "與本案形成對比：本案僅需針對 2454.TW 精煉 5 維特徵，無需億級文本語料。", tip: "區分自監督預訓練大模型與任務專用鑑別式模型的資料需求差異。" },
+        { code: "L22404", stage: "S6", group: "L22", level: "中級 · L22", chapter: "L22404 大數據隱私保護、安全與合規", rel: "low", def: "遵循各產業法規（如個資法、金融投顧法規、歐盟 AI Act），落實資料合規與免責揭露。", analogy: "食品外包裝依法標示成分與警語，金融 AI 也要明確區分教學研究與投資建議。", map: "對應原網頁多處「不可用於實盤」誠實宣告與教學模擬標示，符合金融合規底線。", tip: "金融 AI 除個資外，更重視演算法風險揭露與投顧合規紅線。" },
+
+        { code: "L23101", stage: "S4", group: "L23", level: "中級 · L23", chapter: "L23101 機率/統計之機器學習基礎應用", rel: "core", def: "運用自助抽樣（Bootstrap）、期望值平均與誤差統計量來支撐集成學習與模型評估。", analogy: "抽樣找 100 位不同背景的評審打分取平均，能大幅減少個人偏見波動。", map: "對應原網頁 Section 9 隨機森林 100 棵樹 Bootstrap 抽樣平均（ŷ = 1/T Σ h_t(x)）與誤差指標。", tip: "Bagging 集成學習的核心統計威力就是降低預測變異數（Variance）。" },
+        { code: "L23102", stage: "S2", group: "L23", level: "中級 · L23", chapter: "L23102 線性代數之機器學習基礎應用", rel: "mid", def: "以向量表示單筆樣本特徵、矩陣表示整個資料集，確保訓練與推論的空間維度與欄位順序完全對齊。", analogy: "把每位病人的 5 項健檢數字排成固定順序的欄位表，少一欄或換位置就會判讀錯誤。", map: "對應 stage2 與 main.py _to_df()：將每日 5 維指標排成向量 x ∈ R⁵ 與樣本矩陣 X (N×5)。", tip: "scikit-learn 推論時要求輸入特徵矩陣維度與名稱順序與訓練完全一致。" },
+        { code: "L23103", stage: "S4", group: "L23", level: "中級 · L23", chapter: "L23103 數值優化技術與方法", rel: "mid", def: "理解損失函數最小化機制：神經網路常用梯度下降，而迴歸樹則在節點以貪婪搜尋最小化均方誤差（MSE）。", analogy: "找最適合切開高低價族群的那條門檻線（如 MA_5 <= 3750），讓兩邊各自最整齊。", map: "對應 RandomForestRegressor 內部訓練：每棵樹依 MSE Criterion 搜尋最佳特徵分裂門檻。", tip: "分辨梯度下降（連續參數模型）與貪婪切分搜尋（樹狀模型）的優化差異。" },
+        { code: "L23201", stage: "S4", group: "L23", level: "中級 · L23", chapter: "L23201 機器學習原理與技術", rel: "core", def: "掌握偏差-變異數權衡（Bias-Variance Tradeoff）、過擬合、欠擬合與資料分布位移（Data Drift）。", analogy: "訓練集分數超高但測試集大跌，不是死背就是考題範圍突然大改（行情反轉）。", map: "對應原網頁 Section 4 全時序圖：訓練集綠虛線緊貼下跌段，測試集遇急彈卻大偏離，屬典型分布位移＋外推偏差。", tip: "金融市場非平穩，Data Drift（資料飄移）是模型老化失準的常態原因。" },
+        { code: "L23202", stage: "S3", group: "L23", level: "中級 · L23", chapter: "L23202 常見機器學習演算法", rel: "core", def: "深入掌握隨機森林、GBDT、XGBoost、線性迴歸、SVR 等演算法的數學假設、優缺點與邊界限制。", analogy: "知道每一種交通工具的極限：船不能上高速公路，樹狀模型不能外推超出訓練範圍。", map: "直接對應原網頁 Section 9 與本頁 SIM 3/6：剖析隨機森林為何輸入 1280 卡在 3587.7，並比較 4 大模型。", tip: "中級必考陷阱：樹狀模型（RF/XGBoost）無法外推超越訓練集最大／最小值！" },
+        { code: "L23203", stage: "S3", group: "L23", level: "中級 · L23", chapter: "L23203 深度學習原理與框架", rel: "low", def: "理解神經網路、RNN/LSTM、Transformer 的適用前提，並懂得在中小表格資料時避免盲目使用深度學習。", analogy: "買三顆蘋果不必開聯結車；懂深度學習，更要懂什麼時候「不該」用深度學習。", map: "對應原網頁 Section 11 階段 1 提醒與本頁 SIM 3：小樣本 5 維表格先用樹模型建立高速可解釋基準。", tip: "表格小樣本選樹模型，海量影像／語音／文本才選深度學習。" },
+        { code: "L23301", stage: "S2", group: "L23", level: "中級 · L23", chapter: "L23301 數據準備與特徵工程", rel: "core", def: "結合領域知識設計衍生特徵與目標轉換（如價格轉報酬率），大幅提升模型表現與尺度穩定性。", analogy: "把「賺幾元」改成「賺幾 %」，就像把食材先醃製調味，下鍋立刻升等。", map: "直接對應原網頁 Section 3 與雙端點對照：從 OHLCV 衍生 5 特徵，並以 5 日報酬率克服外推災難。", tip: "特徵與目標工程往往比更換複雜模型帶來更大的實質進步。" },
+        { code: "L23302", stage: "S3", group: "L23", level: "中級 · L23", chapter: "L23302 模型選擇與架構設計", rel: "core", def: "設計兼顧準確度、推論延遲與維護性的系統架構，包含多模型對照與離線／線上解耦。", analogy: "雙引擎飛機兼顧安全與效能：一個算價格、一個算報酬率互相交叉檢核。", map: "對應原網頁 Section 6.1 雙檔橋接架構與雙 .pkl 設計（/predict/price + /predict/return）。", tip: "架構設計必須同時考量模型效能、契約一致性與部署延遲（<5ms）。" },
+        { code: "L23303", stage: "S5", group: "L23", level: "中級 · L23", chapter: "L23303 模型訓練、評估與驗證", rel: "core", def: "正確執行資料切分（時序不可洗牌）、選用合適評估指標（MAE/RMSE/MAPE/R²）並與基準線對照。", analogy: "嚴格監考＋客觀計分板，考不過門檻就老實重修。", map: "直接對應原網頁 Section 4 全篇與本頁 SIM 5：shuffle=False、逐筆驗算明細與自動判定 ❌ 不準。", tip: "必考題：R² 可以是負數嗎？可以！代表模型比直接猜測試集平均數還爛。" },
+        { code: "L23304", stage: "S4", group: "L23", level: "中級 · L23", chapter: "L23304 模型調整與優化", rel: "mid", def: "依據驗證與 xAI 診斷結果進行系統性迭代優化（補資料、改特徵、換驗證、最後才調超參數）。", analogy: "先換新鮮食材、改對火候，最後才微調鹽巴克數。", map: "對應本頁 Section 4 四大改善行動：拉長 period='1y'、改預測報酬率、加籌碼/RSI、改用 TimeSeriesSplit。", tip: "優化優先順序：資料量與品質 > 特徵與目標工程 > 模型選型 > 超參數調校。" },
+        { code: "L23401", stage: "S6", group: "L23", level: "中級 · L23", chapter: "L23401 數據隱私、安全與合規", rel: "low", def: "落實資料存取權限控管與線上推論輸入驗證，防範異常畸形輸入攻擊或服務當機。", analogy: "餐廳門口先擋掉不合規的危險物品，保護廚房運作穩定。", map: "對應 main.py Pydantic StockFeatures（gt=0 限制與型別驗證），自動攔截非法請求回傳 HTTP 422。", tip: "強型別輸入驗證是 ML API 上線安全的第一道防線。" },
+        { code: "L23402", stage: "S5", group: "L23", level: "中級 · L23", chapter: "L23402 算法偏見與公平性", rel: "mid", def: "偵測因訓練資料偏差（Sample Selection Bias）導致的系統性誤判，並以 xAI 工具透明揭露模型偏見。", analogy: "如果只拿空頭下跌段的資料教 AI，它看什麼行情都會戴著悲觀有色眼鏡。", map: "對應原網頁 Section 4 殘差圖全正（+286/+374/+221）與特徵重要性 xAI：精準揪出單邊樣本偏差造成的系統性低估。", tip: "檢視殘差方向與分群誤差，是實務揪出算法偏見最直接的方法。" }
+      ];
+
+      // Update 4 stats
+      document.getElementById("statTotal").textContent = ipasRows.length;
+      document.getElementById("statCore").textContent = ipasRows.filter((r) => r.rel === "core").length;
+      document.getElementById("statMid").textContent = ipasRows.filter((r) => r.rel === "mid").length;
+      document.getElementById("statLow").textContent = ipasRows.filter((r) => r.rel === "low").length;
+
+      let ipasStageFilter = "all";
+      let ipasGrpFilter = "all";
+      let ipasRelFilter = "all";
+      let expandedCode = "L1-科一-1a";
+      const ipasSearch = document.getElementById("ipasSearchInput");
+
+      // Render 6-column interactive flowchart with clickable chapter pills
+      function renderIpasFlowColumns() {
+        const container = document.getElementById("ipasFlowColumns");
+        container.innerHTML = ["S1", "S2", "S3", "S4", "S5", "S6"].map((st) => {
+          const m = stageMeta[st];
+          const items = ipasRows.filter((r) => r.stage === st);
+          const isDim = ipasStageFilter !== "all" && ipasStageFilter !== st;
+          return `
+            <div class="rounded-2xl border ${m.border} bg-white overflow-hidden flex flex-col transition ${isDim ? "opacity-40" : "opacity-100 shadow-sm"}">
+              <button type="button" class="ipas-stage-hdr ${m.bg} text-white p-3 text-left hover:opacity-95 transition" data-st="${st}">
+                <div class="text-[10px] font-extrabold opacity-85">${m.label} (${items.length}項)</div>
+                <div class="text-xs font-extrabold mt-0.5">${m.title}</div>
+              </button>
+              <div class="p-2.5 flex flex-wrap gap-1.5 bg-slate-50/60 flex-1 content-start">
+                ${items.map((it) => `<button type="button" class="ipas-pill-jump px-2 py-0.5 rounded-md border text-[10px] font-bold hover:scale-105 transition ${m.pill}" data-code="${it.code}" title="${it.chapter}">${it.code}</button>`).join("")}
+              </div>
+            </div>`;
+        }).join("");
+
+        document.querySelectorAll(".ipas-stage-hdr").forEach((b) => {
+          b.addEventListener("click", () => {
+            const st = b.getAttribute("data-st");
+            ipasStageFilter = ipasStageFilter === st ? "all" : st;
+            renderIpasFlowColumns();
+            renderIpasTable();
+          });
+        });
+
+        document.querySelectorAll(".ipas-pill-jump").forEach((b) => {
+          b.addEventListener("click", () => {
+            const code = b.getAttribute("data-code");
+            ipasStageFilter = "all";
+            ipasGrpFilter = "all";
+            ipasRelFilter = "all";
+            ipasSearch.value = "";
+            expandedCode = code;
+            document.getElementById("ipasRelSelect").value = "all";
+            document.querySelectorAll(".ipas-grp-btn").forEach((x) => {
+              const isAll = x.getAttribute("data-grp") === "all";
+              x.classList.toggle("active", isAll);
+              if (!isAll) x.classList.add("bg-white", "text-slate-700");
+            });
+            renderIpasFlowColumns();
+            renderIpasTable();
+            const targetRow = document.getElementById(`row-${code}`);
+            if (targetRow) targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+        });
+      }
+
+      function buildChapterSvg(r) {
+        const m = stageMeta[r.stage];
+        const shortName = r.chapter.includes("—") ? r.chapter.split("—")[1].trim() : r.chapter.replace(/^L\d+\s*/, "").trim();
+        const stageLabel = `${m.label} · ${m.title}`;
+        let innerSvg = "";
+
+        if (r.code.includes("科一-1a") || r.code.includes("科一-4") || r.code === "L22402" || r.code === "L22403" || r.code === "L21103" || r.code === "L21104") {
+          // Concentric Venn Diagram (exact style of L11101 screenshot!)
+          innerSvg = `
+            <ellipse cx="145" cy="96" rx="115" ry="62" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+            <text x="145" y="54" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1d4ed8">AI 人工智慧</text>
+            <ellipse cx="145" cy="105" rx="84" ry="42" fill="#dbeafe" stroke="#2563eb" stroke-width="1.6"/>
+            <text x="145" y="83" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">機器學習 ML</text>
+            <ellipse cx="145" cy="116" rx="54" ry="22" fill="#0284c7"/>
+            <text x="145" y="120" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">監督式迴歸預測</text>
+            <line x1="199" y1="115" x2="275" y2="96" stroke="#0284c7" stroke-width="2" stroke-dasharray="4,3"/>
+            <rect x="275" y="42" width="165" height="106" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+            <text x="287" y="62" font-size="10.5" font-weight="800" fill="#0f172a">本案精準定位</text>
+            <text x="287" y="82" font-size="9.5" fill="#475569">• 任務：2454.TW 股價迴歸</text>
+            <text x="287" y="100" font-size="9.5" fill="#475569">• 資料：5 維技術指標表格</text>
+            <text x="287" y="118" font-size="9.5" fill="#475569">• 目標：明日價＋5日報酬%</text>
+            <text x="287" y="136" font-size="9.5" font-weight="800" fill="#059669">• 結論：輕量樹模型首選</text>`;
+        } else if (r.stage === "S1") {
+          // Data Collection & Cleaning Pipeline SVG
+          innerSvg = `
+            <rect x="18" y="46" width="108" height="92" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+            <text x="72" y="70" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">yfinance 下載</text>
+            <text x="72" y="90" text-anchor="middle" font-size="9.5" fill="#334155">2454.TW (1mo)</text>
+            <text x="72" y="108" text-anchor="middle" font-size="9" fill="#64748b">OHLCV 原始 5 欄</text>
+            <text x="72" y="126" text-anchor="middle" font-size="9" font-weight="700" fill="#dc2626">10/23 Vol=0 異常</text>
+            <line x1="126" y1="92" x2="156" y2="92" stroke="#2563eb" stroke-width="2"/>
+            <polygon points="156,87 166,92 156,97" fill="#2563eb"/>
+            <rect x="168" y="46" width="124" height="92" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+            <text x="230" y="70" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">排序與清洗防呆</text>
+            <text x="230" y="90" text-anchor="middle" font-size="9.5" fill="#334155">sort_index() 遞增</text>
+            <text x="230" y="108" text-anchor="middle" font-size="9.5" fill="#334155">inf → NaN → dropna</text>
+            <text x="230" y="126" text-anchor="middle" font-size="9" font-weight="700" fill="#b45309">避開模型崩潰風險</text>
+            <line x1="292" y1="92" x2="322" y2="92" stroke="#059669" stroke-width="2"/>
+            <polygon points="322,87 332,92 322,97" fill="#059669"/>
+            <rect x="334" y="46" width="108" height="92" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+            <text x="388" y="70" text-anchor="middle" font-size="10.5" font-weight="800" fill="#047857">乾淨 CSV 落地</text>
+            <text x="388" y="90" text-anchor="middle" font-size="9.5" fill="#334155">12 筆有效樣本</text>
+            <text x="388" y="108" text-anchor="middle" font-size="9" fill="#047857">前 10 筆稽核</text>
+            <text x="388" y="126" text-anchor="middle" font-size="9" font-weight="700" fill="#0369a1">建議擴充 1y+</text>`;
+        } else if (r.stage === "S2") {
+          // Feature Engineering Sliding Window & Shift SVG
+          innerSvg = `
+            <rect x="18" y="40" width="196" height="106" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6"/>
+            <text x="116" y="60" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f766e">向後回看特徵 X (5 維)</text>
+            <text x="30" y="80" font-size="9.5" fill="#334155">• Close：當日收盤價 (3725)</text>
+            <text x="30" y="96" font-size="9.5" fill="#334155">• MA_3 / MA_5：3日/5日移動平均</text>
+            <text x="30" y="112" font-size="9.5" fill="#334155">• Daily_Return：當日漲跌幅 (+9.88%)</text>
+            <text x="30" y="128" font-size="9.5" fill="#334155">• Volume_Change：量能變化 (-56.9%)</text>
+            <line x1="214" y1="92" x2="246" y2="92" stroke="#0d9488" stroke-width="2"/>
+            <polygon points="246,87 256,92 246,97" fill="#0d9488"/>
+            <rect x="258" y="40" width="184" height="106" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+            <text x="350" y="60" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">向前位移雙目標 y</text>
+            <rect x="270" y="72" width="160" height="28" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+            <text x="350" y="90" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">Target = Close.shift(-1)</text>
+            <rect x="270" y="106" width="160" height="28" rx="6" fill="#ffffff" stroke="#c4b5fd"/>
+            <text x="350" y="124" text-anchor="middle" font-size="9.5" font-weight="700" fill="#6d28d9">Ret5d = 未來5日報酬率%</text>`;
+        } else if (r.stage === "S3") {
+          // RandomForest 100 Trees & Extrapolation Limit SVG
+          innerSvg = `
+            <rect x="18" y="42" width="185" height="104" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.6"/>
+            <text x="110" y="62" text-anchor="middle" font-size="10.5" font-weight="800" fill="#4338ca">RandomForest (100 棵樹)</text>
+            <text x="30" y="82" font-size="9.5" fill="#334155">Tree #1 (MA_5 &lt;= 3750) → 3560</text>
+            <text x="30" y="100" font-size="9.5" fill="#334155">Tree #2 (MA_3 &lt;= 3620) → 3610</text>
+            <text x="30" y="118" font-size="9.5" fill="#334155">... 100 棵葉節點取平均 ŷ</text>
+            <text x="30" y="135" font-size="9" font-weight="700" fill="#4338ca">✓ 抗過擬合・免特徵標準化</text>
+            <line x1="203" y1="94" x2="233" y2="94" stroke="#4f46e5" stroke-width="2"/>
+            <polygon points="233,89 243,94 233,99" fill="#4f46e5"/>
+            <rect x="245" y="42" width="197" height="104" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.6"/>
+            <text x="343" y="62" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b91c1c">樹狀模型邊界：無法外推</text>
+            <text x="257" y="84" font-size="9.5" fill="#334155">• 訓練區間：[3390, 4235] 元</text>
+            <text x="257" y="102" font-size="9.5" fill="#dc2626" font-weight="700">• 輸入 1280 → 卡死 3587.7 (+180%)</text>
+            <text x="257" y="122" font-size="9.5" fill="#059669" font-weight="700">• 解方：改預測 5 日報酬率 %</text>
+            <text x="257" y="136" font-size="9" fill="#475569">→ 1280 × 1.1345 = 1452.15 元</text>`;
+        } else if (r.stage === "S4") {
+          // Time-Series Split (shuffle=False) SVG
+          innerSvg = `
+            <text x="22" y="54" font-size="10.5" font-weight="800" fill="#059669">✅ 正確：shuffle=False（過去 80% → 預測未來 20%）</text>
+            <rect x="22" y="62" width="320" height="30" rx="6" fill="#2563eb"/>
+            <text x="182" y="81" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">訓練集 X_train (10/23 ~ 11/06，9 筆)</text>
+            <rect x="346" y="62" width="94" height="30" rx="6" fill="#e11d48"/>
+            <text x="393" y="81" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff">測試集 3 筆</text>
+            <text x="22" y="114" font-size="10.5" font-weight="800" fill="#dc2626">❌ 禁忌：shuffle=True（隨機洗牌造成未來資訊洩漏）</text>
+            <rect x="22" y="122" width="66" height="24" rx="5" fill="#60a5fa"/><text x="55" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">訓</text>
+            <rect x="92" y="122" width="66" height="24" rx="5" fill="#fb7185"/><text x="125" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">測(洩漏)</text>
+            <rect x="162" y="122" width="66" height="24" rx="5" fill="#60a5fa"/><text x="195" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">訓</text>
+            <rect x="232" y="122" width="66" height="24" rx="5" fill="#fb7185"/><text x="265" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">測(洩漏)</text>
+            <rect x="302" y="122" width="138" height="24" rx="5" fill="#60a5fa"/><text x="371" y="138" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">訓 (回測虛高實盤慘賠)</text>`;
+        } else if (r.stage === "S5") {
+          // Validation Baseline PK & xAI Bars SVG
+          innerSvg = `
+            <rect x="18" y="42" width="202" height="104" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+            <text x="119" y="61" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b91c1c">Baseline 硬碰硬 PK</text>
+            <text x="28" y="82" font-size="9.5" font-weight="700" fill="#dc2626">RF 價格 MAE：294.22 元</text>
+            <rect x="28" y="88" width="176" height="10" rx="4" fill="#ef4444"/>
+            <text x="28" y="114" font-size="9.5" font-weight="700" fill="#475569">懶人 Baseline：135.00 元</text>
+            <rect x="28" y="120" width="81" height="10" rx="4" fill="#64748b"/>
+            <text x="28" y="141" font-size="9" font-weight="800" fill="#b91c1c">R² = -16.8612 → 判定 ❌ 不準</text>
+            <rect x="232" y="42" width="210" height="104" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+            <text x="337" y="61" text-anchor="middle" font-size="10.5" font-weight="800" fill="#047857">xAI 特徵權重＆殘差診斷</text>
+            <text x="244" y="82" font-size="9.5" fill="#334155">MA_5 (33%) + MA_3 (30%) = 63%</text>
+            <rect x="244" y="88" width="130" height="9" rx="4" fill="#f97316"/>
+            <text x="244" y="114" font-size="9.5" fill="#334155">殘差全正 (+286 / +374 / +221)</text>
+            <text x="244" y="134" font-size="9" font-weight="700" fill="#047857">→ 系統性低估（樣本選擇偏差）</text>`;
+        } else {
+          // Stage 6: FastAPI Deployment + Governance SVG
+          innerSvg = `
+            <rect x="16" y="46" width="122" height="92" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+            <text x="77" y="68" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">joblib .pkl 封裝</text>
+            <text x="77" y="88" text-anchor="middle" font-size="9.5" fill="#334155">2454_reg_model</text>
+            <text x="77" y="104" text-anchor="middle" font-size="9.5" fill="#334155">2454_ret5d_model</text>
+            <text x="77" y="124" text-anchor="middle" font-size="9" font-weight="700" fill="#dc2626">含 verdict 警語</text>
+            <line x1="138" y1="92" x2="164" y2="92" stroke="#059669" stroke-width="2"/>
+            <polygon points="164,87 174,92 164,97" fill="#059669"/>
+            <rect x="176" y="46" width="128" height="92" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+            <text x="240" y="68" text-anchor="middle" font-size="10.5" font-weight="800" fill="#047857">FastAPI main.py</text>
+            <text x="240" y="88" text-anchor="middle" font-size="9.5" fill="#334155">Pydantic 型別防呆</text>
+            <text x="240" y="106" text-anchor="middle" font-size="9.5" fill="#334155">/price &amp; /return</text>
+            <text x="240" y="124" text-anchor="middle" font-size="9" font-weight="700" fill="#059669">⚡ 推論 &lt; 5ms</text>
+            <line x1="304" y1="92" x2="330" y2="92" stroke="#e11d48" stroke-width="2"/>
+            <polygon points="330,87 340,92 330,97" fill="#e11d48"/>
+            <rect x="342" y="46" width="102" height="92" rx="10" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6"/>
+            <text x="393" y="68" text-anchor="middle" font-size="10.5" font-weight="800" fill="#be123c">治理與風險防線</text>
+            <text x="393" y="88" text-anchor="middle" font-size="9" fill="#334155">Swagger 200 OK</text>
+            <text x="393" y="106" text-anchor="middle" font-size="9" fill="#334155">拒絕黑盒報明牌</text>
+            <text x="393" y="124" text-anchor="middle" font-size="9" font-weight="700" fill="#be123c">主動揭露 ❌不準</text>`;
+        }
+
+        return `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs px-1">
+              <span class="font-extrabold text-slate-800">📊 ${r.code} 專屬視覺化圖解</span>
+              <span class="text-[11px] text-slate-400">文字可反白複製</span>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2.5">
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-mono text-[11px] font-extrabold shrink-0">${r.code}</span>
+                <span class="font-extrabold text-slate-900 text-xs sm:text-sm truncate">${shortName}</span>
+              </div>
+              <div class="p-3 bg-white">
+                <svg viewBox="0 0 460 165" class="w-full h-auto" aria-label="${r.code} 專屬視覺化圖解">
+                  ${innerSvg}
+                </svg>
+              </div>
+              <div class="mx-3 mb-3 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 font-bold">
+                ⚙️ 實戰重點：${stageLabel} × ${shortName}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderIpasTable() {
+        const q = ipasSearch.value.trim().toLowerCase();
+        const filtered = ipasRows.filter((r) => {
+          if (ipasStageFilter !== "all" && r.stage !== ipasStageFilter) return false;
+          if (ipasGrpFilter !== "all" && r.group !== ipasGrpFilter) return false;
+          if (ipasRelFilter !== "all" && r.rel !== ipasRelFilter) return false;
+          if (!q) return true;
+          return (
+            r.code.toLowerCase().includes(q) ||
+            r.chapter.toLowerCase().includes(q) ||
+            r.map.toLowerCase().includes(q) ||
+            r.def.toLowerCase().includes(q) ||
+            r.tip.toLowerCase().includes(q)
+          );
+        });
+
+        const tbody = document.getElementById("ipasTableBody");
+        const emptyMsg = document.getElementById("ipasEmptyMsg");
+        if (filtered.length === 0) {
+          tbody.innerHTML = "";
+          emptyMsg.classList.remove("hidden");
+          return;
+        }
+        emptyMsg.classList.add("hidden");
+
+        tbody.innerHTML = filtered.map((r, idx) => {
+          const isOpen = expandedCode === r.code;
+          const m = stageMeta[r.stage];
+          const isL1 = r.group === "L1";
+          const levelPill = isL1 ? "bg-sky-50 text-sky-700 border-sky-200" : "bg-indigo-50 text-indigo-700 border-indigo-200";
+          const relBadge = r.rel === "core" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : r.rel === "mid" ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-slate-100 text-slate-600 border-slate-200";
+          const relDot = r.rel === "core" ? "bg-emerald-500" : r.rel === "mid" ? "bg-blue-500" : "bg-slate-400";
+          const relTxt = r.rel === "core" ? "核心實作" : r.rel === "mid" ? "延伸關聯" : "概念對照";
+          const shortName = r.chapter.includes("—") ? r.chapter.split("—")[1].trim() : r.chapter.replace(/^L\d+\s*/, "").trim();
+          const nextRow = filtered[idx + 1] ? filtered[idx + 1].code : null;
+
+          let htmlRow = `
+            <tr id="row-${r.code}" class="ipas-row-trigger cursor-pointer hover:bg-blue-50/40 transition ${isOpen ? "bg-sky-50/50" : ""}" data-code="${r.code}">
+              <td class="py-3.5 px-3 whitespace-nowrap">
+                <span class="px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${levelPill}">${isL1 ? "初級" : "中級"}</span>
+              </td>
+              <td class="py-3.5 px-3 text-slate-700 font-semibold">${r.level}｜${m.title}</td>
+              <td class="py-3.5 px-3 font-extrabold text-slate-900">
+                <span class="text-blue-700 font-mono mr-1">${r.code}</span>${shortName}
+              </td>
+              <td class="py-3.5 px-3 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${relBadge}">
+                  <span class="w-2 h-2 rounded-full ${relDot}"></span>${relTxt}
+                </span>
+              </td>
+              <td class="py-3.5 px-3 text-slate-600 leading-relaxed max-w-xs">${r.map}</td>
+              <td class="py-3.5 px-3 text-right whitespace-nowrap">
+                <button type="button" class="ipas-exp-btn px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${isOpen ? "bg-blue-600 text-white shadow-sm" : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"}" data-code="${r.code}">
+                  ${isOpen ? "收合圖解 ▾" : "點看圖解 ▸"}
+                </button>
+              </td>
+            </tr>`;
+
+          if (isOpen) {
+            htmlRow += `
+              <tr class="bg-white border-b-2 border-blue-100">
+                <td colspan="6" class="p-4 sm:p-6">
+                  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Left 5 cols: Dedicated SVG Card -->
+                    <div class="lg:col-span-5">
+                      ${buildChapterSvg(r)}
+                    </div>
+
+                    <!-- Right 7 cols: 4 Stacked Semantic Boxes (exact match to screenshot!) -->
+                    <div class="lg:col-span-7 space-y-3.5 text-xs sm:text-sm leading-relaxed">
+                      <div class="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 space-y-1">
+                        <div class="font-extrabold text-sky-900 text-xs sm:text-sm">📘 白話核心定義（${r.code} ${shortName}）</div>
+                        <p class="text-slate-700 text-xs sm:text-sm">${r.def}</p>
+                      </div>
+
+                      <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
+                        <div class="font-extrabold text-amber-900 text-xs sm:text-sm">💡 生活化比喻</div>
+                        <p class="text-amber-950 text-xs sm:text-sm">${r.analogy}</p>
+                      </div>
+
+                      <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2">
+                        <div class="font-extrabold text-emerald-900 text-xs sm:text-sm">🌐 對應本網頁與原股價迴歸專案細節</div>
+                        <p class="text-slate-700 text-xs sm:text-sm">${r.map}</p>
+                        <div class="pt-2 border-t border-emerald-200/70 space-y-1 text-xs text-slate-700">
+                          <div><strong class="text-slate-900">對應流程階段：</strong>${m.label} · ${m.title}。</div>
+                          <div><strong class="text-slate-900">對應原網頁與本教學頁實作：</strong>可對照原案 <code class="bg-white px-1.5 py-0.5 rounded border border-emerald-200 font-mono text-[11px]">02.股票-迴歸問題.html</code> 與本頁 <a href="#sec-why" class="text-blue-700 font-bold underline">Section 2 因果剖析</a>、<a href="#sec-simulator" class="text-blue-700 font-bold underline">六階段互動模擬實驗室</a>。</div>
+                          <div><strong class="text-slate-900">本細項專屬連結：</strong>本案中 <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono text-[11px]">${r.code}</code> 具體體現在「${m.svgLines[0]}」，可搭配本頁 <a href="#sec-topview" class="text-blue-700 font-bold underline">回 Section 1 全景地圖</a> 進行互動驗證與雙圖對照。</div>
+                        </div>
+                      </div>
+
+                      <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-1">
+                        <div class="font-extrabold text-indigo-900 text-xs sm:text-sm">🎓 iPAS 考點速記與易錯陷阱</div>
+                        <p class="text-indigo-950 text-xs sm:text-sm">${r.tip}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-200">
+                    <a href="#sec-topview" class="px-3.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">回 Section 1 全景地圖 ↑</a>
+                    ${nextRow ? `<button type="button" class="ipas-next-btn px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white" data-next="${nextRow}">下一章節 (${nextRow}) →</button>` : `<span class="text-xs text-slate-400 font-semibold">已達清單最末章節</span>`}
+                  </div>
+                </td>
+              </tr>`;
+          }
+          return htmlRow;
+        }).join("");
+
+        document.querySelectorAll(".ipas-row-trigger").forEach((tr) => {
+          tr.addEventListener("click", (e) => {
+            if (e.target.closest("button") || e.target.closest("a")) return;
+            const c = tr.getAttribute("data-code");
+            expandedCode = expandedCode === c ? null : c;
+            renderIpasTable();
+          });
+        });
+
+        document.querySelectorAll(".ipas-exp-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            const c = b.getAttribute("data-code");
+            expandedCode = expandedCode === c ? null : c;
+            renderIpasTable();
+          });
+        });
+
+        document.querySelectorAll(".ipas-next-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            expandedCode = b.getAttribute("data-next");
+            renderIpasTable();
+            const tr = document.getElementById(`row-${expandedCode}`);
+            if (tr) tr.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+        });
+      }
+
+      document.getElementById("ipasResetStageBtn").addEventListener("click", () => {
+        ipasStageFilter = "all";
+        renderIpasFlowColumns();
+        renderIpasTable();
+      });
+
+      document.querySelectorAll(".ipas-grp-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll(".ipas-grp-btn").forEach((x) => { x.classList.remove("active"); x.classList.add("bg-white", "text-slate-700"); });
+          b.classList.add("active"); b.classList.remove("bg-white", "text-slate-700");
+          ipasGrpFilter = b.getAttribute("data-grp");
+          renderIpasTable();
+        });
+      });
+
+      document.getElementById("ipasRelSelect").addEventListener("change", (e) => {
+        ipasRelFilter = e.target.value;
+        renderIpasTable();
+      });
+      ipasSearch.addEventListener("input", renderIpasTable);
+      document.getElementById("collapseAllIpasBtn").addEventListener("click", () => {
+        expandedCode = null;
+        renderIpasTable();
+      });
+
+      renderIpasFlowColumns();
+      renderIpasTable();
+    });
+
+    window.addEventListener("load", runKaTeX);
+  </script>
+</body>
+</html>
