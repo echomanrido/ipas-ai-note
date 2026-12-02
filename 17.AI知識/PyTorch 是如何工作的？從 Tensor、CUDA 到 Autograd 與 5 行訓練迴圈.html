@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyTorch 是如何工作的｜互動式教學與時間軸逐字稿</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    svg text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+    .svg-node:hover {
+      filter: drop-shadow(0 4px 10px rgba(79, 70, 229, 0.25));
+    }
+    .svg-node.active-node rect,
+    .svg-node.active-node circle {
+      stroke-width: 3.5;
+      filter: drop-shadow(0 0 8px rgba(79, 70, 229, 0.35));
+    }
+    .code-line-item {
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .code-line-item.active-line {
+      background-color: #eef2ff;
+      border-color: #4f46e5;
+    }
+    pre[class*="language-"] {
+      margin: 0;
+      border-radius: 0.75rem;
+      font-size: 0.875rem;
+      line-height: 1.65;
+    }
+    .highlight-mark {
+      background-color: #fef08a;
+      color: #854d0e;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .toast-enter {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .toast-leave {
+      transform: translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Sticky Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <a href="#top" class="flex items-center gap-2 font-bold text-slate-900 text-sm sm:text-base truncate">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">PT</span>
+        <span class="truncate">PyTorch 是如何工作的</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
+        <a href="#guide" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">導讀重點</a>
+        <a href="#tensor-cuda" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">Tensor × CUDA</a>
+        <a href="#autograd-graph" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">Autograd 計算圖</a>
+        <a href="#gd-simulator" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">梯度下降模擬</a>
+        <a href="#training-loop" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">5 行訓練迴圈</a>
+        <a href="#transcript" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 hover:text-indigo-700 transition">時間軸逐字稿</a>
+      </nav>
+      <button id="mobileMenuBtn" type="button" class="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="開啟導覽選單">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+    <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 text-sm font-medium text-slate-700">
+      <a href="#guide" class="block px-3 py-2 rounded-lg hover:bg-slate-100">導讀重點</a>
+      <a href="#tensor-cuda" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Tensor × CUDA</a>
+      <a href="#autograd-graph" class="block px-3 py-2 rounded-lg hover:bg-slate-100">Autograd 計算圖</a>
+      <a href="#gd-simulator" class="block px-3 py-2 rounded-lg hover:bg-slate-100">梯度下降模擬</a>
+      <a href="#training-loop" class="block px-3 py-2 rounded-lg hover:bg-slate-100">5 行訓練迴圈</a>
+      <a href="#transcript" class="block px-3 py-2 rounded-lg hover:bg-slate-100">時間軸逐字稿</a>
+    </div>
+  </header>
+
+  <main id="top" class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-10">
+
+    <!-- HERO & VIDEO SOURCE CARD -->
+    <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-lg">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="space-y-3 flex-1">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200">深度學習核心</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/10 text-slate-200">頻道：奇点散户</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/10 text-slate-200">片長 2:45 · 2026-10-26</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
+            PyTorch 是如何工作的？從 Tensor、CUDA 到 Autograd 與 5 行訓練迴圈
+          </h1>
+          <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+            為什麼短短幾行 Python 就能驅動 GPU 完成數十億參數的神經網路訓練？本頁將影片逐字稿系統化整理為互動圖解、手算範例模擬器與可搜尋的時間軸筆記。
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="https://www.youtube.com/watch?v=hF8RMLCb_RE" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition shadow">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+              前往 YouTube 觀看原片
+            </a>
+            <button id="toggleVideoEmbedBtn" type="button"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition border border-white/15">
+              <span>展開內嵌影片</span>
+            </button>
+            <a href="#transcript"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/40 text-indigo-100 font-semibold text-sm transition border border-indigo-400/30">
+              直達時間軸逐字稿 ↓
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible YouTube Embed -->
+      <div id="videoEmbedWrap" class="hidden mt-6 pt-5 border-t border-white/15">
+        <div class="relative w-full max-w-md mx-auto rounded-xl overflow-hidden bg-black aspect-[9/16] max-h-[460px]">
+          <iframe id="ytIframe" class="w-full h-full" src="" title="PyTorch 是如何工作的"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOP READING GUIDE & KEY TAKEAWAYS -->
+    <section id="guide" class="space-y-6">
+      <!-- One-Sentence Summary -->
+      <div class="bg-indigo-50 border-l-4 border-indigo-600 rounded-r-2xl p-5 shadow-sm">
+        <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 mb-1">一句話說明</div>
+        <p class="text-slate-900 font-semibold text-base sm:text-lg leading-relaxed">
+          PyTorch 透過 <span class="text-indigo-700">Tensor（張量）</span> 承載數據、呼叫底層 <span class="text-indigo-700">CUDA</span> 加速運算，並以 <span class="text-indigo-700">Autograd（自動求導計算圖）</span> 幫你算出梯度，把複雜的神經網路訓練濃縮成標準的 5 行程式碼。
+        </p>
+      </div>
+
+      <!-- PyTorch Core Workflow Flowchart -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">🗺️ PyTorch 運作全流程圖</h2>
+            <p class="text-xs text-slate-500 mt-0.5">點擊任一流程節點，可直接跳轉至對應章節深入閱讀</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 self-start sm:self-auto">前向計算 → 反向求導 → 循環更新</span>
+        </div>
+
+        <div class="overflow-x-auto pb-1">
+          <svg id="overviewFlowchartSvg" viewBox="0 0 920 215" class="w-full min-w-[700px] h-auto" role="img" aria-label="PyTorch 運作流程圖">
+            <defs>
+              <marker id="flowArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+              <marker id="flowArrowLoop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+              </marker>
+            </defs>
+
+            <!-- Forward Connecting Arrows -->
+            <line x1="168" y1="68" x2="198" y2="68" stroke="#64748b" stroke-width="2.2" marker-end="url(#flowArrow)" />
+            <line x1="352" y1="68" x2="382" y2="68" stroke="#64748b" stroke-width="2.2" marker-end="url(#flowArrow)" />
+            <line x1="536" y1="68" x2="566" y2="68" stroke="#64748b" stroke-width="2.2" marker-end="url(#flowArrow)" />
+            <line x1="720" y1="68" x2="750" y2="68" stroke="#64748b" stroke-width="2.2" marker-end="url(#flowArrow)" />
+
+            <!-- Feedback Loop Arrow (Step 5 -> Step 1) -->
+            <path d="M 832 122 L 832 164 Q 832 178 818 178 L 102 178 Q 88 178 88 164 L 88 128"
+                  fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-dasharray="6,4" marker-end="url(#flowArrowLoop)" />
+            <rect x="295" y="162" width="330" height="28" rx="14" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1.2" />
+            <text x="460" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4338ca">下一輪訓練迴圈：optimizer.zero_grad() 清空舊梯度</text>
+
+            <!-- Step 1: Tensor -->
+            <g class="svg-node flow-step" data-target="#tensor-cuda">
+              <rect x="14" y="18" width="152" height="102" rx="14" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+              <rect x="26" y="28" width="46" height="18" rx="9" fill="#4f46e5" />
+              <text x="49" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">STEP 1</text>
+              <text x="90" y="66" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1e1b4b">Tensor 張量</text>
+              <text x="90" y="86" text-anchor="middle" font-size="11" fill="#4338ca">承載輸入 x 與權重 w</text>
+              <text x="90" y="104" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#6366f1">0D / 1D / 2D / ND</text>
+            </g>
+
+            <!-- Step 2: CUDA / Forward -->
+            <g class="svg-node flow-step" data-target="#tensor-cuda">
+              <rect x="200" y="18" width="152" height="102" rx="14" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <rect x="212" y="28" width="46" height="18" rx="9" fill="#059669" />
+              <text x="235" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">STEP 2</text>
+              <text x="276" y="66" text-anchor="middle" font-size="13.5" font-weight="800" fill="#064e3b">CUDA 前向運算</text>
+              <text x="276" y="86" text-anchor="middle" font-size="11" fill="#047857">GPU 平行矩陣乘法</text>
+              <text x="276" y="104" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#059669">ŷ = model(x)</text>
+            </g>
+
+            <!-- Step 3: Loss -->
+            <g class="svg-node flow-step" data-target="#autograd-graph">
+              <rect x="384" y="18" width="152" height="102" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+              <rect x="396" y="28" width="46" height="18" rx="9" fill="#d97706" />
+              <text x="419" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">STEP 3</text>
+              <text x="460" y="66" text-anchor="middle" font-size="13.5" font-weight="800" fill="#78350f">計算 Loss 損失</text>
+              <text x="460" y="86" text-anchor="middle" font-size="11" fill="#b45309">衡量預測與目標差距</text>
+              <text x="460" y="104" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#d97706">L = (ŷ - y)²</text>
+            </g>
+
+            <!-- Step 4: Autograd -->
+            <g class="svg-node flow-step" data-target="#autograd-graph">
+              <rect x="568" y="18" width="152" height="102" rx="14" fill="#fff1f2" stroke="#e11d48" stroke-width="2" />
+              <rect x="580" y="28" width="46" height="18" rx="9" fill="#e11d48" />
+              <text x="603" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">STEP 4</text>
+              <text x="644" y="66" text-anchor="middle" font-size="13.5" font-weight="800" fill="#881337">Autograd 反向求導</text>
+              <text x="644" y="86" text-anchor="middle" font-size="11" fill="#be123c">沿計算圖算梯度 dL/dw</text>
+              <text x="644" y="104" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#e11d48">loss.backward()</text>
+            </g>
+
+            <!-- Step 5: Optimizer -->
+            <g class="svg-node flow-step" data-target="#gd-simulator">
+              <rect x="752" y="18" width="154" height="102" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+              <rect x="764" y="28" width="46" height="18" rx="9" fill="#2563eb" />
+              <text x="787" y="40.5" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">STEP 5</text>
+              <text x="829" y="66" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1e3a8a">梯度下降更新</text>
+              <text x="829" y="86" text-anchor="middle" font-size="11" fill="#1d4ed8">依學習率 η 調整權重</text>
+              <text x="829" y="104" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#2563eb">optimizer.step()</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Clickable Summary Checklist + Core Analogies -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Checklist -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-bold text-slate-900">🔍 本集重點（點擊跳轉）</h2>
+              <span id="checklistProgress" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">0 / 4 完成</span>
+            </div>
+            <ul class="space-y-2.5 text-sm">
+              <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 transition">
+                <input type="checkbox" data-check-id="c1" class="guide-check mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                <a href="#tensor-cuda" class="flex-1 text-slate-700 hover:text-indigo-700">
+                  <span class="font-bold text-slate-900 block">1. Tensor 張量與 CUDA 分工</span>
+                  理解多維數據容器如何經由 PyTorch 呼叫 GPU 高效能計算庫。
+                </a>
+              </li>
+              <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 transition">
+                <input type="checkbox" data-check-id="c2" class="guide-check mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                <a href="#autograd-graph" class="flex-1 text-slate-700 hover:text-indigo-700">
+                  <span class="font-bold text-slate-900 block">2. Autograd 計算圖與鏈式法則</span>
+                  看懂 PyTorch 如何自動記錄運算並反向算出梯度 $-16$。
+                </a>
+              </li>
+              <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 transition">
+                <input type="checkbox" data-check-id="c3" class="guide-check mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                <a href="#gd-simulator" class="flex-1 text-slate-700 hover:text-indigo-700">
+                  <span class="font-bold text-slate-900 block">3. 手算 $y = w \cdot x$ 梯度下降</span>
+                  親自調整學習率 $\eta$，看 $w$ 如何從 $1 \to 2.6 \to 3.0$ 逼近目標。
+                </a>
+              </li>
+              <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 transition">
+                <input type="checkbox" data-check-id="c4" class="guide-check mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                <a href="#training-loop" class="flex-1 text-slate-700 hover:text-indigo-700">
+                  <span class="font-bold text-slate-900 block">4. 掌握 5 行標準訓練迴圈</span>
+                  逐行拆解 `zero_grad`、`model(x)`、`loss`、`backward`、`step`。
+                </a>
+              </li>
+            </ul>
+          </div>
+          <p class="text-xs text-slate-500 mt-4 pt-3 border-t border-slate-100">
+            學習路線：概念與硬體 → 計算圖原理 → 互動手算 → 程式碼實作 → 完整逐字稿複習
+          </p>
+        </div>
+
+        <!-- Core Formulas & Everyday Analogies -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-bold text-blue-700 bg-blue-50 inline-block px-2.5 py-0.5 rounded-full mb-2">數據載體 · Tensor</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1">裝數字的萬用收納盒</h3>
+            <p class="text-xs text-slate-600 leading-relaxed mb-2">
+              生活類比：1 顆雞蛋（純量）→ 1 排蛋（向量）→ 1 盤蛋（二維矩陣）→ 整箱多層蛋（多維張量）。
+            </p>
+            <div class="text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 font-mono text-slate-700">
+              $x \in \mathbb{R}^{d_1 \times d_2 \times \dots \times d_n}$
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 inline-block px-2.5 py-0.5 rounded-full mb-2">誤差衡量 · Loss</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1">平方誤差告訴模型錯多遠</h3>
+            <p class="text-xs text-slate-600 leading-relaxed mb-2">
+              生活類比：射箭偏離靶心 4 公分，平方後記 16 分罰分，偏越多懲罰越重。
+            </p>
+            <div class="text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 text-slate-800">
+              $$L = (\hat{y} - y)^2 = (wx - y)^2$$
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-bold text-rose-700 bg-rose-50 inline-block px-2.5 py-0.5 rounded-full mb-2">方向指南針 · Autograd</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1">鏈式法則自動算出梯度</h3>
+            <p class="text-xs text-slate-600 leading-relaxed mb-2">
+              生活類比：在霧裡下山，梯度告訴你腳下哪個方向最陡，不必盲目亂試幾十億次。
+            </p>
+            <div class="text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 text-slate-800">
+              $$\frac{dL}{dw} = \frac{dL}{d\hat{y}} \cdot \frac{d\hat{y}}{dw} = 2(wx - y)\cdot x$$
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-xs font-bold text-amber-700 bg-amber-50 inline-block px-2.5 py-0.5 rounded-full mb-2">參數更新 · Gradient Descent</div>
+            <h3 class="font-bold text-slate-900 text-sm mb-1">往誤差變小的方向跨一步</h3>
+            <p class="text-xs text-slate-600 leading-relaxed mb-2">
+              生活類比：學習率 $\eta$ 是「步幅大小」，每輪朝負梯度方向邁一步，慢慢走到谷底。
+            </p>
+            <div class="text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 text-slate-800">
+              $$w_{\text{new}} = w - \eta \cdot \frac{dL}{dw}$$
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: TENSOR & CUDA -->
+    <section id="tensor-cuda" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Section 01 · 基礎架構</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">PyTorch 與 NVIDIA CUDA 的關係，以及什麼是 Tensor？</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          開發者用簡潔的 Python 寫下模型邏輯，PyTorch 在背後調用高效能計算庫，把龐大的矩陣乘法交給 CPU 或 NVIDIA GPU（CUDA）平行執行。
+        </p>
+      </div>
+
+      <!-- 2-Column Comparison on Desktop -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">Py</span>
+            <div>
+              <h3 class="font-bold text-slate-900">PyTorch（上層深度學習框架）</h3>
+              <p class="text-xs text-indigo-700">生活類比：交響樂團指揮 / 餐廳主廚</p>
+            </div>
+          </div>
+          <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+            <li>提供友善的 Python API 與 <code class="px-1 py-0.5 bg-white rounded text-indigo-700 font-mono text-xs">Tensor</code> 資料結構。</li>
+            <li>管理計算圖與 <code class="px-1 py-0.5 bg-white rounded text-indigo-700 font-mono text-xs">Autograd</code> 自動微分流程。</li>
+            <li>決定「要做什麼運算」，再把任務派發給底層硬體執行。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">CU</span>
+            <div>
+              <h3 class="font-bold text-slate-900">NVIDIA CUDA（底層 GPU 平行運算平台）</h3>
+              <p class="text-xs text-emerald-700">生活類比：上千名同步運作的廚房助手</p>
+            </div>
+          </div>
+          <ul class="text-sm text-slate-700 space-y-1.5 list-disc list-inside">
+            <li>NVIDIA 提供的 GPU 平行運算架構與高效能函式庫（如 cuBLAS、cuDNN）。</li>
+            <li>擅長同時處理數百萬次矩陣乘法與向量運算。</li>
+            <li>PyTorch 只要呼叫 <code class="px-1 py-0.5 bg-white rounded text-emerald-700 font-mono text-xs">.to("cuda")</code>，就能把張量交給 GPU 全速運算。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Interactive Tensor Dimension Explorer -->
+      <div class="border border-slate-200 rounded-2xl p-5 bg-slate-50/70 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 class="font-bold text-slate-900 text-base">互動探索：Tensor（張量）的維度家族</h3>
+          <span class="text-xs text-slate-500">點擊下方任一維度卡片切換詳細說明</span>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="tensorCards">
+          <button type="button" data-dim="0d" class="tensor-btn text-left p-3.5 rounded-xl border-2 border-indigo-600 bg-white shadow-sm transition">
+            <div class="text-xs font-bold text-indigo-600">0D · Scalar</div>
+            <div class="font-bold text-slate-900 mt-0.5">純量（一個數字）</div>
+            <svg viewBox="0 0 120 56" class="w-full h-14 mt-2">
+              <rect x="38" y="10" width="44" height="36" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+              <text x="60" y="33" text-anchor="middle" font-size="14" font-weight="700" fill="#312e81">6.0</text>
+            </svg>
+          </button>
+
+          <button type="button" data-dim="1d" class="tensor-btn text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition">
+            <div class="text-xs font-bold text-blue-600">1D · Vector</div>
+            <div class="font-bold text-slate-900 mt-0.5">向量（一排數字）</div>
+            <svg viewBox="0 0 120 56" class="w-full h-14 mt-2">
+              <rect x="10" y="14" width="32" height="28" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+              <rect x="44" y="14" width="32" height="28" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+              <rect x="78" y="14" width="32" height="28" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8" />
+              <text x="26" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">2</text>
+              <text x="60" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">4</text>
+              <text x="94" y="32" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">6</text>
+            </svg>
+          </button>
+
+          <button type="button" data-dim="2d" class="tensor-btn text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition">
+            <div class="text-xs font-bold text-emerald-600">2D · Matrix</div>
+            <div class="font-bold text-slate-900 mt-0.5">矩陣（二維表格）</div>
+            <svg viewBox="0 0 120 56" class="w-full h-14 mt-2">
+              <rect x="20" y="6" width="26" height="20" rx="3" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <rect x="48" y="6" width="26" height="20" rx="3" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <rect x="76" y="6" width="26" height="20" rx="3" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+              <rect x="20" y="29" width="26" height="20" rx="3" fill="#d1fae5" stroke="#059669" stroke-width="1.5" />
+              <rect x="48" y="29" width="26" height="20" rx="3" fill="#d1fae5" stroke="#059669" stroke-width="1.5" />
+              <rect x="76" y="29" width="26" height="20" rx="3" fill="#d1fae5" stroke="#059669" stroke-width="1.5" />
+              <text x="33" y="20" text-anchor="middle" font-size="10" fill="#065f46">1</text>
+              <text x="61" y="20" text-anchor="middle" font-size="10" fill="#065f46">2</text>
+              <text x="89" y="20" text-anchor="middle" font-size="10" fill="#065f46">3</text>
+              <text x="33" y="43" text-anchor="middle" font-size="10" fill="#065f46">4</text>
+              <text x="61" y="43" text-anchor="middle" font-size="10" fill="#065f46">5</text>
+              <text x="89" y="43" text-anchor="middle" font-size="10" fill="#065f46">6</text>
+            </svg>
+          </button>
+
+          <button type="button" data-dim="3d" class="tensor-btn text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition">
+            <div class="text-xs font-bold text-amber-600">3D+ · Tensor</div>
+            <div class="font-bold text-slate-900 mt-0.5">多維張量（立體資料）</div>
+            <svg viewBox="0 0 120 56" class="w-full h-14 mt-2">
+              <rect x="34" y="6" width="54" height="32" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="1.5" />
+              <rect x="26" y="13" width="54" height="32" rx="4" fill="#fde68a" stroke="#d97706" stroke-width="1.5" />
+              <rect x="18" y="20" width="54" height="32" rx="4" fill="#fffbeb" stroke="#b45309" stroke-width="1.8" />
+              <text x="45" y="40" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">R / G / B</text>
+            </svg>
+          </button>
+        </div>
+
+        <div id="tensorDetailBox" class="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div class="md:col-span-7 space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span id="tdBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">0D Scalar</span>
+              <span id="tdShape" class="text-xs font-mono text-slate-500">shape: torch.Size([])</span>
+            </div>
+            <h4 id="tdTitle" class="font-bold text-slate-900">純量：單一數值（例如 Loss 損失值）</h4>
+            <p id="tdDesc" class="text-sm text-slate-600 leading-relaxed">
+              最基本的 0 維張量。影片範例中的輸入 x = 2、權重 w = 1 或計算出的損失 Loss = 16，都屬於純量。
+            </p>
+          </div>
+          <div class="md:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-3 font-mono text-xs overflow-x-auto">
+            <div class="text-slate-400 text-[11px] mb-1"># PyTorch 範例</div>
+            <div id="tdCode" class="whitespace-pre text-emerald-300">loss = torch.tensor(16.0)
+print(loss.shape)  # torch.Size([])</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: AUTOGRAD COMPUTATION GRAPH (BIDIRECTIONAL SVG) -->
+    <section id="autograd-graph" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Section 02 · 自動求導核心</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">Autograd 如何用「計算圖」算出梯度 $-16$？</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          大模型有數十億甚至上千億個參數，不可能人工逐一試誤。PyTorch 會在前向計算時自動把運算關係畫成一張<strong>計算圖（Computation Graph）</strong>，再呼叫 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-rose-700 font-mono text-xs">loss.backward()</code> 沿著圖用鏈式法則倒推每個參數的梯度。<strong>點擊下圖任一節點</strong>查看前向數值與反向導數：
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- SVG Computation Graph -->
+        <div class="lg:col-span-7 bg-slate-50 rounded-2xl border border-slate-200 p-4 overflow-x-auto">
+          <div class="flex items-center justify-between text-xs mb-3 px-1">
+            <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+              <span class="w-3 h-0.5 bg-emerald-600 inline-block"></span> 前向傳播 (Forward)
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-semibold text-rose-600">
+              <span class="w-3 h-0.5 bg-rose-500 border-b border-dashed border-rose-500 inline-block"></span> 反向傳播 (Backward / Autograd)
+            </span>
+          </div>
+
+          <svg id="compGraphSvg" viewBox="0 0 640 280" class="w-full min-w-[520px] h-auto">
+            <defs>
+              <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+              </marker>
+              <marker id="arrowRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+              </marker>
+            </defs>
+
+            <!-- Forward Arrows -->
+            <path d="M 118 75 L 188 118" stroke="#059669" stroke-width="2.2" fill="none" marker-end="url(#arrowGreen)" />
+            <path d="M 118 195 L 188 152" stroke="#059669" stroke-width="2.2" fill="none" marker-end="url(#arrowGreen)" />
+            <path d="M 294 135 L 352 135" stroke="#059669" stroke-width="2.2" fill="none" marker-end="url(#arrowGreen)" />
+            <path d="M 464 135 L 516 135" stroke="#059669" stroke-width="2.2" fill="none" marker-end="url(#arrowGreen)" />
+
+            <!-- Backward Arrows (Dashed Rose) -->
+            <path d="M 516 160 L 464 160" stroke="#e11d48" stroke-width="2" stroke-dasharray="5,4" fill="none" marker-end="url(#arrowRose)" />
+            <path d="M 352 160 L 294 160" stroke="#e11d48" stroke-width="2" stroke-dasharray="5,4" fill="none" marker-end="url(#arrowRose)" />
+            <path d="M 190 175 L 122 215" stroke="#e11d48" stroke-width="2.4" stroke-dasharray="5,4" fill="none" marker-end="url(#arrowRose)" />
+
+            <!-- Edge Labels -->
+            <text x="323" y="126" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">ŷ = 2</text>
+            <text x="490" y="126" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">e = -4</text>
+            <text x="490" y="177" text-anchor="middle" font-size="10.5" font-weight="700" fill="#be123c">dL/de = -8</text>
+            <text x="323" y="177" text-anchor="middle" font-size="10.5" font-weight="700" fill="#be123c">dL/dŷ = -8</text>
+            <text x="172" y="218" text-anchor="middle" font-size="11" font-weight="800" fill="#be123c">dL/dw = -16</text>
+
+            <!-- Node: x -->
+            <g class="svg-node" data-node="x">
+              <rect x="20" y="42" width="98" height="62" rx="12" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+              <text x="69" y="66" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">輸入 x = 2</text>
+              <text x="69" y="86" text-anchor="middle" font-size="10.5" fill="#64748b">固定輸入資料</text>
+            </g>
+
+            <!-- Node: w -->
+            <g class="svg-node active-node" data-node="w">
+              <rect x="20" y="168" width="98" height="72" rx="12" fill="#fff1f2" stroke="#e11d48" stroke-width="2.5" />
+              <text x="69" y="191" text-anchor="middle" font-size="13" font-weight="800" fill="#9f1239">權重 w = 1</text>
+              <text x="69" y="209" text-anchor="middle" font-size="10" font-weight="700" fill="#e11d48">requires_grad</text>
+              <text x="69" y="227" text-anchor="middle" font-size="11" font-weight="800" fill="#be123c">grad = -16</text>
+            </g>
+
+            <!-- Node: mul -->
+            <g class="svg-node" data-node="mul">
+              <rect x="190" y="102" width="104" height="66" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+              <text x="242" y="126" text-anchor="middle" font-size="13" font-weight="800" fill="#312e81">乘法 ŷ = w·x</text>
+              <text x="242" y="147" text-anchor="middle" font-size="11" fill="#4338ca">1 × 2 = 2</text>
+            </g>
+
+            <!-- Node: sub -->
+            <g class="svg-node" data-node="sub">
+              <rect x="354" y="102" width="110" height="66" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+              <text x="409" y="126" text-anchor="middle" font-size="13" font-weight="800" fill="#92400e">誤差 e = ŷ - 6</text>
+              <text x="409" y="147" text-anchor="middle" font-size="11" fill="#b45309">2 - 6 = -4</text>
+            </g>
+
+            <!-- Node: pow -->
+            <g class="svg-node" data-node="pow">
+              <rect x="518" y="102" width="104" height="66" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <text x="570" y="126" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">Loss L = e²</text>
+              <text x="570" y="147" text-anchor="middle" font-size="11" fill="#047857">(-4)² = 16</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Node Detail Panel -->
+        <div id="graphDetailPanel" class="lg:col-span-5 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span id="gdNodeTag" class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">可訓練參數 (Leaf Tensor)</span>
+            <span class="text-xs text-slate-500">雙向連動說明</span>
+          </div>
+          <h3 id="gdNodeTitle" class="text-lg font-extrabold text-slate-900">權重參數 w = 1</h3>
+          <p id="gdNodeDesc" class="text-sm text-slate-700 leading-relaxed">
+            這是我們要訓練的參數。設定 <code class="font-mono text-xs bg-white px-1 py-0.5 rounded">requires_grad=True</code> 後，PyTorch 會在反向傳播時自動將鏈式法則算出的梯度存進 <code class="font-mono text-xs bg-white px-1 py-0.5 rounded">w.grad</code>。
+          </p>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 text-xs">
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500 font-semibold">前向數值：</span>
+              <span id="gdNodeFwd" class="font-mono font-bold text-emerald-700">w = 1.0</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500 font-semibold">反向梯度：</span>
+              <span id="gdNodeBwd" class="font-mono font-bold text-rose-600">dL/dw = (-8) × 2 = -16</span>
+            </div>
+            <div class="pt-2 border-t border-slate-100 text-slate-600 leading-relaxed" id="gdNodeHint">
+              梯度為負值 (-16)，代表 w 越大、Loss 越小，所以梯度下降會把 w 往「大」的方向調！
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE GRADIENT DESCENT SIMULATOR -->
+    <section id="gd-simulator" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Section 03 · 影片範例實戰</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">互動手算模擬器：$y = w \cdot x$ 如何從 $w=1$ 逼近目標 $6$？</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          影片固定輸入 $x = 2$、目標答案 $y = 6$（理想權重 $w^* = 3$）。初始預設與影片完全一致：$w_0 = 1.0$、學習率 $\eta = 0.1$。你可以單步執行觀察第一輪如何從 $2 \to 5.2$，也可以調大 $\eta$ 觀察震盪或發散！
+        </p>
+      </div>
+
+      <!-- Controls + Live Curve -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Controls Panel -->
+        <div class="lg:col-span-5 bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-sm font-semibold mb-1">
+                <label for="lrSlider" class="text-slate-700">學習率 $\eta$ (Learning Rate)</label>
+                <span id="lrVal" class="font-mono text-indigo-700">0.10</span>
+              </div>
+              <input id="lrSlider" type="range" min="0.02" max="0.28" step="0.01" value="0.10" class="w-full accent-indigo-600 cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500 mt-1">
+                <span>0.02 (緩慢)</span>
+                <span>0.10 (影片預設)</span>
+                <span>0.28 (震盪/發散)</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-sm font-semibold mb-1">
+                <label for="w0Slider" class="text-slate-700">初始權重 $w_0$</label>
+                <span id="w0Val" class="font-mono text-indigo-700">1.0</span>
+              </div>
+              <input id="w0Slider" type="range" min="-1.0" max="5.0" step="0.5" value="1.0" class="w-full accent-indigo-600 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button id="stepBtn" type="button" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition shadow-sm">
+              ▶ 執行 1 步
+            </button>
+            <button id="autoBtn" type="button" class="px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm">
+              ⚡ 自動 6 步
+            </button>
+            <button id="resetBtn" type="button" class="px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-sm transition">
+              ↺ 重置
+            </button>
+          </div>
+
+          <!-- Live Current Status Cards -->
+          <div class="grid grid-cols-2 gap-2.5 pt-2">
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[11px] text-slate-500 font-semibold">目前權重 w</div>
+              <div id="curW" class="text-xl font-extrabold font-mono text-indigo-700">1.000</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[11px] text-slate-500 font-semibold">模型預測 ŷ = 2w</div>
+              <div id="curYHat" class="text-xl font-extrabold font-mono text-emerald-700">2.000</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[11px] text-slate-500 font-semibold">損失 Loss = (ŷ-6)²</div>
+              <div id="curLoss" class="text-xl font-extrabold font-mono text-amber-600">16.000</div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="text-[11px] text-slate-500 font-semibold">梯度 dL/dw</div>
+              <div id="curGrad" class="text-xl font-extrabold font-mono text-rose-600">-16.000</div>
+            </div>
+          </div>
+
+          <div id="simStatusBanner" class="text-xs rounded-xl p-3 bg-indigo-50 text-indigo-800 border border-indigo-200 leading-relaxed">
+            準備就緒！按下「▶ 執行 1 步」驗證影片中的更新：$w = 1 - 0.1 \times (-16) = 2.6$，預測值將跳升至 $5.2$。
+          </div>
+        </div>
+
+        <!-- Loss Parabola SVG -->
+        <div class="lg:col-span-7 bg-slate-50 rounded-2xl border border-slate-200 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-slate-800">損失函數曲線 $L(w) = (2w - 6)^2$</h3>
+            <span class="text-xs text-slate-500">目標谷底：$w^* = 3, L = 0$</span>
+          </div>
+          <svg id="lossCurveSvg" viewBox="0 0 520 260" class="w-full h-auto bg-white rounded-xl border border-slate-200"></svg>
+          <p class="text-xs text-slate-500 mt-2">
+            紅點代表目前權重 $w$ 在拋物線上的位置，綠色星號為最佳解 $w^* = 3$，虛線軌跡記錄每一步的下山路徑。
+          </p>
+        </div>
+      </div>
+
+      <!-- Iteration History Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-2.5">輪次 (Step)</th>
+              <th class="px-4 py-2.5">權重 $w$</th>
+              <th class="px-4 py-2.5">預測 $\hat{y}=2w$</th>
+              <th class="px-4 py-2.5">誤差 $\hat{y}-6$</th>
+              <th class="px-4 py-2.5">損失 Loss</th>
+              <th class="px-4 py-2.5">梯度 $\frac{dL}{dw}$</th>
+              <th class="px-4 py-2.5">更新公式 $w - \eta \cdot \text{grad}$</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-slate-200 bg-white font-mono text-xs">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 5-LINE PYTORCH TRAINING LOOP -->
+    <section id="training-loop" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Section 04 · 實戰程式碼</span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">PyTorch 經典 5 行訓練迴圈（點擊任一行互動解析）</h2>
+        <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+          不論是簡單的線性模型還是上千億參數的大型語言模型，PyTorch 訓練迴圈的核心骨架都離不開這 5 行關鍵程式碼。
+        </p>
+      </div>
+
+      <!-- Interactive 5-Line Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-7 space-y-2.5" id="loopStepsList">
+          <button type="button" data-step="0" class="code-line-item active-line w-full text-left p-3.5 rounded-xl border-2 border-indigo-600 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-indigo-600">STEP 1 · 清除舊梯度</span>
+              <div class="font-mono text-sm font-bold text-slate-900 mt-0.5">optimizer.zero_grad()</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">擦黑板</span>
+          </button>
+
+          <button type="button" data-step="1" class="code-line-item w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/40 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-emerald-600">STEP 2 · 前向預測</span>
+              <div class="font-mono text-sm font-bold text-slate-900 mt-0.5">prediction = model(x)</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">寫考卷</span>
+          </button>
+
+          <button type="button" data-step="2" class="code-line-item w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/40 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-amber-600">STEP 3 · 計算損失</span>
+              <div class="font-mono text-sm font-bold text-slate-900 mt-0.5">loss = loss_fn(prediction, y)</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">對答案算錯幾分</span>
+          </button>
+
+          <button type="button" data-step="3" class="code-line-item w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/40 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-rose-600">STEP 4 · 反向傳播</span>
+              <div class="font-mono text-sm font-bold text-slate-900 mt-0.5">loss.backward()</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">檢討錯題找原因</span>
+          </button>
+
+          <button type="button" data-step="4" class="code-line-item w-full text-left p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/40 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold text-blue-600">STEP 5 · 更新參數</span>
+              <div class="font-mono text-sm font-bold text-slate-900 mt-0.5">optimizer.step()</div>
+            </div>
+            <span class="text-xs px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 shrink-0">訂正並記起來</span>
+          </button>
+        </div>
+
+        <div id="loopDetailBox" class="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
+          <div id="ldBadge" class="text-xs font-bold inline-block px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">STEP 1 / 5</div>
+          <h3 id="ldTitle" class="text-lg font-extrabold text-slate-900 font-mono">optimizer.zero_grad()</h3>
+          <p id="ldAnalogy" class="text-sm font-semibold text-indigo-700">生活類比：每次重算新題目之前，先把黑板上「上一輪的草稿」擦乾淨。</p>
+          <p id="ldDesc" class="text-sm text-slate-700 leading-relaxed">
+            PyTorch 預設會將每次 <code class="font-mono text-xs bg-white px-1 rounded">backward()</code> 算出的梯度「累加」到參數的 <code class="font-mono text-xs bg-white px-1 rounded">.grad</code> 屬性中（方便實作梯度累積）。因此每一輪開始前，必須先清零，否則新舊梯度混在一起會讓更新方向失準。
+          </p>
+          <div id="ldExample" class="bg-white rounded-xl border border-slate-200 p-3 text-xs font-mono text-slate-700">
+            在影片範例中：確保 w.grad 歸零，不會把上一輪的 -16 累加到下一輪。
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Runnable Python Code with Copy Button -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800">完整可執行 PyTorch 範例（重現影片 $y = w \cdot x$ 數值）</h3>
+          <button id="copyCodeBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+            <span>複製程式碼</span>
+          </button>
+        </div>
+        <pre class="language-python"><code id="pytorchFullCode" class="language-python">import torch
+
+# 1. 準備輸入與目標答案（0D Tensor）
+x = torch.tensor(2.0)                 # 輸入 x = 2
+y_true = torch.tensor(6.0)            # 目標答案 y = 6
+
+# 2. 建立可訓練參數 w = 1.0，開啟 requires_grad 讓 Autograd 追蹤運算
+w = torch.tensor(1.0, requires_grad=True)
+
+# 3. 定義優化器（最簡單的梯度下降 SGD，學習率 lr = 0.1）與損失函數
+optimizer = torch.optim.SGD([w], lr=0.1)
+loss_fn = lambda pred, target: (pred - target) ** 2
+
+# 4. 執行 PyTorch 經典 5 行訓練迴圈
+for epoch in range(1, 6):
+    optimizer.zero_grad()             # (1) 清空上一輪累積的梯度
+    prediction = w * x                # (2) 前向預測：第 1 輪算出 1.0 * 2.0 = 2.0
+    loss = loss_fn(prediction, y_true)# (3) 計算損失：(2.0 - 6.0)^2 = 16.0
+    loss.backward()                   # (4) 反向傳播：自動算出 w.grad = -16.0
+    optimizer.step()                  # (5) 更新參數：w = 1.0 - 0.1 * (-16.0) = 2.6
+
+    print(f"Epoch {epoch}: pred={prediction.item():.2f}, loss={loss.item():.3f}, "
+          f"grad={w.grad.item():.2f} -> new w={w.item():.3f}")</code></pre>
+      </div>
+
+      <!-- Semantic Callout Boxes -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <div class="text-xs font-bold text-amber-800 mb-1">⚠️ 新手最常踩坑：忘記寫 optimizer.zero_grad()</div>
+          <p class="text-xs text-amber-900/90 leading-relaxed">
+            如果漏寫這一行，第 2 輪的梯度 $-3.2$ 會直接加上第 1 輪的 $-16$ 變成 $-19.2$，導致權重更新爆衝、Loss 無法收斂。
+          </p>
+        </div>
+        <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+          <div class="text-xs font-bold text-sky-800 mb-1">💡 為什麼框架價值這麼大？</div>
+          <p class="text-xs text-sky-900/90 leading-relaxed">
+            正如影片結尾所說：真實模型有數百層與數千億參數，你完全不必手寫偏微分公式，PyTorch 動態建立計算圖並串接 GPU 運算，讓開發者專注在模型架構與演算法創新。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE TIMELINE TRANSCRIPT -->
+    <section id="transcript" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Section 05 · 時間軸逐字稿</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">完整互動時間軸逐字稿</h2>
+          <p class="text-sm text-slate-600 mt-1">
+            點擊時間標籤可直接跳轉至 YouTube 對應秒數；支援分類篩選與關鍵字即時搜尋。
+          </p>
+        </div>
+        <button id="copyTranscriptBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-sm shrink-0">
+          <span>📋 複製完整逐字稿</span>
+        </button>
+      </div>
+
+      <!-- Search & Category Filter Bar -->
+      <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input id="transcriptSearch" type="text" placeholder="搜尋關鍵字（例如：CUDA、Tensor、Autograd、-16、zero_grad...）"
+                   class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z" />
+            </svg>
+          </div>
+          <div class="text-xs text-slate-500 flex items-center justify-end sm:w-28 font-semibold" id="transcriptCount">
+            顯示 10 / 10 段
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2" id="categoryFilters">
+          <button type="button" data-cat="all" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white transition">全部段落</button>
+          <button type="button" data-cat="核心概念" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-indigo-300 transition">核心概念</button>
+          <button type="button" data-cat="Tensor 與硬體" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-indigo-300 transition">Tensor 與硬體</button>
+          <button type="button" data-cat="Autograd 與手算" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-indigo-300 transition">Autograd 與手算</button>
+          <button type="button" data-cat="5 行訓練迴圈" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-indigo-300 transition">5 行訓練迴圈</button>
+        </div>
+      </div>
+
+      <!-- Single Vertical Timeline -->
+      <div class="relative pl-6 sm:pl-8 border-l-2 border-indigo-200 space-y-5" id="timelineContainer">
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-8">
+      資料來源：<a href="https://www.youtube.com/watch?v=hF8RMLCb_RE" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-medium">YouTube《PyTorch 是如何工作的》— 奇点散户</a>（2026-10-26）
+    </footer>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg transition-all duration-200 toast-leave">
+    已複製到剪貼簿
+  </div>
+
+  <script>
+    // ---------- Utility: Toast & Clipboard ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("toast-leave");
+      el.classList.add("toast-enter");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("toast-enter");
+        el.classList.add("toast-leave");
+      }, 2200);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (e) {
+        showToast("複製失敗，請手動選取複製");
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ---------- Mobile Menu & Video Embed ----------
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      document.getElementById("mobileMenu").classList.toggle("hidden");
+    });
+    document.querySelectorAll("#mobileMenu a").forEach(a => {
+      a.addEventListener("click", () => document.getElementById("mobileMenu").classList.add("hidden"));
+    });
+
+    const toggleVideoEmbedBtn = document.getElementById("toggleVideoEmbedBtn");
+    const videoEmbedWrap = document.getElementById("videoEmbedWrap");
+    const ytIframe = document.getElementById("ytIframe");
+    toggleVideoEmbedBtn.addEventListener("click", () => {
+      const isHidden = videoEmbedWrap.classList.contains("hidden");
+      if (isHidden) {
+        if (!ytIframe.src) ytIframe.src = "https://www.youtube.com/embed/hF8RMLCb_RE";
+        videoEmbedWrap.classList.remove("hidden");
+        toggleVideoEmbedBtn.querySelector("span").textContent = "收合內嵌影片";
+      } else {
+        videoEmbedWrap.classList.add("hidden");
+        toggleVideoEmbedBtn.querySelector("span").textContent = "展開內嵌影片";
+      }
+    });
+
+    // ---------- Overview Flowchart Click Navigation ----------
+    document.querySelectorAll("#overviewFlowchartSvg .flow-step").forEach(step => {
+      step.addEventListener("click", () => {
+        if (window.getSelection && window.getSelection().toString().length > 0) return;
+        const target = document.querySelector(step.dataset.target);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    // ---------- Checklist State ----------
+    const checkBoxes = document.querySelectorAll(".guide-check");
+    const checklistProgress = document.getElementById("checklistProgress");
+    function updateChecklistUI() {
+      let done = 0;
+      const saved = {};
+      checkBoxes.forEach(cb => {
+        if (cb.checked) done++;
+        saved[cb.dataset.checkId] = cb.checked;
+      });
+      checklistProgress.textContent = `${done} / ${checkBoxes.length} 完成`;
+      try { localStorage.setItem("pt_guide_checks", JSON.stringify(saved)); } catch (e) {}
+    }
+    try {
+      const stored = JSON.parse(localStorage.getItem("pt_guide_checks") || "{}");
+      checkBoxes.forEach(cb => { if (stored[cb.dataset.checkId]) cb.checked = true; });
+    } catch (e) {}
+    checkBoxes.forEach(cb => cb.addEventListener("change", updateChecklistUI));
+    updateChecklistUI();
+
+    // ---------- Section 1: Tensor Dimension Explorer ----------
+    const tensorData = {
+      "0d": {
+        badge: "0D Scalar",
+        badgeClass: "bg-indigo-100 text-indigo-700",
+        shape: "shape: torch.Size([])",
+        title: "純量：單一數值（例如 Loss 損失值）",
+        desc: "最基本的 0 維張量。影片範例中的輸入 x = 2、權重 w = 1 或計算出的損失 Loss = 16，都屬於純量。",
+        code: "loss = torch.tensor(16.0)\nprint(loss.shape)  # torch.Size([])"
+      },
+      "1d": {
+        badge: "1D Vector",
+        badgeClass: "bg-blue-100 text-blue-700",
+        shape: "shape: torch.Size([3])",
+        title: "向量：一排數字（例如特徵清單或詞向量）",
+        desc: "把多個數字排成一列，常用來表示單筆資料的特徵（如身高、體重、年齡）或模型的一組偏置值（Bias）。",
+        code: "v = torch.tensor([2.0, 4.0, 6.0])\nprint(v.shape)     # torch.Size([3])"
+      },
+      "2d": {
+        badge: "2D Matrix",
+        badgeClass: "bg-emerald-100 text-emerald-700",
+        shape: "shape: torch.Size([2, 3])",
+        title: "矩陣：二維表格（神經網路最核心的矩陣乘法）",
+        desc: "類似 Excel 表格，有列（Row）與欄（Column）。全連接層的權重與整批（Batch）表格資料都用 2D 矩陣表示。",
+        code: "m = torch.tensor([[1, 2, 3], [4, 5, 6]])\nprint(m.shape)     # torch.Size([2, 3])"
+      },
+      "3d": {
+        badge: "3D+ Tensor",
+        badgeClass: "bg-amber-100 text-amber-700",
+        shape: "shape: torch.Size([3, 224, 224])",
+        title: "多維張量：立體資料（彩色圖片、影片、批次序列）",
+        desc: "例如一張 RGB 彩色照片是 3 維張量（通道 × 高 × 寬）；一次送進 GPU 訓練 32 張照片則是 4 維張量 [32, 3, 224, 224]。",
+        code: "img = torch.randn(3, 224, 224)\nprint(img.shape)   # torch.Size([3, 224, 224])"
+      }
+    };
+
+    document.querySelectorAll(".tensor-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.dim;
+        const d = tensorData[key];
+        document.querySelectorAll(".tensor-btn").forEach(b => {
+          b.classList.remove("border-2", "border-indigo-600", "shadow-sm");
+          b.classList.add("border", "border-slate-200");
+        });
+        btn.classList.remove("border", "border-slate-200");
+        btn.classList.add("border-2", "border-indigo-600", "shadow-sm");
+
+        const badge = document.getElementById("tdBadge");
+        badge.textContent = d.badge;
+        badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full " + d.badgeClass;
+        document.getElementById("tdShape").textContent = d.shape;
+        document.getElementById("tdTitle").textContent = d.title;
+        document.getElementById("tdDesc").textContent = d.desc;
+        document.getElementById("tdCode").textContent = d.code;
+      });
+    });
+
+    // ---------- Section 2: Bidirectional Autograd SVG ----------
+    const graphNodeData = {
+      x: {
+        tag: "輸入資料 (Input Tensor)",
+        tagClass: "bg-slate-200 text-slate-700",
+        title: "輸入 x = 2",
+        desc: "模型的外部輸入資料，不需要被訓練修改，因此預設 requires_grad=False，反向傳播時不需計算對 x 的梯度。",
+        fwd: "x = 2.0",
+        bwd: "不需更新（固定輸入）",
+        hint: "影片範例固定輸入 x = 2，目標是讓模型輸出 6。"
+      },
+      w: {
+        tag: "可訓練參數 (Leaf Tensor)",
+        tagClass: "bg-rose-100 text-rose-700",
+        title: "權重參數 w = 1",
+        desc: "這是我們要訓練的參數。設定 requires_grad=True 後，PyTorch 會在反向傳播時自動將鏈式法則算出的梯度存進 w.grad。",
+        fwd: "w = 1.0",
+        bwd: "dL/dw = (-8) × 2 = -16",
+        hint: "梯度為負值 (-16)，代表 w 越大、Loss 越小，所以梯度下降會把 w 往「大」的方向調！"
+      },
+      mul: {
+        tag: "前向運算節點 (MulBackward)",
+        tagClass: "bg-indigo-100 text-indigo-700",
+        title: "乘法運算 ŷ = w · x",
+        desc: "前向傳播時算出預測值 1 × 2 = 2；同時在計算圖中記下「這是乘法」，局部導數 dŷ/dw = x = 2。",
+        fwd: "ŷ = 1 × 2 = 2.0",
+        bwd: "dL/dŷ = -8 → 乘以局部導數 2 得 -16",
+        hint: "這就是鏈式法則的關鍵一步：上游傳回的梯度 (-8) 乘上本節點的局部斜率 (x = 2)。"
+      },
+      sub: {
+        tag: "誤差節點 (SubBackward)",
+        tagClass: "bg-amber-100 text-amber-800",
+        title: "誤差運算 e = ŷ - 6",
+        desc: "比較預測值 2 與目標答案 6 的差距，得出 e = -4。減去常數的局部導數 de/dŷ = 1，所以梯度原封不動往前傳。",
+        fwd: "e = 2 - 6 = -4.0",
+        bwd: "dL/de = -8 → dL/dŷ = -8 × 1 = -8",
+        hint: "誤差 -4 代表目前預測比正確答案少了 4。"
+      },
+      pow: {
+        tag: "損失起點 (PowBackward)",
+        tagClass: "bg-emerald-100 text-emerald-700",
+        title: "平方損失 L = e²",
+        desc: "把差值平方得到 Loss = (-4)² = 16，確保誤差恆為正且大誤差受更重懲罰。反向傳播從這裡出發，dL/de = 2e = 2×(-4) = -8。",
+        fwd: "L = (-4)² = 16.0",
+        bwd: "dL/dL = 1 → dL/de = 2e = -8",
+        hint: "呼叫 loss.backward() 時，就是從這個節點開始一路往回傳遞梯度。"
+      }
+    };
+
+    document.querySelectorAll("#compGraphSvg .svg-node").forEach(node => {
+      node.addEventListener("click", () => {
+        if (window.getSelection && window.getSelection().toString().length > 0) return;
+        const key = node.dataset.node;
+        const d = graphNodeData[key];
+        document.querySelectorAll("#compGraphSvg .svg-node").forEach(n => n.classList.remove("active-node"));
+        node.classList.add("active-node");
+
+        const tag = document.getElementById("gdNodeTag");
+        tag.textContent = d.tag;
+        tag.className = "text-xs font-bold px-2.5 py-1 rounded-full " + d.tagClass;
+        document.getElementById("gdNodeTitle").textContent = d.title;
+        document.getElementById("gdNodeDesc").textContent = d.desc;
+        document.getElementById("gdNodeFwd").textContent = d.fwd;
+        document.getElementById("gdNodeBwd").textContent = d.bwd;
+        document.getElementById("gdNodeHint").textContent = d.hint;
+      });
+    });
+
+    // ---------- Section 3: Interactive Gradient Descent Simulator ----------
+    const X_VAL = 2.0;
+    const Y_TRUE = 6.0;
+    let simState = {
+      lr: 0.10,
+      w0: 1.0,
+      w: 1.0,
+      step: 0,
+      history: []
+    };
+    let autoTimer = null;
+
+    function computeMetrics(w) {
+      const yHat = w * X_VAL;
+      const err = yHat - Y_TRUE;
+      const loss = err * err;
+      const grad = 2 * err * X_VAL; // 4 * (2w - 6)
+      return { yHat, err, loss, grad };
+    }
+
+    function resetSim() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      simState.w = simState.w0;
+      simState.step = 0;
+      simState.history = [];
+      renderSim();
+      document.getElementById("simStatusBanner").textContent =
+        `已重置：初始 w = ${simState.w.toFixed(2)}，學習率 η = ${simState.lr.toFixed(2)}。按下「▶ 執行 1 步」觀察參數如何更新！`;
+    }
+
+    function stepSim() {
+      const m = computeMetrics(simState.w);
+      const nextW = simState.w - simState.lr * m.grad;
+      simState.history.push({
+        step: simState.step,
+        w: simState.w,
+        yHat: m.yHat,
+        err: m.err,
+        loss: m.loss,
+        grad: m.grad,
+        nextW: nextW,
+        lr: simState.lr
+      });
+      simState.w = nextW;
+      simState.step += 1;
+      renderSim();
+
+      const newM = computeMetrics(simState.w);
+      const banner = document.getElementById("simStatusBanner");
+      if (Math.abs(simState.w) > 100 || !isFinite(simState.w)) {
+        banner.textContent = "⚠️ 學習率過大（超過 0.25），梯度下降已發散！請調小學習率並按重置。";
+      } else if (newM.loss < 0.001) {
+        banner.textContent = `🎉 已成功收斂！目前 w = ${simState.w.toFixed(4)}，預測值 ŷ = ${newM.yHat.toFixed(4)}，極度接近目標 6.0！`;
+      } else {
+        banner.textContent = `完成第 ${simState.step} 輪更新：w 更新為 ${simState.w.toFixed(3)}，新預測值 ŷ = ${newM.yHat.toFixed(3)}，Loss 降至 ${newM.loss.toFixed(3)}。`;
+      }
+    }
+
+    function drawLossCurve() {
+      const svg = document.getElementById("lossCurveSvg");
+      const W = 520, H = 260;
+      const padL = 46, padR = 20, padT = 22, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const minW = -1.5, maxW = 7.5;
+      const maxL = 64;
+
+      const xMap = (w) => padL + ((Math.max(minW, Math.min(maxW, w)) - minW) / (maxW - minW)) * plotW;
+      const yMap = (l) => padT + plotH - (Math.min(maxL, Math.max(0, l)) / maxL) * plotH;
+
+      let pathD = "";
+      for (let i = 0; i <= 120; i++) {
+        const w = minW + (i / 120) * (maxW - minW);
+        const l = Math.pow(2 * w - 6, 2);
+        if (l <= maxL + 5) {
+          pathD += (pathD === "" ? "M " : "L ") + `${xMap(w).toFixed(1)} ${yMap(l).toFixed(1)} `;
+        }
+      }
+
+      // Grid lines
+      let gridHtml = "";
+      [0, 16, 32, 48, 64].forEach(lv => {
+        const y = yMap(lv);
+        gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
+        gridHtml += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">${lv}</text>`;
+      });
+      [-1, 0, 1, 2, 3, 4, 5, 6, 7].forEach(wv => {
+        const x = xMap(wv);
+        gridHtml += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#f1f5f9" stroke-width="1" />`;
+        gridHtml += `<text x="${x}" y="${H - padB + 15}" text-anchor="middle" font-size="10" fill="#64748b">${wv}</text>`;
+      });
+
+      // History trail
+      let trailHtml = "";
+      const pts = simState.history.map(h => ({ w: h.w, l: h.loss }));
+      pts.push({ w: simState.w, l: computeMetrics(simState.w).loss });
+      for (let i = 0; i < pts.length - 1; i++) {
+        trailHtml += `<line x1="${xMap(pts[i].w)}" y1="${yMap(pts[i].l)}" x2="${xMap(pts[i + 1].w)}" y2="${yMap(pts[i + 1].l)}" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4,3" />`;
+        trailHtml += `<circle cx="${xMap(pts[i].w)}" cy="${yMap(pts[i].l)}" r="3.5" fill="#fda4af" stroke="#e11d48" stroke-width="1.2" />`;
+      }
+
+      const curM = computeMetrics(simState.w);
+      const cx = xMap(simState.w);
+      const cy = yMap(curM.loss);
+      const optX = xMap(3.0);
+      const optY = yMap(0);
+
+      svg.innerHTML = `
+        ${gridHtml}
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#94a3b8" stroke-width="1.5" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#94a3b8" stroke-width="1.5" />
+        <text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">權重 w</text>
+        <text x="14" y="${H / 2}" text-anchor="middle" font-size="11" font-weight="700" fill="#475569" transform="rotate(-90 14 ${H / 2})">Loss</text>
+        <path d="${pathD}" fill="none" stroke="#4f46e5" stroke-width="2.5" />
+        <circle cx="${optX}" cy="${optY}" r="5.5" fill="#10b981" stroke="#ffffff" stroke-width="1.5" />
+        <text x="${optX}" y="${optY - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">目標 w*=3</text>
+        ${trailHtml}
+        <circle cx="${cx}" cy="${cy}" r="6.5" fill="#e11d48" stroke="#ffffff" stroke-width="2" />
+        <text x="${cx}" y="${Math.max(16, cy - 11)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#be123c">w=${simState.w.toFixed(2)}</text>
+      `;
+    }
+
+    function renderSim() {
+      const m = computeMetrics(simState.w);
+      document.getElementById("curW").textContent = simState.w.toFixed(3);
+      document.getElementById("curYHat").textContent = m.yHat.toFixed(3);
+      document.getElementById("curLoss").textContent = m.loss.toFixed(3);
+      document.getElementById("curGrad").textContent = m.grad.toFixed(3);
+
+      const tbody = document.getElementById("historyTableBody");
+      if (simState.history.length === 0) {
+        tbody.innerHTML = `
+          <tr class="bg-indigo-50/40">
+            <td class="px-4 py-2.5 font-bold text-indigo-700">初始 (Step 0)</td>
+            <td class="px-4 py-2.5">${simState.w.toFixed(3)}</td>
+            <td class="px-4 py-2.5">${m.yHat.toFixed(3)}</td>
+            <td class="px-4 py-2.5">${m.err.toFixed(3)}</td>
+            <td class="px-4 py-2.5 font-bold text-amber-700">${m.loss.toFixed(3)}</td>
+            <td class="px-4 py-2.5 font-bold text-rose-600">${m.grad.toFixed(3)}</td>
+            <td class="px-4 py-2.5 text-slate-500">尚未更新（按「執行 1 步」開始）</td>
+          </tr>`;
+      } else {
+        tbody.innerHTML = simState.history.map(h => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2 font-bold text-slate-800">Step ${h.step + 1}</td>
+            <td class="px-4 py-2">${h.w.toFixed(3)}</td>
+            <td class="px-4 py-2">${h.yHat.toFixed(3)}</td>
+            <td class="px-4 py-2">${h.err.toFixed(3)}</td>
+            <td class="px-4 py-2 font-bold text-amber-700">${h.loss.toFixed(3)}</td>
+            <td class="px-4 py-2 font-bold text-rose-600">${h.grad.toFixed(3)}</td>
+            <td class="px-4 py-2 text-indigo-700">${h.w.toFixed(2)} - ${h.lr.toFixed(2)}×(${h.grad.toFixed(2)}) = <strong>${h.nextW.toFixed(3)}</strong></td>
+          </tr>
+        `).join("");
+      }
+      drawLossCurve();
+    }
+
+    document.getElementById("lrSlider").addEventListener("input", (e) => {
+      simState.lr = parseFloat(e.target.value);
+      document.getElementById("lrVal").textContent = simState.lr.toFixed(2);
+    });
+    document.getElementById("w0Slider").addEventListener("input", (e) => {
+      simState.w0 = parseFloat(e.target.value);
+      document.getElementById("w0Val").textContent = simState.w0.toFixed(1);
+      resetSim();
+    });
+    document.getElementById("stepBtn").addEventListener("click", stepSim);
+    document.getElementById("resetBtn").addEventListener("click", resetSim);
+    document.getElementById("autoBtn").addEventListener("click", () => {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      let count = 0;
+      autoTimer = setInterval(() => {
+        stepSim();
+        count++;
+        if (count >= 6 || Math.abs(simState.w) > 100) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+        }
+      }, 380);
+    });
+    resetSim();
+
+    // ---------- Section 4: 5-Line Loop Interactive Explanation ----------
+    const loopStepsData = [
+      {
+        badge: "STEP 1 / 5",
+        badgeClass: "bg-indigo-100 text-indigo-700",
+        title: "optimizer.zero_grad()",
+        analogy: "生活類比：每次重算新題目之前，先把黑板上「上一輪的草稿」擦乾淨。",
+        desc: "PyTorch 預設會將每次 backward() 算出的梯度「累加」到參數的 .grad 屬性中（方便實作梯度累積）。因此每一輪開始前必須先清零，否則新舊梯度混在一起會讓更新方向失準。",
+        example: "在影片範例中：確保 w.grad 歸零，不會把上一輪的 -16 累加到下一輪。"
+      },
+      {
+        badge: "STEP 2 / 5",
+        badgeClass: "bg-emerald-100 text-emerald-700",
+        title: "prediction = model(x)",
+        analogy: "生活類比：學生拿著目前的知識（權重 w）直接上場寫考卷。",
+        desc: "執行前向傳播（Forward Pass）。把輸入張量 x 送進模型，經過層層矩陣乘法與激活函數算出預測值；同時 PyTorch 會默默記錄每一步運算來建構計算圖。",
+        example: "在影片範例中：輸入 x = 2、w = 1，算出 prediction = 2.0。"
+      },
+      {
+        badge: "STEP 3 / 5",
+        badgeClass: "bg-amber-100 text-amber-800",
+        title: "loss = loss_fn(prediction, y)",
+        analogy: "生活類比：拿考卷對標準答案，算出這次到底扣了幾分。",
+        desc: "用損失函數（如 MSE 平方誤差或 Cross-Entropy 交叉熵）量化「預測值」與「正確答案 y」之間的距離，輸出一個 0D 純量 Loss。",
+        example: "在影片範例中：(2 - 6)² = 16，誤差越大 Loss 越高。"
+      },
+      {
+        badge: "STEP 4 / 5",
+        badgeClass: "bg-rose-100 text-rose-700",
+        title: "loss.backward()",
+        analogy: "生活類比：檢討考卷，回推每個觀念（參數）要負責多少責任、該往哪邊修正。",
+        desc: "啟動 Autograd 反向傳播引擎。沿著剛剛建立的計算圖，自動套用微積分鏈式法則，一次算出 Loss 對模型裡所有參數的偏導數（梯度）。",
+        example: "在影片範例中：自動算出 dL/dw = -16，並存入 w.grad。"
+      },
+      {
+        badge: "STEP 5 / 5",
+        badgeClass: "bg-blue-100 text-blue-700",
+        title: "optimizer.step()",
+        analogy: "生活類比：根據檢討結果實際訂正錯誤，讓下一次考試更接近滿分。",
+        desc: "優化器（如 SGD、AdamW）讀取各參數的 .grad，乘上學習率 η 後更新權重數值，完成一輪學習並準備進入下一輪迴圈。",
+        example: "在影片範例中：w = 1 - 0.1 × (-16) = 2.6，下一輪預測立刻進步到 5.2！"
+      }
+    ];
+
+    document.querySelectorAll("#loopStepsList .code-line-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.dataset.step, 10);
+        const d = loopStepsData[idx];
+        document.querySelectorAll("#loopStepsList .code-line-item").forEach(b => {
+          b.classList.remove("active-line", "border-2", "border-indigo-600");
+          b.classList.add("border", "border-slate-200", "bg-slate-50");
+        });
+        btn.classList.remove("border", "border-slate-200", "bg-slate-50");
+        btn.classList.add("active-line", "border-2", "border-indigo-600");
+
+        const badge = document.getElementById("ldBadge");
+        badge.textContent = d.badge;
+        badge.className = "text-xs font-bold inline-block px-2.5 py-1 rounded-full " + d.badgeClass;
+        document.getElementById("ldTitle").textContent = d.title;
+        document.getElementById("ldAnalogy").textContent = d.analogy;
+        document.getElementById("ldDesc").textContent = d.desc;
+        document.getElementById("ldExample").textContent = d.example;
+      });
+    });
+
+    document.getElementById("copyCodeBtn").addEventListener("click", () => {
+      const code = document.getElementById("pytorchFullCode").textContent;
+      copyText(code, "已複製 PyTorch 完整程式碼！");
+    });
+
+    // ---------- Section 5: Interactive Timeline Transcript ----------
+    const transcriptSegments = [
+      {
+        time: "00:00",
+        sec: 0,
+        cat: "核心概念",
+        badgeClass: "bg-indigo-100 text-indigo-700",
+        title: "幾行 Python 驅動 GPU：引出 PyTorch 與 CUDA",
+        text: "現在訓練一個 AI 模型，你會發現訓練循環寫上幾行 Python 就能讓 GPU 開始幹活，大量計算、反向傳播、更新參數這些事都能交給框架來做。這裡面很常用的一個工具就是 PyTorch。那它到底幫我們幹了什麼？之前講的 NVIDIA CUDA 跟它又是什麼關係？"
+      },
+      {
+        time: "00:17",
+        sec: 17,
+        cat: "Tensor 與硬體",
+        badgeClass: "bg-blue-100 text-blue-700",
+        title: "什麼是 Tensor（張量）？",
+        text: "PyTorch 是一個深度學習框架，你用它最常打交道的東西叫 Tensor，中文就是「張量」。這個名字聽著有點抽象，其實你先把它理解成裝數字的數據結構就行：一個數字、一排數字、一張二維矩陣，再到更多維的數據，都可以用 Tensor 來表示。"
+      },
+      {
+        time: "00:34",
+        sec: 34,
+        cat: "Tensor 與硬體",
+        badgeClass: "bg-blue-100 text-blue-700",
+        title: "Python 寫邏輯、底層庫呼叫 CPU/GPU",
+        text: "神經網路算來算去，很多時候就是拿這些 Tensor 做矩陣乘法，還有其他數學運算。你用 Python 把計算寫出來，PyTorch 調用底下的高性能計算庫，讓 CPU 或者 GPU 去算。"
+      },
+      {
+        time: "00:43",
+        sec: 43,
+        cat: "Autograd 與手算",
+        badgeClass: "bg-rose-100 text-rose-700",
+        title: "算錯了怎麼改？Autograd 自動求導與梯度",
+        text: "不過「能算」還只是其中一部分，訓練模型還得解決一個問題：算錯了怎麼改？這就要用到 Autograd，也就是自動求導。訓練神經網路就是不斷調整參數，讓預測越來越接近正確答案。可一個大模型可能有幾十億，甚至上千億個參數，你總不能一個個試吧？這個往上調、那個往下調，到底調多少？我們需要的就是梯度。"
+      },
+      {
+        time: "01:05",
+        sec: 65,
+        cat: "Autograd 與手算",
+        badgeClass: "bg-rose-100 text-rose-700",
+        title: "極簡模型範例：y = wx 與 Loss 計算",
+        text: "咱們拿一個特別簡單的模型來看，它就一個公式：y 等於 w 乘以 x。x 是輸入，w 是我們要訓練的參數。現在輸入 2，我們希望它算出 6。但一開始 w 只有 1，算出來就是 2，跟答案差了 4。把這個差值平方，得到的損失也就是 Loss 就是 16。"
+      },
+      {
+        time: "01:19",
+        sec: 79,
+        cat: "Autograd 與手算",
+        badgeClass: "bg-rose-100 text-rose-700",
+        title: "鏈式法則算出梯度 -16 與更新方向",
+        text: "到這 Autograd 就派上用場了。剛才模型怎麼算出結果的？PyTorch 會把參與求導的計算關係記下來，然後用鏈式法則算出 Loss 對 w 的導數。這個例子算出來梯度是 -16。什麼意思？按梯度下降的更新方向，我們得把 w 往大了調，才能讓誤差變小。"
+      },
+      {
+        time: "01:37",
+        sec: 97,
+        cat: "Autograd 與手算",
+        badgeClass: "bg-rose-100 text-rose-700",
+        title: "梯度下降更新一次：從 2 逼近到 5.2",
+        text: "咱們就按最簡單的梯度下降來算，學習率設成 0.1，更新一次，w 就從 1 變成了 2.6。再把 x 等於 2 輸進去，模型這次算出 5.2。你看剛才還是 2，現在已經到 5.2 了，離目標 6 近了不少。照著這個過程繼續，咱們這個小模型就能慢慢逼近答案。"
+      },
+      {
+        time: "01:58",
+        sec: 118,
+        cat: "5 行訓練迴圈",
+        badgeClass: "bg-emerald-100 text-emerald-700",
+        title: "真實神經網路的通用訓練四步驟",
+        text: "真實的神經網路當然複雜得多，但基本流程還是一樣：先做預測、算出 Loss、再反向求梯度、用優化器更新參數。"
+      },
+      {
+        time: "02:05",
+        sec: 125,
+        cat: "5 行訓練迴圈",
+        badgeClass: "bg-emerald-100 text-emerald-700",
+        title: "PyTorch 經典 5 行訓練程式碼",
+        text: "這套流程放到 PyTorch 裡，就是這幾行代碼：optimizer.zero_grad() 先把上一輪累積的梯度清掉；prediction = model(x) 讓模型根據輸入做一次預測；loss = loss_fn(prediction, y) 看看預測跟正確答案差多少；loss.backward() 反向傳播，把參數的梯度算出來；optimizer.step() 優化器根據這些梯度更新參數，然後再跑下一輪。"
+      },
+      {
+        time: "02:26",
+        sec: 146,
+        cat: "5 行訓練迴圈",
+        badgeClass: "bg-emerald-100 text-emerald-700",
+        title: "計算圖的價值：讓開發者專注於創新",
+        text: "這裡你可以多看一眼 loss.backward()：模型裡那麼多層、那麼多參數，我們不用一個個手寫求導公式，PyTorch 會把需要求導的運算記成圖，再沿著這張圖完成反向傳播。這樣開發者就能多花點精力在模型怎麼設計、演算法怎麼改上，整套過程框架已經幫你接起來了。"
+      }
+    ];
+
+    let activeCat = "all";
+    let searchKeyword = "";
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightText(text, kw) {
+      const safe = escapeHtml(text);
+      if (!kw) return safe;
+      const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return safe.replace(new RegExp(`(${escapedKw})`, "gi"), '<mark class="highlight-mark">$1</mark>');
+    }
+
+    function renderTranscript() {
+      const container = document.getElementById("timelineContainer");
+      const kw = searchKeyword.trim();
+      const filtered = transcriptSegments.filter(seg => {
+        const matchCat = activeCat === "all" || seg.cat === activeCat;
+        const matchKw = !kw || seg.text.toLowerCase().includes(kw.toLowerCase()) || seg.title.toLowerCase().includes(kw.toLowerCase()) || seg.time.includes(kw);
+        return matchCat && matchKw;
+      });
+
+      document.getElementById("transcriptCount").textContent = `顯示 ${filtered.length} / ${transcriptSegments.length} 段`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">找不到符合「${escapeHtml(kw)}」的逐字稿段落，請嘗試其他關鍵字。</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(seg => `
+        <article class="relative bg-slate-50/80 hover:bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 transition shadow-sm">
+          <span class="absolute -left-[31px] sm:-left-[39px] top-5 w-3.5 h-3.5 rounded-full bg-indigo-600 ring-4 ring-white"></span>
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <a href="https://www.youtube.com/watch?v=hF8RMLCb_RE&t=${seg.sec}s" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-900 hover:bg-rose-600 text-white font-mono text-xs font-bold transition"
+               title="跳轉至 YouTube ${seg.time}">
+              ▶ ${seg.time}
+            </a>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${seg.badgeClass}">${seg.cat}</span>
+            <h3 class="text-sm font-bold text-slate-900">${highlightText(seg.title, kw)}</h3>
+          </div>
+          <p class="text-sm text-slate-700 leading-relaxed">${highlightText(seg.text, kw)}</p>
+        </article>
+      `).join("");
+    }
+
+    document.querySelectorAll("#categoryFilters .cat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll("#categoryFilters .cat-btn").forEach(b => {
+          b.classList.remove("bg-indigo-600", "text-white");
+          b.classList.add("bg-white", "text-slate-700", "border", "border-slate-200");
+        });
+        btn.classList.remove("bg-white", "text-slate-700", "border", "border-slate-200");
+        btn.classList.add("bg-indigo-600", "text-white");
+        renderTranscript();
+      });
+    });
+
+    document.getElementById("transcriptSearch").addEventListener("input", (e) => {
+      searchKeyword = e.target.value;
+      renderTranscript();
+    });
+
+    document.getElementById("copyTranscriptBtn").addEventListener("click", () => {
+      const fullText = "《PyTorch 是如何工作的》完整時間軸逐字稿\n來源：https://www.youtube.com/watch?v=hF8RMLCb_RE\n\n" +
+        transcriptSegments.map(s => `[${s.time}] (${s.cat}) ${s.text}`).join("\n\n");
+      copyText(fullText, "已複製完整時間軸逐字稿！");
+    });
+
+    renderTranscript();
+
+    // ---------- KaTeX Auto-Render (DOMContentLoaded + window.onload, ignoring svg) ----------
+    function renderAllMath() {
+      if (typeof renderMathInElement === "function") {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ],
+          ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code", "svg"],
+          throwOnError: false
+        });
+      }
+    }
+    document.addEventListener("DOMContentLoaded", renderAllMath);
+    window.addEventListener("load", renderAllMath);
+  </script>
+</body>
+</html>
