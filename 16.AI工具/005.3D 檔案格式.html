@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 檔案格式全解析：從建模軟體到 CNC 與 3D 列印實品製造</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    svg text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .svg-node:hover rect, .svg-node:hover ellipse {
+      filter: drop-shadow(0 4px 10px rgba(37, 99, 235, 0.22));
+    }
+    .svg-node.active rect {
+      stroke: #2563eb !important;
+      stroke-width: 2.5px !important;
+    }
+    .code-font {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a href="../index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold border border-blue-200 transition shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          返回首頁
+        </a>
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 text-white font-bold text-sm shrink-0">3D</span>
+        <span class="font-bold text-slate-900 truncate text-sm sm:text-base">3D 格式與製造實戰指南</span>
+      </div>
+      <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600 shrink-0">
+        <a href="#sec-overview" class="hover:text-blue-600 transition-colors">閱讀導覽</a>
+        <a href="#sec-geometry" class="hover:text-blue-600 transition-colors">幾何原理體驗</a>
+        <a href="#sec-formats" class="hover:text-blue-600 transition-colors">18 種格式圖鑑</a>
+        <a href="#sec-software" class="hover:text-blue-600 transition-colors">建模軟體</a>
+        <a href="#sec-ai3d" class="hover:text-blue-600 transition-colors">Blender·CAD·AI</a>
+        <a href="#sec-pipeline" class="hover:text-blue-600 transition-colors">CNC / 列印流程</a>
+        <a href="#sec-advisor" class="hover:text-blue-600 transition-colors">決策與 G-code</a>
+      </nav>
+      <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="開啟選單">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-2 text-sm font-medium text-slate-700">
+      <a href="#sec-overview" class="block py-1 hover:text-blue-600">1. 閱讀導覽與核心比喻</a>
+      <a href="#sec-geometry" class="block py-1 hover:text-blue-600">2. 互動幾何原理體驗</a>
+      <a href="#sec-formats" class="block py-1 hover:text-blue-600">3. 18 種 3D 格式圖鑑</a>
+      <a href="#sec-software" class="block py-1 hover:text-blue-600">4. 建模軟體陣營對照</a>
+      <a href="#sec-ai3d" class="block py-1 hover:text-blue-600">5. Blender・FreeCAD・Three.js 與 AI 實戰</a>
+      <a href="#sec-pipeline" class="block py-1 hover:text-blue-600">5. 從檔案到實品製造流程</a>
+      <a href="#sec-advisor" class="block py-1 hover:text-blue-600">6. 格式決策器與 G-code 對照</a>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-12">
+
+    <!-- Section 1: Top Reading Guide -->
+    <section id="sec-overview" class="space-y-6">
+      <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 text-white rounded-2xl p-6 sm:p-8 shadow-lg">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-medium mb-4">
+          <span>一句話說明</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight mb-3">
+          3D 檔案格式、建模軟體與實品製造（CNC / 3D 列印）完全指南
+        </h1>
+        <p class="text-slate-200 text-base sm:text-lg leading-relaxed max-w-4xl">
+          3D 格式本質上分為兩大陣營：<strong class="text-blue-300">「用數學公式定義精準弧度的 CAD 曲面（如 STEP）」</strong>給 CNC 加工與開模使用；<strong class="text-emerald-300">「用三角形拼湊外型的 Mesh 網格（如 STL、GLB）」</strong>給 3D 列印、網頁與遊戲使用。兩者都必須透過「切片或 CAM 軟體」轉成機台指令 <strong class="text-amber-300">G-code</strong>，才能變成實品。
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div class="bg-white/10 backdrop-blur rounded-xl p-4 border border-white/10">
+            <div class="text-xs font-semibold text-blue-300 mb-1">生活化比喻</div>
+            <div class="font-semibold text-sm mb-1">向量圖 vs. 馬賽克拼圖</div>
+            <p class="text-xs text-slate-300 leading-relaxed">STEP 像向量圖，放大一萬倍依然絕對平滑；STL/GLB 像馬賽克，靠小三角形逼近圓弧。</p>
+          </div>
+          <div class="bg-white/10 backdrop-blur rounded-xl p-4 border border-white/10">
+            <div class="text-xs font-semibold text-emerald-300 mb-1">CAD 可轉 Mesh</div>
+            <div class="font-semibold text-sm mb-1">降維容易，升維極難</div>
+            <p class="text-xs text-slate-300 leading-relaxed">SolidWorks 畫的 STEP 可輕鬆匯出 STL/GLB；但網路下載的 GLB 極難逆向變回精準 STEP。</p>
+          </div>
+          <div class="bg-white/10 backdrop-blur rounded-xl p-4 border border-white/10">
+            <div class="text-xs font-semibold text-amber-300 mb-1">加工關鍵格式</div>
+            <div class="font-semibold text-sm mb-1">CNC 要 STEP，列印用 3MF</div>
+            <p class="text-xs text-slate-300 leading-relaxed">CNC 加工廠需要數學圓心與公差；3D 列印用 3MF 可比傳統 STL 多存顏色與單位。</p>
+          </div>
+          <div class="bg-white/10 backdrop-blur rounded-xl p-4 border border-white/10">
+            <div class="text-xs font-semibold text-purple-300 mb-1">機台的語言</div>
+            <div class="font-semibold text-sm mb-1">G-code 才是動作劇本</div>
+            <p class="text-xs text-slate-300 leading-relaxed">機台看不懂 3D 外觀，只認得 G-code 裡的座標移動、主軸轉速與噴頭溫度指令。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Three.js Geometry Lab -->
+    <section id="sec-geometry" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">互動實驗室 · 眼見為憑</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">為什麼「參數曲面 (STEP)」和「三角網格 (STL / GLB)」差這麼多？</h2>
+          <p class="text-sm text-slate-600 mt-1">拖曳左側 3D 球體旋轉觀察，並調整下方「網格細分度」與「著色模式」，體驗低面數網格與平滑曲面的差異。</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-preset="low-stl" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors">模擬粗糙 STL</button>
+          <button type="button" data-preset="glb-smooth" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors">模擬網頁 GLB</button>
+          <button type="button" data-preset="cad-step" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors">模擬 CAD 精準曲面</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-7 relative bg-slate-900 rounded-xl overflow-hidden min-h-[320px] h-80 sm:h-96 border border-slate-800">
+          <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+          <div class="absolute top-3 left-3 bg-slate-950/75 backdrop-blur text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-white/10 pointer-events-none">
+            拖曳旋轉視角 · 觀察邊緣弧度折角
+          </div>
+          <div id="canvas-badge" class="absolute bottom-3 right-3 bg-blue-600/90 text-white text-xs font-semibold px-3 py-1.5 rounded-lg pointer-events-none">
+            當前模擬：高解析曲面
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col justify-between bg-slate-50 rounded-xl p-5 border border-slate-200 space-y-5">
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-sm font-semibold text-slate-800 mb-1.5">
+                <label for="seg-slider">網格細分度（Segments）</label>
+                <span id="seg-val" class="text-blue-600 code-font">32</span>
+              </div>
+              <input id="seg-slider" type="range" min="6" max="48" step="2" value="32" class="w-full accent-blue-600 cursor-pointer" />
+              <div class="flex justify-between text-xs text-slate-500 mt-1">
+                <span>6 (極低面數折角)</span>
+                <span>48 (極細密網格)</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <label class="flex items-center gap-2.5 p-3 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-blue-400">
+                <input id="wireframe-toggle" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-sm font-medium text-slate-700">顯示三角線框</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-3 bg-white rounded-lg border border-slate-200 cursor-pointer hover:border-blue-400">
+                <input id="flat-toggle" type="checkbox" class="w-4 h-4 accent-blue-600 rounded" />
+                <span class="text-sm font-medium text-slate-700">Flat 硬邊折角</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl p-4 border border-slate-200 space-y-2.5">
+            <div class="grid grid-cols-2 gap-3 text-center">
+              <div class="p-2.5 rounded-lg bg-slate-50">
+                <div class="text-xs text-slate-500">三角形總面數</div>
+                <div id="tri-count" class="text-lg font-bold text-slate-900 code-font">1,984</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50">
+                <div class="text-xs text-slate-500">模擬 Binary STL 大小</div>
+                <div id="stl-size" class="text-lg font-bold text-blue-600 code-font">~99 KB</div>
+              </div>
+            </div>
+            <p id="geo-insight" class="text-xs text-slate-600 leading-relaxed pt-1">
+              面數適中時外觀已相當平滑，但若開啟線框仍可看到背後是由三角形組成。這就是為什麼放大 STL 或 GLB 邊緣時會有「切面」；而真正的 STEP 是數學方程式 x² + y² + z² = r²，不存在三角形。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: 18 3D Formats Explorer -->
+    <section id="sec-formats" class="space-y-6">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">完整圖鑑 · 共 18 種格式</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">各種 3D 檔案格式百科與用途解析</h2>
+          <p class="text-sm text-slate-600 mt-1">點擊任意格式卡片，即可查看它的幾何原理、建立軟體、生活化比喻與實品加工適用度。</p>
+        </div>
+        <div class="relative w-full md:w-64">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="format-search" type="text" placeholder="搜尋格式（如 USDZ, DXF, PLY）" class="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+      </div>
+
+      <!-- Category Filter Tabs -->
+      <div id="cat-filters" class="flex flex-wrap gap-2">
+        <button type="button" data-cat="all" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-slate-900 text-white transition-colors">全部格式 (18)</button>
+        <button type="button" data-cat="cad" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors">工業製造 CAD (5)</button>
+        <button type="button" data-cat="print" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors">3D 列印積層 (3)</button>
+        <button type="button" data-cat="web" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors">網頁 / AR / 展示 (3)</button>
+        <button type="button" data-cat="game" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors">遊戲 / 動畫 / 掃描 (4)</button>
+        <button type="button" data-cat="cam" class="cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors">2.5D / 原生 / 機台指令 (3)</button>
+      </div>
+
+      <!-- Active Format Detail Drawer -->
+      <div id="format-detail" class="bg-white rounded-2xl border-2 border-blue-500/30 shadow-md p-6 transition-all">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Formats Grid -->
+      <div id="formats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Section 4: Modeling Software Comparison -->
+    <section id="sec-software" class="space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">建立工具</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">這些 3D 格式是用什麼軟體做出來的？</h2>
+        <p class="text-sm text-slate-600 mt-1">軟體選錯會事倍功半：要做「能鎖螺絲的機構零件」請選左側 CAD；要做「公仔、場景或網頁動畫」請選右側 Mesh。</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- CAD Side -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-xs font-bold">參數化 CAD / NURBS</span>
+              <h3 class="text-lg font-bold text-slate-900 mt-1">工業設計與機械工程軟體</h3>
+            </div>
+            <i data-lucide="compass" class="w-7 h-7 text-blue-600"></i>
+          </div>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            透過草圖尺寸約束、拉伸、倒角與布林運算建立實體，隨時可回頭修改某個孔的直徑（特徵樹）。主要匯出 <strong>STEP、IGES、STL、3MF</strong>。
+          </p>
+          <ul class="space-y-2.5 text-sm">
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">Fusion 360 <span class="text-xs font-normal text-blue-600 ml-1">個人創客 / 新創首選</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">雲端整合 CAD 建模 + CAM CNC 刀路 + 3D 列印匯出，個人非商業用途有免費授權。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">SolidWorks / Creo / Inventor <span class="text-xs font-normal text-slate-500 ml-1">業界標準</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">台灣製造業、模具廠與機械工程師主力，處理大型裝配體、鈑金折彎與公差分析最強。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">Rhino 3D (犀牛) <span class="text-xs font-normal text-slate-500 ml-1">工業造型 / 曲面專家</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">擅長流線型自由曲面（如滑鼠外殼、汽車、珠寶），搭配 Grasshopper 可做參數化幾何。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">Onshape / Tinkercad <span class="text-xs font-normal text-emerald-600 ml-1">免安裝純網頁版</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">打開瀏覽器就能畫，Onshape 適合機構團隊協作，Tinkercad 適合入門 3D 列印積木拼裝。</div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Mesh Side -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-bold">多邊形網格 / 數位雕刻</span>
+              <h3 class="text-lg font-bold text-slate-900 mt-1">藝術雕刻、遊戲與網頁軟體</h3>
+            </div>
+            <i data-lucide="box" class="w-7 h-7 text-emerald-600"></i>
+          </div>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            像揉黏土或拉點線面一樣塑造外觀，支援 UV 展開、貼圖繪製、骨骼綁定與物理渲染。主要匯出 <strong>GLB、FBX、OBJ、USDZ、STL</strong>。
+          </p>
+          <ul class="space-y-2.5 text-sm">
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">Blender <span class="text-xs font-normal text-emerald-600 ml-1">開源免費全能神作</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">集建模、雕刻、貼圖、動畫與渲染於一身，直接匯出網頁用 GLB 與列印用 STL，社群資源極豐富。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">ZBrush / Nomad Sculpt <span class="text-xs font-normal text-slate-500 ml-1">數位公仔雕刻</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">能處理千萬級高面數細節（皮膚紋理、布料皺摺），GK 公仔原型師最愛，常匯出 STL 做光固化列印。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">Maya / 3ds Max / Cinema 4D <span class="text-xs font-normal text-slate-500 ml-1">影視遊戲商用</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">動畫電影、遊戲開發與建築視覺化標準工具，常用 FBX 或 USD 與 Unity / Unreal 引擎對接。</div>
+            </li>
+            <li class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-900">AI 3D 生成工具 <span class="text-xs font-normal text-purple-600 ml-1">文字/圖片直接生 3D</span></div>
+              <div class="text-xs text-slate-600 mt-0.5">如 Meshy、Tripo3D 等，輸入圖片或文字直接產生 GLB/OBJ，可再進 Blender 修面後送 3D 列印。</div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Open-Source 10 3D Software SVG Showcase (Redrawn from Screenshots) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-600">開源免費陣營 · SVG 向量重繪</span>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 mt-1">10 大 GitHub 開源 3D 建模軟體與「照用途怎麼選」</h3>
+            <p class="text-sm text-slate-600 mt-1">點擊下方 SVG 圖表中的任一軟體卡片，即可查看它的核心定位、支援輸出格式與實務建議（含 FreeCAD 與 Blender 四大能力對照）。</p>
+          </div>
+          <span class="text-xs text-slate-500 shrink-0">點擊卡片可互動切換說明</span>
+        </div>
+
+        <!-- SVG 1: Top 10 Open-Source 3D Software & Use-Case Map -->
+        <div class="overflow-x-auto pb-1">
+          <svg id="oss-svg" viewBox="0 0 860 310" class="w-full min-w-[700px] h-auto rounded-xl" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="860" height="310" rx="14" fill="#0f172a" />
+            <text x="24" y="34" font-size="16" font-weight="700" fill="#f8fafc">10 大 3D 建模開源免費軟體（依用途與 GitHub 熱度整理）</text>
+            <text x="836" y="34" text-anchor="end" font-size="11" fill="#94a3b8">點擊任一卡片查看詳細用途</text>
+
+            <!-- Row 1: Rank 10 to Rank 6 -->
+            <g class="svg-node" data-oss="goxel">
+              <rect x="24" y="52" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="36" y="73" font-size="11" fill="#94a3b8">第 10 名 · 像素場景</text>
+              <text x="36" y="98" font-size="16" font-weight="700" fill="#fbbf24">體素建模</text>
+              <text x="36" y="118" font-size="12" font-weight="600" fill="#e2e8f0">Goxel</text>
+              <text x="36" y="142" font-size="11" fill="#94a3b8">★ 3,232</text>
+            </g>
+
+            <g class="svg-node" data-oss="dust3d">
+              <rect x="189" y="52" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="201" y="73" font-size="11" fill="#94a3b8">第 9 名 · 卡通遊戲角色</text>
+              <text x="201" y="98" font-size="16" font-weight="700" fill="#fbbf24">快速做角色</text>
+              <text x="201" y="118" font-size="12" font-weight="600" fill="#e2e8f0">Dust3D</text>
+              <text x="201" y="142" font-size="11" fill="#94a3b8">★ 3,621</text>
+            </g>
+
+            <g class="svg-node" data-oss="solvespace">
+              <rect x="354" y="52" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="366" y="73" font-size="11" fill="#94a3b8">第 8 名 · 簡單零件</text>
+              <text x="366" y="98" font-size="16" font-weight="700" fill="#fbbf24">輕量 CAD</text>
+              <text x="366" y="118" font-size="12" font-weight="600" fill="#e2e8f0">SolveSpace</text>
+              <text x="366" y="142" font-size="11" fill="#94a3b8">★ 4,240</text>
+            </g>
+
+            <g class="svg-node" data-oss="cadam">
+              <rect x="519" y="52" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="531" y="73" font-size="11" fill="#94a3b8">第 7 名 · 讓 AI 打草稿</text>
+              <text x="531" y="98" font-size="16" font-weight="700" fill="#fbbf24">AI 生成零件</text>
+              <text x="531" y="118" font-size="12" font-weight="600" fill="#e2e8f0">CADAM</text>
+              <text x="531" y="142" font-size="11" fill="#94a3b8">★ 5,405</text>
+            </g>
+
+            <g class="svg-node" data-oss="meshlab">
+              <rect x="684" y="52" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="696" y="73" font-size="11" fill="#94a3b8">第 6 名 · 修掃描模型</text>
+              <text x="696" y="98" font-size="16" font-weight="700" fill="#fbbf24">修補網格</text>
+              <text x="696" y="118" font-size="12" font-weight="600" fill="#e2e8f0">MeshLab</text>
+              <text x="696" y="142" font-size="11" fill="#94a3b8">★ 5,906</text>
+            </g>
+
+            <!-- Row 2: Rank 5 to Rank 1 -->
+            <g class="svg-node" data-oss="blockbench">
+              <rect x="24" y="176" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="36" y="197" font-size="11" fill="#94a3b8">第 5 名 · 方塊風模型</text>
+              <text x="36" y="222" font-size="16" font-weight="700" fill="#fbbf24">方塊風模型</text>
+              <text x="36" y="242" font-size="12" font-weight="600" fill="#e2e8f0">Blockbench</text>
+              <text x="36" y="266" font-size="11" fill="#94a3b8">★ 6,176</text>
+            </g>
+
+            <g class="svg-node" data-oss="materialmaker">
+              <rect x="189" y="176" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="201" y="197" font-size="11" fill="#94a3b8">第 4 名 · 做材質貼圖</text>
+              <text x="201" y="222" font-size="16" font-weight="700" fill="#fbbf24">做 PBR 材質</text>
+              <text x="201" y="242" font-size="12" font-weight="600" fill="#e2e8f0">Material Maker</text>
+              <text x="201" y="266" font-size="11" fill="#94a3b8">★ 6,236</text>
+            </g>
+
+            <g class="svg-node" data-oss="openscad">
+              <rect x="354" y="176" width="152" height="106" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+              <text x="366" y="197" font-size="11" fill="#94a3b8">第 3 名 · 3D 列印零件</text>
+              <text x="366" y="222" font-size="16" font-weight="700" fill="#fbbf24">寫程式建模</text>
+              <text x="366" y="242" font-size="12" font-weight="600" fill="#e2e8f0">OpenSCAD</text>
+              <text x="366" y="266" font-size="11" fill="#94a3b8">★ 10,617</text>
+            </g>
+
+            <g class="svg-node" data-oss="blender">
+              <rect x="519" y="176" width="152" height="106" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="531" y="197" font-size="11" fill="#7dd3fc">第 2 名 · 動畫 / 算圖</text>
+              <text x="531" y="222" font-size="16" font-weight="700" fill="#fbbf24">全能 3D</text>
+              <text x="531" y="242" font-size="12" font-weight="600" fill="#e2e8f0">Blender</text>
+              <text x="531" y="266" font-size="11" fill="#94a3b8">★ 21,761</text>
+            </g>
+
+            <g class="svg-node active" data-oss="freecad">
+              <rect x="684" y="176" width="152" height="106" rx="10" fill="#1e293b" stroke="#3b82f6" stroke-width="2" />
+              <text x="696" y="197" font-size="11" fill="#93c5fd">第 1 名 · 機構 / 工程圖</text>
+              <text x="696" y="222" font-size="16" font-weight="700" fill="#fbbf24">機構設計</text>
+              <text x="696" y="242" font-size="12" font-weight="600" fill="#e2e8f0">FreeCAD</text>
+              <text x="696" y="266" font-size="11" fill="#94a3b8">★ 35,253</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Interactive Detail Box for Selected OSS Tool -->
+        <div id="oss-detail" class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- SVG 2: FreeCAD vs Blender 4-Point Capabilities (Redrawn cleanly from video slides) -->
+        <div class="overflow-x-auto pb-1">
+          <svg viewBox="0 0 860 250" class="w-full min-w-[700px] h-auto rounded-xl" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0" y="0" width="860" height="250" rx="14" fill="#0f172a" />
+
+            <!-- Left Panel: FreeCAD -->
+            <rect x="18" y="18" width="404" height="214" rx="12" fill="#1e293b" stroke="#334155" />
+            <text x="36" y="46" font-size="15" font-weight="700" fill="#fbbf24">FreeCAD 能幫你做什麼（機構與 CAD 首選）</text>
+
+            <circle cx="50" cy="80" r="13" fill="#f59e0b" />
+            <text x="50" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">01</text>
+            <text x="74" y="84" font-size="13" fill="#f1f5f9">先畫草圖標尺寸，再拉成立體零件</text>
+            <line x1="36" y1="101" x2="404" y2="101" stroke="#334155" stroke-width="1" />
+
+            <circle cx="50" cy="120" r="13" fill="#f59e0b" />
+            <text x="50" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">02</text>
+            <text x="74" y="124" font-size="13" fill="#f1f5f9">參數驅動：改一個尺寸，整個零件自動更新</text>
+            <line x1="36" y1="141" x2="404" y2="141" stroke="#334155" stroke-width="1" />
+
+            <circle cx="50" cy="160" r="13" fill="#f59e0b" />
+            <text x="50" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">03</text>
+            <text x="74" y="164" font-size="13" fill="#f1f5f9">支援零件設計、多件組裝與 2D 工程圖</text>
+            <line x1="36" y1="181" x2="404" y2="181" stroke="#334155" stroke-width="1" />
+
+            <circle cx="50" cy="200" r="13" fill="#f59e0b" />
+            <text x="50" y="204" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">04</text>
+            <text x="74" y="204" font-size="13" fill="#f1f5f9">直接匯出 STL 去 3D 列印、STEP 給 CNC 工廠</text>
+
+            <!-- Right Panel: Blender -->
+            <rect x="438" y="18" width="404" height="214" rx="12" fill="#1e293b" stroke="#334155" />
+            <text x="456" y="46" font-size="15" font-weight="700" fill="#fbbf24">Blender 能幫你做什麼（視覺與網頁 3D 首選）</text>
+
+            <circle cx="470" cy="80" r="13" fill="#f59e0b" />
+            <text x="470" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">01</text>
+            <text x="494" y="84" font-size="13" fill="#f1f5f9">完全免費開源，電影與遊戲公司也在用</text>
+            <line x1="456" y1="101" x2="824" y2="101" stroke="#334155" stroke-width="1" />
+
+            <circle cx="470" cy="120" r="13" fill="#f59e0b" />
+            <text x="470" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">02</text>
+            <text x="494" y="124" font-size="13" fill="#f1f5f9">整合建模、數位雕刻、PBR 材質、動畫與算圖</text>
+            <line x1="456" y1="141" x2="824" y2="141" stroke="#334155" stroke-width="1" />
+
+            <circle cx="470" cy="160" r="13" fill="#f59e0b" />
+            <text x="470" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">03</text>
+            <text x="494" y="164" font-size="13" fill="#f1f5f9">內建影片剪輯與合成特效，一條龍輸出</text>
+            <line x1="456" y1="181" x2="824" y2="181" stroke="#334155" stroke-width="1" />
+
+            <circle cx="470" cy="200" r="13" fill="#f59e0b" />
+            <text x="470" y="204" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">04</text>
+            <text x="494" y="204" font-size="13" fill="#f1f5f9">外掛與教學資源最多，可直接匯出 GLB / STL</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4b: Deep Dive into Blender, FreeCAD, Three.js & AI -->
+    <section id="sec-ai3d" class="space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-purple-600">三大核心工具 × AI 賦能</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">Blender、FreeCAD（與 Free3D）、Three.js 深度解析與 AI 結合實戰</h2>
+        <p class="text-sm text-slate-600 mt-1">這三個工具剛好串起「視覺藝術創作 → 精準工程設計 → 網頁即時互動」完整鏈條；搭配現在的 AI 工具，更能用自然語言直接驅動建模與網頁渲染。</p>
+      </div>
+
+      <!-- 3-Tool Deep-Dive Stacked Sections (Each with its own AI Integration Block) -->
+      <div class="space-y-8">
+
+        <!-- 1. Blender Deep Dive + Blender x AI -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-md bg-orange-100 text-orange-800 text-xs font-bold">藝術・動畫・視覺渲染・3D 列印修模</span>
+                <span class="text-xs code-font text-slate-500">Mesh / Sculpt / Nodes</span>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-bold text-slate-900">Blender 深度解析：開源界的好萊塢級 3D 工作站</h3>
+            </div>
+            <div class="text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shrink-0">
+              <strong>主要輸出：</strong><span class="code-font text-orange-700 font-semibold">GLB, FBX, OBJ, STL, 3MF, USD</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-5 space-y-3">
+              <svg viewBox="0 0 360 175" class="w-full h-auto rounded-xl border border-slate-800" xmlns="http://www.w3.org/2000/svg">
+                <rect x="0" y="0" width="360" height="175" fill="#1e293b" />
+                <rect x="8" y="8" width="232" height="122" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="16" y="24" font-size="10" font-weight="700" fill="#fb923c">3D Viewport（建模 / 雕刻 / Cycles 預覽）</text>
+                <polygon points="124,42 162,62 162,96 124,110 86,96 86,62" fill="#f97316" fill-opacity="0.25" stroke="#fb923c" stroke-width="1.5" />
+                <line x1="124" y1="42" x2="124" y2="110" stroke="#fb923c" stroke-width="1" />
+                <line x1="86" y1="62" x2="124" y2="78" stroke="#fb923c" stroke-width="1" />
+                <line x1="162" y1="62" x2="124" y2="78" stroke="#fb923c" stroke-width="1" />
+                <text x="16" y="122" font-size="8" fill="#94a3b8">Modifiers: Mirror → Subsurf → Bevel → Decimate</text>
+
+                <rect x="246" y="8" width="106" height="56" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="254" y="24" font-size="9" font-weight="700" fill="#94a3b8">Outliner 物件樹</text>
+                <text x="254" y="38" font-size="8" fill="#cbd5e1">├ Mesh / Armature</text>
+                <text x="254" y="51" font-size="8" fill="#cbd5e1">└ Camera / Sun</text>
+
+                <rect x="246" y="70" width="106" height="60" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="254" y="86" font-size="9" font-weight="700" fill="#34d399">Shader / Geo Nodes</text>
+                <text x="254" y="100" font-size="8" fill="#cbd5e1">Principled BSDF</text>
+                <text x="254" y="114" font-size="8" fill="#94a3b8">程序化幾何節點</text>
+
+                <rect x="8" y="136" width="344" height="30" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="16" y="150" font-size="9" fill="#e2e8f0">Timeline 動畫軸 + Scripting 分頁（內建 Python bpy API）</text>
+                <text x="16" y="161" font-size="8" fill="#94a3b8">支援 3D-Print Toolbox 外掛：一鍵檢查非水密破面與壁厚</text>
+              </svg>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                <strong>學習心法：</strong>Blender 的強大在於「非破壞性修改器堆疊（Modifiers）」與「節點系統」，不用破壞原始網格就能隨時調整倒角、對稱或減面比例。
+              </p>
+            </div>
+
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">1. 修改器堆疊（Modifiers）</div>
+                <p class="text-slate-600 leading-relaxed">像 Photoshop 圖層一樣疊加 <strong>Mirror（鏡像）</strong>、<strong>Subdivision（細分平滑）</strong>、<strong>Boolean（挖孔聯集）</strong> 與 <strong>Decimate（減面優化）</strong>，隨時可開啟或關閉。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">2. 數位雕刻（Sculpt Mode）</div>
+                <p class="text-slate-600 leading-relaxed">支援感壓繪圖板像捏黏土一樣刻出皺紋、布料褶皺與公仔造型，搭配 <strong>Voxel Remesh</strong> 重建均勻網格，防止破面。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">3. PBR 材質與雙算圖引擎</div>
+                <p class="text-slate-600 leading-relaxed"><strong>Eevee</strong> 提供遊戲級即時預覽；<strong>Cycles</strong> 提供物理級光線追蹤。透過 <strong>Principled BSDF</strong> 節點調整金屬度、粗糙度與法線貼圖。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">4. 幾何節點與 3D 列印工具</div>
+                <p class="text-slate-600 leading-relaxed"><strong>Geometry Nodes</strong> 能用程式邏輯自動鋪設大量重複零件；內建 <strong>3D-Print Toolbox</strong> 外掛可檢查 Non-Manifold 破面並自動補洞。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Blender's Own AI Integration Block -->
+          <div class="rounded-xl bg-orange-50/70 border border-orange-200 p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-orange-600 text-white text-[11px] font-bold">Blender × AI 結合實戰</span>
+              <h4 class="text-sm sm:text-base font-bold text-slate-900">AI 如何大幅加速 Blender 工作流？</h4>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="bg-white p-3.5 rounded-lg border border-orange-100 space-y-1">
+                <div class="font-bold text-orange-800">① Blender MCP（AI 直接遙控）</div>
+                <p class="text-slate-600 leading-relaxed">透過開源 <strong>Blender MCP</strong> 連接 Claude 或 Cursor，直接用中文下令「建立一個帶磨砂玻璃材質的杯子並打三點光」，AI 自動執行 <code class="code-font">bpy</code> 腳本完成建模。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-orange-100 space-y-1">
+                <div class="font-bold text-orange-800">② 圖生 3D 後進 Blender 修模</div>
+                <p class="text-slate-600 leading-relaxed">先用 <strong>Tripo3D / Meshy / Rodin</strong> 從草圖生出 <code class="code-font">.glb</code>，再進 Blender 做 <strong>Remesh 重拓樸</strong>、減面與貼圖烘焙，即可順利送 3D 列印或放上網頁。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-orange-100 space-y-1">
+                <div class="font-bold text-orange-800">③ AI 貼圖生成與算圖降噪</div>
+                <p class="text-slate-600 leading-relaxed">用 AI 生成無縫 PBR 材質貼圖接進 Shader 節點，並在 Cycles 渲染時開啟 <strong>OpenImageDenoise AI 降噪</strong>，算圖速度直接快 3~5 倍。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. FreeCAD Deep Dive + FreeCAD x AI -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-md bg-blue-100 text-blue-800 text-xs font-bold">機構設計・工程圖・CNC 加工</span>
+                <span class="text-xs code-font text-slate-500">Parametric CAD / B-Rep</span>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-bold text-slate-900">FreeCAD 深度解析：零授權費的工業級參數化 CAD</h3>
+            </div>
+            <div class="text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shrink-0">
+              <strong>主要輸出：</strong><span class="code-font text-blue-700 font-semibold">STEP, IGES, STL, 3MF, DXF</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-5 space-y-3">
+              <svg viewBox="0 0 360 175" class="w-full h-auto rounded-xl border border-slate-800" xmlns="http://www.w3.org/2000/svg">
+                <rect x="0" y="0" width="360" height="175" fill="#1e293b" />
+                <rect x="8" y="8" width="114" height="122" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="16" y="24" font-size="9" font-weight="700" fill="#60a5fa">Combo View 特徵樹</text>
+                <text x="16" y="42" font-size="8" fill="#fbbf24">Spreadsheet (參數表)</text>
+                <text x="16" y="57" font-size="8" fill="#cbd5e1">├ Sketch (草圖約束)</text>
+                <text x="16" y="72" font-size="8" fill="#cbd5e1">├ Pad (拉伸 12mm)</text>
+                <text x="16" y="87" font-size="8" fill="#cbd5e1">├ Pocket (M4 沉頭孔)</text>
+                <text x="16" y="102" font-size="8" fill="#34d399">├ TechDraw (2D 工程圖)</text>
+                <text x="16" y="117" font-size="8" fill="#38bdf8">└ CAM (CNC 刀路)</text>
+
+                <rect x="128" y="8" width="224" height="122" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="136" y="24" font-size="10" font-weight="700" fill="#93c5fd">OpenCASCADE 精準實體核心</text>
+                <rect x="160" y="42" width="160" height="58" rx="10" fill="none" stroke="#38bdf8" stroke-width="2" />
+                <circle cx="188" cy="71" r="10" fill="none" stroke="#fbbf24" stroke-width="1.5" />
+                <circle cx="292" cy="71" r="10" fill="none" stroke="#fbbf24" stroke-width="1.5" />
+                <line x1="188" y1="112" x2="292" y2="112" stroke="#94a3b8" stroke-width="1" />
+                <text x="240" y="122" text-anchor="middle" font-size="8" fill="#94a3b8">孔距 = Spreadsheet.L - 20mm</text>
+
+                <rect x="8" y="136" width="344" height="30" rx="6" fill="#0f172a" stroke="#334155" />
+                <text x="16" y="150" font-size="9" fill="#e2e8f0">內建 Python Console：每一個滑鼠操作都有對應 Python 程式碼</text>
+                <text x="16" y="161" font-size="8" fill="#94a3b8">註：Free3D.com 則是免費現成網格模型下載網站，與 FreeCAD 不同</text>
+              </svg>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                <strong>FreeCAD vs. Free3D 小提醒：</strong>工程畫圖軟體叫 <strong>FreeCAD</strong>（可出 STEP 送 CNC）；而 <strong>Free3D.com</strong> 是免費 3D 素材下載站（提供 OBJ/FBX/STL 現成模型）。
+              </p>
+            </div>
+
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">1. 工作台（Workbenches）模組化</div>
+                <p class="text-slate-600 leading-relaxed">依任務切換專屬工具箱：<strong>Sketcher</strong>（幾何約束）、<strong>Part Design</strong>（長料/挖孔）、<strong>Assembly</strong>（多零件組裝配合）與 <strong>SheetMetal</strong>（鈑金折彎展開）。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">2. Spreadsheet 參數驅動表</div>
+                <p class="text-slate-600 leading-relaxed">像 Excel 一樣把「板厚、螺絲孔徑、總長」寫成變數表。只要改一個數字，整組零件與工程圖尺寸瞬間同步自動重算。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">3. TechDraw 2D 工程圖與公差</div>
+                <p class="text-slate-600 leading-relaxed">直接從 3D 模型投影出標準三視圖、剖面圖，標註中心線、螺牙與尺寸公差並匯出 PDF/DXF，讓 CNC 師傅一看就能加工。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">4. 內建 CAM 工作台（Path）</div>
+                <p class="text-slate-600 leading-relaxed">不需額外買 CAM 軟體，FreeCAD 內建的 CAM 模組就能設定刀具直徑、開粗/精修刀路並匯出 CNC 機台用的 <code class="code-font">.nc</code> G-code。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FreeCAD's Own AI Integration Block -->
+          <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold">FreeCAD × AI 結合實戰</span>
+              <h4 class="text-sm sm:text-base font-bold text-slate-900">AI 如何幫助機械與機構設計？</h4>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="bg-white p-3.5 rounded-lg border border-blue-100 space-y-1">
+                <div class="font-bold text-blue-800">① AI 寫 FreeCAD Python 腳本</div>
+                <p class="text-slate-600 leading-relaxed">FreeCAD 所有操作都對應 Python API。讓 LLM 寫出「建立 80×50mm 底座並挖四個 M4 沉頭孔」的腳本，貼進 Python Console 立即生成可匯出 STEP 的實體。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-blue-100 space-y-1">
+                <div class="font-bold text-blue-800">② AI 生成草稿再精修（CADAM）</div>
+                <p class="text-slate-600 leading-relaxed">使用 <strong>CADAM</strong> 或 Text-to-CAD 工具用對話快速產生支架或外殼初稿，再匯入 FreeCAD 用參數約束調整精確公差。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-blue-100 space-y-1">
+                <div class="font-bold text-blue-800">③ AI 檢查可製造性（DFM）</div>
+                <p class="text-slate-600 leading-relaxed">將設計截圖與尺寸交給多模態 AI，協助檢查 CNC 加工死角（如過深窄槽、未留刀具 R 角的內直角）與 3D 列印懸空支撐風險。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Three.js Deep Dive + Three.js x AI -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold">網頁互動 3D・產品展示・智慧工廠數位孿生</span>
+                <span class="text-xs code-font text-slate-500">WebGL / WebGPU / JS</span>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-bold text-slate-900">Three.js 深度解析：讓 3D 模型在瀏覽器即時互動</h3>
+            </div>
+            <div class="text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shrink-0">
+              <strong>主要載入：</strong><span class="code-font text-emerald-700 font-semibold">GLB / glTF (+ Draco), OBJ, STL</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-5 space-y-3">
+              <svg viewBox="0 0 360 175" class="w-full h-auto rounded-xl border border-slate-800" xmlns="http://www.w3.org/2000/svg">
+                <rect x="0" y="0" width="360" height="175" fill="#1e293b" />
+                <rect x="12" y="14" width="102" height="48" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.5" />
+                <text x="63" y="34" text-anchor="middle" font-size="10" font-weight="700" fill="#6ee7b7">Scene 場景</text>
+                <text x="63" y="49" text-anchor="middle" font-size="8" fill="#cbd5e1">GLB + 環境光 + 霧效</text>
+
+                <rect x="129" y="14" width="102" height="48" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="180" y="34" text-anchor="middle" font-size="10" font-weight="700" fill="#7dd3fc">Camera 相機</text>
+                <text x="180" y="49" text-anchor="middle" font-size="8" fill="#cbd5e1">OrbitControls 視角</text>
+
+                <rect x="246" y="14" width="102" height="48" rx="8" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5" />
+                <text x="297" y="34" text-anchor="middle" font-size="10" font-weight="700" fill="#c4b5fd">Renderer</text>
+                <text x="297" y="49" text-anchor="middle" font-size="8" fill="#cbd5e1">WebGL / GPU 繪製</text>
+
+                <rect x="12" y="76" width="336" height="86" rx="8" fill="#0f172a" stroke="#334155" />
+                <text x="22" y="96" font-size="10" font-weight="700" fill="#f8fafc">進階互動與效能機制</text>
+                <text x="22" y="114" font-size="8.5" fill="#cbd5e1">• GLTFLoader + DRACOLoader：壓縮 70% 體積，網頁秒開</text>
+                <text x="22" y="130" font-size="8.5" fill="#cbd5e1">• Raycaster 射線偵測：滑鼠點擊 3D 零件觸發說明面板</text>
+                <text x="22" y="146" font-size="8.5" fill="#34d399">• InstancedMesh + CSS2D：萬件渲染不卡頓、浮動數據標籤</text>
+              </svg>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                <strong>分工定位：</strong>Blender 是「造車廠」，Three.js 是「展間與監控大螢幕」。實務上會先在 Blender 做好 GLB，再交給 Three.js 在瀏覽器呈現。
+              </p>
+            </div>
+
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">1. GLTFLoader + Draco 壓縮</div>
+                <p class="text-slate-600 leading-relaxed">透過 <code class="code-font">GLTFLoader</code> 載入 Blender 匯出的 <code class="code-font">.glb</code>，搭配 <strong>Draco</strong> 解壓縮技術可縮小檔案體積 60%~80%，手機瀏覽器也能流暢載入。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">2. Raycaster 點擊互動與爆炸圖</div>
+                <p class="text-slate-600 leading-relaxed">利用 <strong>Raycaster</strong> 計算滑鼠射線點擊到哪一個子零件，即可做「點擊看規格」、「產品結構爆炸拆解動畫」或「即時切換外殼烤漆顏色」。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">3. CSS2DRenderer 浮動標籤</div>
+                <p class="text-slate-600 leading-relaxed">把 HTML 按鈕或即時溫度/振動數值卡片精準釘在 3D 設備上方，跟著模型一起旋轉移動，非常適合設備監控面板。</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-bold text-slate-900">4. InstancedMesh 萬件高效渲染</div>
+                <p class="text-slate-600 leading-relaxed">工廠場景若有上千顆螺絲或數百台機台，用 <strong>InstancedMesh</strong> 只需一次 GPU Draw Call 就能全部畫出，維持 60 FPS 不卡頓。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Three.js's Own AI Integration Block -->
+          <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold">Three.js × AI 結合實戰</span>
+              <h4 class="text-sm sm:text-base font-bold text-slate-900">AI 如何賦能 Three.js 互動網頁？</h4>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="bg-white p-3.5 rounded-lg border border-emerald-100 space-y-1">
+                <div class="font-bold text-emerald-800">① AI Vibe Coding 秒建 3D 展間</div>
+                <p class="text-slate-600 leading-relaxed">用自然語言請 AI 寫出完整單檔 HTML + Three.js 程式碼（如本頁第 2 區的互動球體實驗室），快速完成鏡頭運鏡、燈光與 UI 滑桿連動。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-emerald-100 space-y-1">
+                <div class="font-bold text-emerald-800">② AI 異常偵測 × 3D 數位孿生</div>
+                <p class="text-slate-600 leading-relaxed">後端 ML 模型（如振動/聲音異常偵測 API）回傳告警時，Three.js 畫面中的對應機台零件立刻變紅閃爍、鏡頭自動拉近並彈出診斷數據。</p>
+              </div>
+              <div class="bg-white p-3.5 rounded-lg border border-emerald-100 space-y-1">
+                <div class="font-bold text-emerald-800">③ AI 撰寫自訂 GLSL Shader 特效</div>
+                <p class="text-slate-600 leading-relaxed">對數學向量不熟也沒關係，可直接請 AI 撰寫 GLSL Vertex/Fragment Shader，實現全息掃描線、熱力圖著色或流體波紋特效。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- AI + 3D Interactive Workflow & Prompt/Code Explorer -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-purple-600">AI × 3D 實戰工作流 · 點擊模式切換範例</span>
+          <h3 class="text-lg sm:text-xl font-bold text-slate-900 mt-1">現在 AI 如何結合 Blender、FreeCAD 與 Three.js？</h3>
+          <p class="text-sm text-slate-600 mt-1">點擊下方四種 AI 結合模式，立即查看工作流程與實際可用的 Prompt／腳本範例。</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="ai-mode-btns">
+          <button type="button" data-aimode="gen3d" class="ai-mode-btn p-3.5 rounded-xl border-2 border-purple-600 bg-purple-50 text-left transition-all">
+            <div class="text-xs font-bold text-purple-700">1. 圖 / 文直接生 3D</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">Tripo3D / Meshy → Blender</div>
+          </button>
+          <button type="button" data-aimode="mcp" class="ai-mode-btn p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">2. Blender MCP 協作</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">AI 直接操作 Blender 視窗</div>
+          </button>
+          <button type="button" data-aimode="cadscript" class="ai-mode-btn p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">3. AI 寫精準 CAD 腳本</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">CADAM / FreeCAD Python</div>
+          </button>
+          <button type="button" data-aimode="threejs" class="ai-mode-btn p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">4. AI 秒寫 Three.js 網頁</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Vibe Coding 載入 GLB</div>
+          </button>
+        </div>
+
+        <div id="ai-mode-detail" class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Interactive SVG Manufacturing Pipeline -->
+    <section id="sec-pipeline" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">雙向互動流程圖 · 點擊節點看細節</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">從 3D 檔案到實體成品：三條製造路線</h2>
+        <p class="text-sm text-slate-600 mt-1">點擊圖中任一方塊，下方會即時顯示該步驟使用的軟體、檔案檢查重點與實務避坑指南。</p>
+      </div>
+
+      <div class="overflow-x-auto pb-2">
+        <svg id="pipeline-svg" viewBox="0 0 860 320" class="w-full min-w-[700px] h-auto" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+          </defs>
+
+          <!-- Lane Backgrounds -->
+          <rect x="10" y="10" width="840" height="92" rx="14" fill="#eff6ff" stroke="#dbeafe" />
+          <text x="26" y="30" font-size="11" font-weight="700" fill="#1d4ed8">路線 1：CNC 減法精密加工（金屬 / 工程塑膠）</text>
+
+          <rect x="10" y="114" width="840" height="92" rx="14" fill="#ecfdf5" stroke="#d1fae5" />
+          <text x="26" y="134" font-size="11" font-weight="700" fill="#047857">路線 2：3D 列印加法成型（原型 / 複雜幾何）</text>
+
+          <rect x="10" y="218" width="840" height="92" rx="14" fill="#fffbeb" stroke="#fef3c7" />
+          <text x="26" y="238" font-size="11" font-weight="700" fill="#b45309">路線 3：雷射 / 水刀 2.5D 平面切割（壓克力 / 鈑金 / 木板）</text>
+
+          <!-- Connectors Row 1 -->
+          <line x1="185" y1="64" x2="225" y2="64" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+          <line x1="385" y1="64" x2="425" y2="64" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+          <line x1="585" y1="64" x2="625" y2="64" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
+
+          <!-- Connectors Row 2 -->
+          <line x1="185" y1="168" x2="225" y2="168" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+          <line x1="385" y1="168" x2="425" y2="168" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+          <line x1="585" y1="168" x2="625" y2="168" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+          <!-- Cross link: CAD STEP can also export to 3D Print Mesh -->
+          <path d="M 105 92 L 105 138" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arrow-head)" />
+
+          <!-- Connectors Row 3 -->
+          <line x1="185" y1="272" x2="225" y2="272" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+          <line x1="385" y1="272" x2="425" y2="272" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+          <line x1="585" y1="272" x2="625" y2="272" stroke="#64748b" stroke-width="2" marker-end="url(#arrow-head)" />
+
+          <!-- Row 1 Nodes -->
+          <g class="svg-node active" data-stage="cnc-cad">
+            <rect x="25" y="40" width="160" height="48" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="105" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">STEP / IGES</text>
+            <text x="105" y="77" text-anchor="middle" font-size="11" fill="#475569">精準 CAD 實體檔</text>
+          </g>
+          <g class="svg-node" data-stage="cnc-cam">
+            <rect x="230" y="40" width="155" height="48" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="307" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">CAM 刀路軟體</text>
+            <text x="307" y="77" text-anchor="middle" font-size="11" fill="#475569">選刀・開粗・精修</text>
+          </g>
+          <g class="svg-node" data-stage="cnc-gcode">
+            <rect x="430" y="40" width="155" height="48" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="507" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">CNC G-code (.nc)</text>
+            <text x="507" y="77" text-anchor="middle" font-size="11" fill="#475569">主軸轉速與進給座標</text>
+          </g>
+          <g class="svg-node" data-stage="cnc-machine">
+            <rect x="630" y="40" width="205" height="48" rx="10" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.5" />
+            <text x="732" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">CNC 銑床 / 車床實品</text>
+            <text x="732" y="77" text-anchor="middle" font-size="11" fill="#dbeafe">±0.02mm 高精度金屬件</text>
+          </g>
+
+          <!-- Row 2 Nodes -->
+          <g class="svg-node" data-stage="print-mesh">
+            <rect x="25" y="144" width="160" height="48" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="105" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">STL / 3MF / OBJ</text>
+            <text x="105" y="181" text-anchor="middle" font-size="11" fill="#475569">水密閉合三角網格</text>
+          </g>
+          <g class="svg-node" data-stage="print-slicer">
+            <rect x="230" y="144" width="155" height="48" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="307" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">切片軟體 Slicer</text>
+            <text x="307" y="181" text-anchor="middle" font-size="11" fill="#475569">層高・支撐・填充率</text>
+          </g>
+          <g class="svg-node" data-stage="print-gcode">
+            <rect x="430" y="144" width="155" height="48" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="507" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">列印 G-code / 圖層</text>
+            <text x="507" y="181" text-anchor="middle" font-size="11" fill="#475569">溫度・擠出量・曝光</text>
+          </g>
+          <g class="svg-node" data-stage="print-machine">
+            <rect x="630" y="144" width="205" height="48" rx="10" fill="#065f46" stroke="#064e3b" stroke-width="1.5" />
+            <text x="732" y="164" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">3D 列印機實品</text>
+            <text x="732" y="181" text-anchor="middle" font-size="11" fill="#d1fae5">FDM / 光固化 / SLS 成型</text>
+          </g>
+
+          <!-- Row 3 Nodes -->
+          <g class="svg-node" data-stage="laser-dxf">
+            <rect x="25" y="248" width="160" height="48" rx="10" fill="#ffffff" stroke="#fcd34d" stroke-width="1.5" />
+            <text x="105" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">DXF / DWG / SVG</text>
+            <text x="105" y="285" text-anchor="middle" font-size="11" fill="#475569">2D 封閉向量輪廓</text>
+          </g>
+          <g class="svg-node" data-stage="laser-nest">
+            <rect x="230" y="248" width="155" height="48" rx="10" fill="#ffffff" stroke="#fcd34d" stroke-width="1.5" />
+            <text x="307" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">排版與功率設定</text>
+            <text x="307" y="285" text-anchor="middle" font-size="11" fill="#475569">RDWorks / LightBurn</text>
+          </g>
+          <g class="svg-node" data-stage="laser-path">
+            <rect x="430" y="248" width="155" height="48" rx="10" fill="#ffffff" stroke="#fcd34d" stroke-width="1.5" />
+            <text x="507" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">2D 切割路徑檔</text>
+            <text x="507" y="285" text-anchor="middle" font-size="11" fill="#475569">切割順序與割縫補償</text>
+          </g>
+          <g class="svg-node" data-stage="laser-machine">
+            <rect x="630" y="248" width="205" height="48" rx="10" fill="#b45309" stroke="#92400e" stroke-width="1.5" />
+            <text x="732" y="268" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">雷射 / 水刀切割件</text>
+            <text x="732" y="285" text-anchor="middle" font-size="11" fill="#fef3c7">壓克力・木板・鈑金外殼</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- Interactive Stage Detail Card -->
+      <div id="stage-detail" class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- Section 6: Decision Advisor & G-code Comparison -->
+    <section id="sec-advisor" class="space-y-8">
+      <!-- Decision Advisor -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">格式選擇決策器</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">我的專案該輸出什麼格式？</h2>
+          <p class="text-sm text-slate-600 mt-1">選擇你的應用場景，立即取得最佳格式建議、備用方案與送件檢查清單。</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="goal-buttons">
+          <button type="button" data-goal="cnc" class="goal-btn p-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-left transition-all">
+            <div class="text-xs font-bold text-blue-700">金屬/塑膠 CNC</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">精密機構與外殼</div>
+          </button>
+          <button type="button" data-goal="fdm" class="goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">3D 列印實品</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">FDM / 光固化公仔</div>
+          </button>
+          <button type="button" data-goal="web" class="goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">網頁 3D / AR</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Three.js / iOS AR</div>
+          </button>
+          <button type="button" data-goal="game" class="goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">遊戲引擎動畫</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Unity / Unreal</div>
+          </button>
+          <button type="button" data-goal="laser" class="goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">雷射切割 / 鈑金</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">平面板材裁切</div>
+          </button>
+          <button type="button" data-goal="scan" class="goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
+            <div class="text-xs font-bold text-slate-800">3D 掃描逆向</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">實物複製與量測</div>
+          </button>
+        </div>
+
+        <div id="goal-result" class="bg-slate-50 rounded-xl p-5 border border-slate-200">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- G-code Side-by-Side Comparison -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">機台底層語言對照</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">G-code 長什麼樣子？3D 列印 vs. CNC 逐行看懂</h2>
+          <p class="text-sm text-slate-600 mt-1">雖然兩者都叫 G-code，但 3D 列印多出「溫度與擠出量 (E)」，CNC 則強調「主軸轉速 (S) 與刀具補償」。</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- 3D Print G-code -->
+          <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-900 text-slate-100">
+            <div class="flex items-center justify-between px-4 py-2.5 bg-slate-800 border-b border-slate-700">
+              <span class="text-xs font-bold text-emerald-400">3D 列印 (FDM) G-code 範例</span>
+              <button type="button" data-copy="gcode-print" class="copy-btn inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2 py-1 rounded bg-slate-700/60">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>複製</span>
+              </button>
+            </div>
+            <pre id="gcode-print" class="p-4 text-xs code-font leading-relaxed overflow-x-auto"><code>M104 S210          ; 設定噴頭加熱至 210°C (PLA)
+M140 S60           ; 設定熱床加熱至 60°C
+G28                ; 三軸歸零 (Home)
+G90                ; 使用絕對座標模式
+G1 Z0.20 F600      ; 噴頭移動到第 1 層高度 0.2mm
+G1 X50 Y50 E1.5 F1800 ; 移動到 (50,50) 同時擠出 1.5mm 線材
+G1 X100 Y50 E3.0   ; 邊走邊擠出，畫出一條實體邊線</code></pre>
+          </div>
+
+          <!-- CNC G-code -->
+          <div class="rounded-xl overflow-hidden border border-slate-800 bg-slate-900 text-slate-100">
+            <div class="flex items-center justify-between px-4 py-2.5 bg-slate-800 border-b border-slate-700">
+              <span class="text-xs font-bold text-blue-400">CNC 銑床加工 G-code (.nc) 範例</span>
+              <button type="button" data-copy="gcode-cnc" class="copy-btn inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2 py-1 rounded bg-slate-700/60">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>複製</span>
+              </button>
+            </div>
+            <pre id="gcode-cnc" class="p-4 text-xs code-font leading-relaxed overflow-x-auto"><code>G90 G17 G40        ; 絕對座標、XY平面、取消刀具半徑補償
+T01 M06            ; 換上第 1 號刀具（例如 6mm 端銑刀）
+S12000 M03         ; 主軸正轉，轉速 12,000 RPM
+G00 X0 Y0 Z15.0    ; 快速定位到安全高度 Z=15mm
+G01 Z-2.0 F300     ; 以 300mm/min 進給率下刀 2mm 切削
+G02 X30 Y0 I15 J0  ; 順時針圓弧切削（圓心相對距離 I=15）
+M05                ; 主軸停止，準備退刀</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-12 py-6">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
+      3D 格式與實品製造互動教學指南 · 涵蓋 18 種主流格式、CAD/Mesh 軟體對照與 CNC / 3D 列印 / 雷射切割實戰流程
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    (function () {
+      // --- 1. Data: 18 3D Formats ---
+      const FORMATS = [
+        {
+          id: 'step',
+          name: 'STEP',
+          ext: '.stp / .step',
+          cat: 'cad',
+          catLabel: '工業製造 CAD',
+          geo: '精準數學曲面 (NURBS / B-Rep)',
+          analogy: '就像向量圖 (SVG/AI)，無論放大幾千倍，圓弧與倒角永遠絕對平滑，不會出現鋸齒。',
+          software: 'SolidWorks, Fusion 360, Creo, Inventor, Rhino, Onshape',
+          cnc: '最佳首選 (可直接抓圓心與公差)',
+          print3d: '可支援 (現代切片軟體如 Bambu/Prusa 可直接讀取)',
+          pros: '跨品牌 CAD 交換的國際標準 (ISO 10303)，保留完整實體與裝配層級。',
+          pitfall: '不支援貼圖材質與動畫；匯出前若破面未縫合，加工廠會退件。'
+        },
+        {
+          id: 'iges',
+          name: 'IGES',
+          ext: '.igs / .iges',
+          cat: 'cad',
+          catLabel: '工業製造 CAD',
+          geo: '數學曲面與線框 (NURBS)',
+          analogy: '早期的工業翻譯官，能把曲面外觀傳過去，但有時零件「封口」沒黏緊會漏水。',
+          software: 'SolidWorks, Rhino, Mastercam, Creo, AutoCAD',
+          cnc: '可用 (但優先建議 STEP)',
+          print3d: '不建議 (容易出現破面，需先轉實體)',
+          pros: '歷史悠久，極老舊的 CNC 軟體或模具廠依然支援。',
+          pitfall: '檔案體積較大，且曲面之間容易出現微小縫隙（不封閉實體）。'
+        },
+        {
+          id: 'parasolid',
+          name: 'Parasolid',
+          ext: '.x_t / .x_b',
+          cat: 'cad',
+          catLabel: '工業製造 CAD',
+          geo: 'B-Rep 精準實體內核格式',
+          analogy: '同語系母語溝通——用同一個幾何引擎的軟體之間傳檔，幾乎零誤差。',
+          software: 'SolidWorks, Siemens NX, Solid Edge, Onshape, Mastercam',
+          cnc: '極佳 (比 STEP 更原生地保留特徵)',
+          print3d: '需先轉為 STL/3MF',
+          pros: 'SolidWorks 與 NX 底層就是 Parasolid 核心，轉檔成功率極高、檔案小。',
+          pitfall: '非 Parasolid 核心的軟體（如 Creo）不一定能直接開啟。'
+        },
+        {
+          id: 'acis',
+          name: 'ACIS SAT',
+          ext: '.sat',
+          cat: 'cad',
+          catLabel: '工業製造 CAD',
+          geo: 'B-Rep 實體與曲面內核',
+          analogy: 'AutoCAD 與特定幾何核心軟體之間的專用高速通道。',
+          software: 'AutoCAD, Inventor, BricsCAD, SpaceClaim',
+          cnc: '可用 (支援的 CAM 可直接讀)',
+          print3d: '需先轉為 STL/3MF',
+          pros: '在 AutoCAD 3D 與分析軟體之間交換實體幾何非常穩定。',
+          pitfall: '版本相容性較敏感，通用性不如 STEP。'
+        },
+        {
+          id: 'jt',
+          name: 'JT',
+          ext: '.jt',
+          cat: 'cad',
+          catLabel: '工業製造 CAD',
+          geo: '輕量化曲面 + 多層級網格 (LOD)',
+          analogy: '整台汽車十萬個零件的「超輕量工程縮圖」，開檔只要 3 秒鐘。',
+          software: 'Siemens NX, Teamcenter, JT2Go',
+          cnc: '不建議 (多用於檢視與協作)',
+          print3d: '不建議',
+          pros: 'ISO 標準輕量化 3D 格式，車廠與航太廠用來在 PLM 系統中快速審閱整機裝配。',
+          pitfall: '一般創客與小型加工廠很少使用。'
+        },
+        {
+          id: 'stl',
+          name: 'STL',
+          ext: '.stl',
+          cat: 'print',
+          catLabel: '3D 列印積層',
+          geo: '純三角形網格 (ASCII / Binary)',
+          analogy: '用無數個純白紙三角形拼出來的模型——只有形狀，不知道顏色，也不知道單位是公分還是英吋。',
+          software: '幾乎所有 3D 軟體皆可匯出；切片軟體 (Cura, PrusaSlicer, Bambu Studio)',
+          cnc: '不建議 (僅限木雕/浮雕等藝術粗加工)',
+          print3d: '最普及標準 (所有列印機通吃)',
+          pros: '結構極簡單，1987 年沿用至今，任何切片軟體都 100% 支援。',
+          pitfall: '無單位資訊（匯入常差 10 倍或 25.4 倍）、無顏色、弧面會有三角形折角。'
+        },
+        {
+          id: '3mf',
+          name: '3MF',
+          ext: '.3mf',
+          cat: 'print',
+          catLabel: '3D 列印積層',
+          geo: '網格 + ZIP/XML 結構化封裝',
+          analogy: 'STL 的全面進化版：像一個打包好的便利包，形狀、顏色、單位與列印設定一次裝進去。',
+          software: 'Bambu Studio, PrusaSlicer, Fusion 360, SolidWorks, Blender',
+          cnc: '不適用',
+          print3d: '現代最佳首選 (尤其多色列印)',
+          pros: '檔案比 STL 小、明確記錄毫米/英吋單位、支援多色與多材質指定。',
+          pitfall: '極少數超過 10 年的舊款切片軟體尚未支援。'
+        },
+        {
+          id: 'amf',
+          name: 'AMF',
+          ext: '.amf',
+          cat: 'print',
+          catLabel: '3D 列印積層',
+          geo: '支援彎曲邊緣的三角網格 (XML)',
+          analogy: '想取代 STL 的學者型格式，甚至允許三角形的邊緣帶有一點弧度。',
+          software: 'PrusaSlicer, SolidWorks, Netfabb',
+          cnc: '不適用',
+          print3d: '可用 (但市場已被 3MF 主導)',
+          pros: 'ASTM/ISO 標準，支援漸層材質與顏色。',
+          pitfall: '生態系支援度遠不如 3MF 與 STL。'
+        },
+        {
+          id: 'glb',
+          name: 'GLB / glTF',
+          ext: '.glb / .gltf',
+          cat: 'web',
+          catLabel: '網頁 / AR / 展示',
+          geo: '多邊形網格 + PBR 材質 + 動畫',
+          analogy: '3D 界的 JPEG！把模型、金屬反光質感、貼圖與動畫全部壓縮成單一檔案，網頁秒開。',
+          software: 'Blender, Three.js, Babylon.js, Spline, Substance 3D',
+          cnc: '不可用 (無工程公差與曲面)',
+          print3d: '需先於 Blender 轉成 STL/3MF 並修補破面',
+          pros: 'Khronos 開放標準，檔案極小、渲染效能極高，網頁 3D 與電商展示唯一首選。',
+          pitfall: '模型常為視覺效果做單面薄片，直接轉 3D 列印常因「非水密」而印不出東西。'
+        },
+        {
+          id: 'usd',
+          name: 'USD / USDZ',
+          ext: '.usd / .usda / .usdz',
+          cat: 'web',
+          catLabel: '網頁 / AR / 展示',
+          geo: '多邊形網格 + 場景層級系統',
+          analogy: '不只是一個道具，而是整個電影片場：誰在哪裡、打什麼光、誰在動都能分層協作。',
+          software: 'Apple Reality Composer, NVIDIA Omniverse, Blender, Maya, Houdini',
+          cnc: '不可用',
+          print3d: '需轉為 STL/3MF',
+          pros: 'Pixar 開源標準，Apple iOS Safari 點開 `.usdz` 就能免裝 App 直接看 AR 實境。',
+          pitfall: '結構較複雜，輕量網頁開發仍以 GLB 為主。'
+        },
+        {
+          id: 'obj',
+          name: 'OBJ',
+          ext: '.obj (+ .mtl)',
+          cat: 'web',
+          catLabel: '網頁 / AR / 展示',
+          geo: '多邊形網格 (支援三角與四角面)',
+          analogy: '3D 界的純文字通用字典，幾乎每套軟體都看得懂，但貼圖要另外帶一個 .mtl 小跟班。',
+          software: 'Blender, ZBrush, Maya, MeshLab, 3D 掃描軟體',
+          cnc: '不建議',
+          print3d: '可用 (主流切片軟體多數支援，但不含單位)',
+          pros: '純文字可讀、跨軟體交換靜態模型最保險的格式之一。',
+          pitfall: '不支援骨架與動畫；搬移檔案時常忘記一起帶走 `.mtl` 與貼圖圖檔導致變全白。'
+        },
+        {
+          id: 'fbx',
+          name: 'FBX',
+          ext: '.fbx',
+          cat: 'game',
+          catLabel: '遊戲 / 動畫 / 掃描',
+          geo: '多邊形網格 + 骨骼動畫',
+          analogy: '遊戲角色的完整劇本：長相、關節怎麼彎、走路動畫與攝影機全部包在裡面。',
+          software: 'Maya, 3ds Max, Blender, Unity, Unreal Engine',
+          cnc: '不可用',
+          print3d: '需轉為 STL 並凍結姿勢',
+          pros: 'Autodesk 主導的遊戲與影視資產標準，骨架綁定與動畫支援度極完整。',
+          pitfall: '屬於專有二進位格式，不同軟體匯入時偶爾會有座標軸 (Y-up vs Z-up) 或比例差異。'
+        },
+        {
+          id: 'dae',
+          name: 'Collada',
+          ext: '.dae',
+          cat: 'game',
+          catLabel: '遊戲 / 動畫 / 掃描',
+          geo: '多邊形網格 (XML 開放格式)',
+          analogy: '早期想當 3D 界 HTML 的開放格式，現在大多交棒給 glTF/GLB 了。',
+          software: 'SketchUp, Blender, ROS (機器人模擬 Gazebo)',
+          cnc: '不可用',
+          print3d: '需轉為 STL',
+          pros: 'ROS 機器人模擬器 (Gazebo / URDF) 依然大量使用 `.dae` 當作機械手臂外觀模型。',
+          pitfall: '檔案體積較大、解析速度較慢。'
+        },
+        {
+          id: 'ply',
+          name: 'PLY',
+          ext: '.ply',
+          cat: 'game',
+          catLabel: '遊戲 / 動畫 / 掃描',
+          geo: '多邊形網格或點雲 (支援頂點色)',
+          analogy: '不用貼圖檔，直接把顏色塗在每個頂點上的 3D 掃描筆記本。',
+          software: 'MeshLab, CloudCompare, Blender, 3D 掃描儀軟體',
+          cnc: '不可用',
+          print3d: '可用 (全彩砂岩/樹脂列印機常用)',
+          pros: '非常適合儲存 3D 掃描後的原始點雲與頂點顏色，結構簡潔。',
+          pitfall: '較少用於一般機械設計或遊戲動畫。'
+        },
+        {
+          id: 'e57',
+          name: 'E57 / LAS',
+          ext: '.e57 / .las / .laz',
+          cat: 'game',
+          catLabel: '遊戲 / 動畫 / 掃描',
+          geo: '巨量 3D 點雲 (XYZ + RGB + 反射強度)',
+          analogy: '用雷射光對整棟工廠或山谷打出上億個彩色光點，精準記錄空間位置。',
+          software: 'CloudCompare, Autodesk ReCap, Trimble RealWorks',
+          cnc: '不可用 (需先逆向重建曲面)',
+          print3d: '不可直接印 (點雲沒有表面厚度)',
+          pros: '建築 BIM、工廠數位孿生、地形測繪標準，能容納數億個空間點。',
+          pitfall: '它只有「點」沒有「面」，不能直接給 3D 列印機或 CNC 使用。'
+        },
+        {
+          id: 'dxf',
+          name: 'DXF / DWG',
+          ext: '.dxf / .dwg',
+          cat: 'cam',
+          catLabel: '2.5D / 原生 / 機台指令',
+          geo: '2D 向量線段、圓弧與圖層',
+          analogy: '裁縫師的紙型！雖然不是立體模型，但雷射切割板材、壓克力與鈑金全靠它。',
+          software: 'AutoCAD, SolidWorks (工程圖), Illustrator, LightBurn, Inkscape',
+          cnc: '2.5D 輪廓切削 / 雷射 / 水刀首選',
+          print3d: '不可直接印 (需拉伸成 3D 厚度)',
+          pros: '切割廠最通用的 2D 檔案格式，能精準定義外框與內孔。',
+          pitfall: '匯出時若線條有重疊或沒閉合，雷射機台會重複燒切同一條線。'
+        },
+        {
+          id: 'native',
+          name: '原生專案檔',
+          ext: '.sldprt / .f3d / .blend',
+          cat: 'cam',
+          catLabel: '2.5D / 原生 / 機台指令',
+          geo: '完整設計歷史樹、節點與材質',
+          analogy: 'Photoshop 的 `.psd` 原始檔！保留所有圖層與修改步驟，但只有同軟體才能開。',
+          software: 'SolidWorks (.sldprt), Fusion 360 (.f3d), Blender (.blend)',
+          cnc: '部分 CAM 可讀，但仍建議轉 STEP 給外包廠',
+          print3d: '部分切片軟體支援，建議轉 3MF/STL',
+          pros: '保留 100% 設計參數、草圖尺寸與修改彈性。',
+          pitfall: '版本不相容問題嚴重（新版存的檔，舊版打不開），不適合作為跨廠商交付格式。'
+        },
+        {
+          id: 'gcode',
+          name: 'G-code',
+          ext: '.gcode / .nc / .tap',
+          cat: 'cam',
+          catLabel: '2.5D / 原生 / 機台指令',
+          geo: '純文字機台運動控制指令',
+          analogy: '給機器人看的操作步驟清單：幾度、去哪裡、走多快、開幾轉。',
+          software: 'PrusaSlicer, Bambu Studio, Cura, Fusion 360 CAM, Mastercam',
+          cnc: '最終執行檔 (.nc)',
+          print3d: '最終執行檔 (.gcode)',
+          pros: '機台直接讀取執行，無需再做幾何運算。',
+          pitfall: '綁定特定機台與材料！A 機台的 G-code 直接丟進 B 機台可能會撞機。'
+        }
+      ];
+
+      // --- 2. Data: Pipeline Stages ---
+      const STAGES = {
+        'cnc-cad': {
+          badge: '路線 1 · 步驟 1（CNC 設計端）',
+          title: '準備精準 CAD 模型（STEP / IGES）',
+          desc: 'CNC 加工追求毫米甚至條（0.01mm）級別的公差。工程師在 SolidWorks 或 Fusion 360 畫好零件後，匯出 STEP (.stp) 檔，才能完整保留圓孔直徑、螺牙基準面與垂直度。',
+          tools: 'SolidWorks, Fusion 360, Creo, Inventor, Rhino',
+          tips: '千萬不要只給工廠 STL 或 GLB！並記得標註哪些孔位需要攻牙（如 M4）或有配合公差（如 H7）。'
+        },
+        'cnc-cam': {
+          badge: '路線 1 · 步驟 2（CNC 程式端）',
+          title: 'CAM 刀路規劃與夾治具設定',
+          desc: 'CAM 工程師匯入 STEP 檔後，會決定毛坯材料怎麼用虎鉗夾住、先用大平刀快速「開粗」挖掉多餘鋁塊，再用小刀或球刀「精修」出漂亮表面與倒角。',
+          tools: 'Fusion 360 CAM, Mastercam, PowerMill, NX CAM',
+          tips: '設計時注意「內直角」無法用圓柱銑刀直接切出，角落必須預留大於刀具半徑的 R 角（圓角）。'
+        },
+        'cnc-gcode': {
+          badge: '路線 1 · 步驟 3（CNC 轉譯）',
+          title: '後處理輸出 CNC G-code (.nc)',
+          desc: 'CAM 軟體透過「後處理器（Post Processor）」，把模擬好的刀路轉譯成特定機台控制器（如 Fanuc、Mitsubishi、Syntec 新代）看得懂的 G-code 文字指令。',
+          tools: 'CAM Post Processor',
+          tips: '不同廠牌控制器的換刀指令（M06）與座標原點（G54）語法略有不同，選錯後處理器容易撞機。'
+        },
+        'cnc-machine': {
+          badge: '路線 1 · 終點（實品誕生）',
+          title: 'CNC 銑床 / 車床減法切削實品',
+          desc: '機台主軸高速旋轉刀具，從實心金屬（鋁合金 6061、不鏽鋼 304、黃銅）或工程塑膠（POM、壓克力）一刀刀切削出最終成品，結構強度與表面精度極高。',
+          tools: '三軸 / 五軸 CNC 加工中心機、CNC 車床',
+          tips: '五軸機可一次夾持加工多面複雜斜孔，但工時費率較三軸機高。'
+        },
+        'print-mesh': {
+          badge: '路線 2 · 步驟 1（3D 列印設計端）',
+          title: '輸出封閉水密網格（STL / 3MF / OBJ）',
+          desc: '不論是用 CAD 畫的零件，還是用 Blender/ZBrush 捏的公仔，匯出給 3D 列印時最常用 STL 或 3MF。模型必須是完全封閉的「水密實體（Manifold）」，不能有破洞或單面薄片。',
+          tools: 'Blender, Fusion 360, ZBrush, Meshmixer',
+          tips: '匯出 STL 時單位建議統一設為「毫米 (mm)」，解析度選高（弦高誤差約 0.01~0.05mm），避免圓柱變多邊形。'
+        },
+        'print-slicer': {
+          badge: '路線 2 · 步驟 2（切片處理）',
+          title: '切片軟體（Slicer）切分圖層與支撐',
+          desc: '切片軟體把 3D 模型橫切成幾百層薄片（例如每層 0.2mm），自動計算懸空處哪裡需要長出「支撐材（Support）」，並設定內部「填充率（Infill）」來平衡強度與耗材成本。',
+          tools: 'Bambu Studio, PrusaSlicer, UltiMaker Cura, Chitubox（光固化）',
+          tips: '想讓結構更堅固時，增加「外牆圈數（Wall Loops）」往往比單純調高填充率更有效！'
+        },
+        'print-gcode': {
+          badge: '路線 2 · 步驟 3（列印指令）',
+          title: '輸出列印 G-code 或切層曝光檔',
+          desc: 'FDM 機型會輸出 `.gcode` 控制噴頭溫度與移動；光固化 (SLA/DLP) 機型則會輸出 `.ctb` 等切片圖檔，紀錄每一層 UV 光要照亮哪些像素區域。',
+          tools: '切片軟體直接匯出',
+          tips: '多色列印建議使用 3MF 儲存專案，連同每種顏色的耗材設定都能一起保留。'
+        },
+        'print-machine': {
+          badge: '路線 2 · 終點（實品誕生）',
+          title: '3D 列印加法堆疊成型',
+          desc: '從底板開始一層一層堆疊出實品！適合快速打樣、製作傳統 CNC 切不到的中空／晶格結構，或是少量客製化公仔與治具。',
+          tools: 'FDM 線材機（PLA/PETG/ABS）、光固化樹脂機、SLS 尼龍燒結機',
+          tips: 'FDM 成品在 Z 軸層與層之間強度較弱，受力零件擺放方向要避免拉力垂直於層紋。'
+        },
+        'laser-dxf': {
+          badge: '路線 3 · 步驟 1（平面向量）',
+          title: '繪製 2D 封閉向量輪廓（DXF / DWG / SVG）',
+          desc: '如果你要做的是壓克力面板、木盒卡榫或鋁板折彎外殼，不需要 3D 模型，直接從 CAD 工程圖或向量軟體匯出 2D 的 DXF / DWG 檔即可。',
+          tools: 'AutoCAD, SolidWorks 工程圖, Illustrator, Inkscape',
+          tips: '務必檢查線段是否完全封閉、移除重複疊線，並將文字轉為外框（轉曲線）。'
+        },
+        'laser-nest': {
+          badge: '路線 3 · 步驟 2（排版與參數）',
+          title: '板材省料排版與功率／速度設定',
+          desc: '將多個零件排進同一張標準尺寸板材（Nesting）以減少廢料，並依板材厚度設定雷射功率、移動速度或區分「切割線」與「表面雕刻線」。',
+          tools: 'LightBurn, RDWorks, LaserCAD',
+          tips: '不同顏色圖層通常用來區分「先雕花、再切內孔、最後切外框」，順序錯了板材掉下來會切歪。'
+        },
+        'laser-path': {
+          badge: '路線 3 · 步驟 3（切割路徑）',
+          title: '生成 2D 切割路徑與割縫補償（Kerf）',
+          desc: '雷射光束或水刀本身有約 0.1~1mm 的寬度（割縫）。軟體可設定路徑補償，確保切出來的卡榫能精準緊密卡合。',
+          tools: '控制軟體內建',
+          tips: '做卡榫木盒或壓克力盒時，實測該台機器的 Kerf 寬度是組裝不鬆動的關鍵。'
+        },
+        'laser-machine': {
+          badge: '路線 3 · 終點（實品誕生）',
+          title: '雷射 / 水刀 / 電漿切割成品',
+          desc: '幾分鐘內就能把整片壓克力、密迪板、不鏽鋼板或碳纖維板裁切完成，搭配折床折彎就是最快速省錢的工業外殼製造法。',
+          tools: 'CO2 雷射切割機、光纖雷射（切金屬）、高壓水刀',
+          tips: 'CO2 雷射切壓克力邊緣會像拋光一樣透明漂亮，但切 PVC 會產生有毒氯氣，嚴禁使用！'
+        }
+      };
+
+      // --- 3. Data: Goal Advisor ---
+      const GOALS = {
+        cnc: {
+          title: '金屬 / 工程塑膠 CNC 精密加工',
+          primary: 'STEP (.stp / .step)',
+          backup: 'Parasolid (.x_t) 或 IGES (.igs)',
+          software: 'SolidWorks / Fusion 360 / Creo / Inventor',
+          checklist: [
+            '確認模型為單一封閉實體（Solid Body），無破面或零厚度幾何。',
+            '附上 2D 工程圖（PDF）標註關鍵孔徑公差、螺紋規格（如 M3x0.5）與表面處理（陽極氧化、噴砂）。',
+            '檢查內部轉角是否已預留 R 角（避免刀具切不進去的死角）。'
+          ]
+        },
+        fdm: {
+          title: '3D 列印實品（FDM 線材 / 光固化樹脂）',
+          primary: '3MF (.3mf)',
+          backup: 'STL (.stl)（注意設定單位為 mm）',
+          software: 'Fusion 360 / Blender / ZBrush + Bambu Studio / PrusaSlicer',
+          checklist: [
+            '檢查網格是否「水密（Manifold）」且法線方向朝外（無翻面）。',
+            '結構件壁厚至少大於噴嘴直徑的 2~3 倍（例如 >= 1.2mm）。',
+            '設計時預留組裝間隙（FDM 建議卡榫預留 0.2~0.3mm 公差）。'
+          ]
+        },
+        web: {
+          title: '網頁互動 3D（Three.js）與手機 AR 展示',
+          primary: 'GLB (.glb)',
+          backup: 'USDZ (.usdz)（專供 iPhone Safari AR Quick Look）',
+          software: 'Blender / Spline / Three.js',
+          checklist: [
+            '將模型減面並烘焙貼圖，將單檔大小控制在 1MB ~ 10MB 以內確保網頁秒開。',
+            '使用 Draco 壓縮可再縮小 GLB 檔案體積 60%~80%。',
+            '確認材質為 PBR 標準（BaseColor / Roughness / Metallic），打光才會自然。'
+          ]
+        },
+        game: {
+          title: '遊戲引擎開發與 3D 動畫（Unity / Unreal）',
+          primary: 'FBX (.fbx)',
+          backup: 'GLB (.glb) 或 USD (.usd)',
+          software: 'Blender / Maya / 3ds Max → Unity / Unreal Engine',
+          checklist: [
+            '匯出前「套用縮放與旋轉（Apply Transforms）」，並確認座標軸朝向（Y-up vs Z-up）。',
+            '確認 UV 貼圖無重疊，骨架命名規範統一。',
+            '若為動態角色，把動畫片段（Animation Clips）一起包進 FBX 或分開匯出。'
+          ]
+        },
+        laser: {
+          title: '雷射切割 / 水刀 / 鈑金折彎件',
+          primary: 'DXF (.dxf)（1:1 比例）',
+          backup: 'DWG (.dwg) 或 AI / SVG（非金屬文創類）',
+          software: 'AutoCAD / SolidWorks 工程圖 / Illustrator / LightBurn',
+          checklist: [
+            '確認圖檔為「1:1 實際尺寸」且單位為毫米，不含標註尺寸線與圖框。',
+            '清除所有重疊線段（Overkill），確保外框與孔洞皆為封閉曲線。',
+            '若有折彎需求，須額外提供 3D STEP 檔或折彎展開圖與 K 值。'
+          ]
+        },
+        scan: {
+          title: '3D 掃描實物複製與逆向工程',
+          primary: 'OBJ (.obj) 或 PLY (.ply)（掃描原始檔）',
+          backup: '逆向重建後輸出 STEP (.stp)',
+          software: '掃描儀軟體 → MeshLab / Geomagic Design X / Fusion 360',
+          checklist: [
+            '若只要直接 3D 列印複製，掃描完補洞轉 STL/3MF 即可。',
+            '若要修改尺寸或送 CNC 量產，必須在逆向軟體中提取幾何特徵（圓柱、平面）重建成 STEP。'
+          ]
+        }
+      };
+
+      // --- 3b. Data: 10 Open-Source 3D Tools ---
+      const OSS_TOOLS = {
+        freecad: {
+          rank: '第 1 名 · ★ 35,253',
+          name: 'FreeCAD',
+          useCase: '機構設計、零件組裝、2D 工程圖',
+          formats: 'STEP (.stp), IGES, STL, DXF, SVG',
+          summary: '開源界最強參數化 CAD 軟體。先畫草圖標註尺寸再拉成立體，改一個尺寸整個零件與裝配都會自動更新，直接匯出 STEP 送 CNC 工廠或 STL 去 3D 列印。'
+        },
+        blender: {
+          rank: '第 2 名 · ★ 21,761',
+          name: 'Blender',
+          useCase: '動畫、算圖、數位雕刻、網頁 3D 全能',
+          formats: 'GLB / glTF, FBX, OBJ, USD, STL',
+          summary: '完全免費卻具備電影與遊戲工作室等級的功能。建模、雕刻、材質貼圖、骨架動畫與算圖一條龍完成，是製作 Three.js 網頁 GLB 模型的首選。'
+        },
+        openscad: {
+          rank: '第 3 名 · ★ 10,617',
+          name: 'OpenSCAD',
+          useCase: '寫程式建模（參數化 3D 列印零件）',
+          formats: 'STL, 3MF, OFF, DXF, SVG',
+          summary: '不用滑鼠拉模型，而是用程式碼（如 cube()、cylinder()、difference()）精準生成幾何體！非常適合需要大量變體尺寸的 3D 列印治具、外殼與齒輪。'
+        },
+        materialmaker: {
+          rank: '第 4 名 · ★ 6,236',
+          name: 'Material Maker',
+          useCase: '製作程序化 PBR 材質與貼圖',
+          formats: '匯出貼圖 (PNG/EXR) 給 Blender / GLB / Unity',
+          summary: '開源版 Substance Designer，透過節點連線生成金屬、木紋、磚牆等無縫 PBR 材質貼圖（BaseColor、Roughness、Normal），讓 3D 模型看起來更逼真。'
+        },
+        blockbench: {
+          rank: '第 5 名 · ★ 6,176',
+          name: 'Blockbench',
+          useCase: '低多邊形 / 方塊風模型（Minecraft 等）',
+          formats: 'GLB / glTF, OBJ, FBX, .bbmodel',
+          summary: '專為低面數方塊風格設計的輕量工具，介面直覺好上手，支援像素貼圖繪製與簡單骨架動畫，可直接匯出 GLB 放到網頁或遊戲引擎。'
+        },
+        meshlab: {
+          rank: '第 6 名 · ★ 5,906',
+          name: 'MeshLab',
+          useCase: '修補 3D 掃描模型、網格清理與減面',
+          formats: 'STL, OBJ, PLY, 3DS, E57',
+          summary: '處理 3D 掃描儀產生之龐大點雲與破洞網格的瑞士刀。常用於補洞、移除雜點、減面（簡化三角形數量）與重新計算正確法線，準備送去 3D 列印。'
+        },
+        cadam: {
+          rank: '第 7 名 · ★ 5,405',
+          name: 'CADAM',
+          useCase: '讓 AI 幫你打草稿生成 3D 零件',
+          formats: 'STEP, STL（結合程式碼與 AI 生成）',
+          summary: '結合對話式 AI 與參數化建模的新型開源工具，輸入文字描述即可快速生成機構零件草稿與 OpenSCAD/CAD 模型，加速原型發想。'
+        },
+        solvespace: {
+          rank: '第 8 名 · ★ 4,240',
+          name: 'SolveSpace',
+          useCase: '簡單機械零件、輕量快速參數 CAD',
+          formats: 'STEP, STL, DXF, SVG',
+          summary: '檔案極小（只有幾 MB）、啟動秒開的輕量級 2D/3D 參數化 CAD。適合快速畫出連桿機構模擬、小型 3D 列印支架或雷射切割 DXF 輪廓。'
+        },
+        dust3d: {
+          rank: '第 9 名 · ★ 3,621',
+          name: 'Dust3D',
+          useCase: '快速建立卡通遊戲角色與生物模型',
+          formats: 'FBX, glTF/GLB, OBJ',
+          summary: '透過畫節點骨架與包絡線，幾分鐘就能自動生成對稱的四足動物或卡通角色網格，還自動幫你做好 UV 與基礎骨架綁定。'
+        },
+        goxel: {
+          rank: '第 10 名 · ★ 3,232',
+          name: 'Goxel',
+          useCase: '體素（Voxel）像素立體場景',
+          formats: 'OBJ, PLY, VOX, glTF',
+          summary: '就像立體版的像素畫（像用樂高積木堆疊），非常適合創作可愛的像素風格建築、場景與遊戲道具，也能匯出成網格進行 3D 列印。'
+        }
+      };
+
+      const ossDetailEl = document.getElementById('oss-detail');
+      function renderOssDetail(key) {
+        const t = OSS_TOOLS[key] || OSS_TOOLS.freecad;
+        ossDetailEl.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-xs font-bold">${t.rank}</span>
+                <h4 class="text-lg font-bold text-slate-900">${t.name}</h4>
+                <span class="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">${t.useCase}</span>
+              </div>
+              <p class="text-sm text-slate-700 leading-relaxed">${t.summary}</p>
+            </div>
+            <div class="md:w-72 bg-white p-3.5 rounded-xl border border-slate-200 shrink-0">
+              <div class="text-xs font-bold text-slate-500">主要輸出 / 支援格式</div>
+              <div class="text-xs font-semibold text-slate-900 mt-1 code-font">${t.formats}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const ossSvgEl = document.getElementById('oss-svg');
+      if (ossSvgEl) {
+        ossSvgEl.addEventListener('click', (e) => {
+          const node = e.target.closest('.svg-node');
+          if (!node || !node.dataset.oss) return;
+          ossSvgEl.querySelectorAll('.svg-node').forEach(n => n.classList.remove('active'));
+          node.classList.add('active');
+          renderOssDetail(node.dataset.oss);
+        });
+      }
+
+      // --- 4. Render Format Detail & Grid ---
+      let activeCategory = 'all';
+      let searchQuery = '';
+      let activeFormatId = 'step';
+
+      const formatDetailEl = document.getElementById('format-detail');
+      const formatsGridEl = document.getElementById('formats-grid');
+
+      function renderFormatDetail(id) {
+        const f = FORMATS.find(item => item.id === id) || FORMATS[0];
+        activeFormatId = f.id;
+        formatDetailEl.innerHTML = `
+          <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+            <div class="space-y-3 flex-1">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">${f.catLabel}</span>
+                <h3 class="text-2xl font-bold text-slate-900">${f.name}</h3>
+                <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs code-font font-semibold">${f.ext}</span>
+              </div>
+              <p class="text-sm text-slate-700 leading-relaxed"><strong class="text-slate-900">生活化比喻：</strong>${f.analogy}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-xs font-bold text-slate-500">底層幾何結構</div>
+                  <div class="text-sm font-semibold text-slate-900 mt-0.5">${f.geo}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-xs font-bold text-slate-500">常見建立 / 開啟軟體</div>
+                  <div class="text-sm font-semibold text-slate-900 mt-0.5">${f.software}</div>
+                </div>
+              </div>
+            </div>
+            <div class="lg:w-80 space-y-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200 shrink-0">
+              <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">製造與實務評估</div>
+              <div class="text-xs"><span class="font-bold text-blue-700">CNC 加工：</span><span class="text-slate-700">${f.cnc}</span></div>
+              <div class="text-xs"><span class="font-bold text-emerald-700">3D 列印：</span><span class="text-slate-700">${f.print3d}</span></div>
+              <div class="text-xs pt-1 border-t border-slate-200"><span class="font-bold text-slate-800">優勢：</span><span class="text-slate-600">${f.pros}</span></div>
+              <div class="text-xs"><span class="font-bold text-rose-700">注意坑點：</span><span class="text-slate-600">${f.pitfall}</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFormatsGrid() {
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = FORMATS.filter(f => {
+          const matchCat = activeCategory === 'all' || f.cat === activeCategory;
+          const matchSearch = !q ||
+            f.name.toLowerCase().includes(q) ||
+            f.ext.toLowerCase().includes(q) ||
+            f.geo.toLowerCase().includes(q) ||
+            f.software.toLowerCase().includes(q) ||
+            f.analogy.toLowerCase().includes(q);
+          return matchCat && matchSearch;
+        });
+
+        if (filtered.length === 0) {
+          formatsGridEl.innerHTML = `
+            <div class="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 text-slate-500 text-sm">
+              找不到符合「${searchQuery}」的 3D 格式，請嘗試其他關鍵字（如 STEP, STL, GLB, DXF）。
+            </div>
+          `;
+          return;
+        }
+
+        formatsGridEl.innerHTML = filtered.map(f => {
+          const isSelected = f.id === activeFormatId;
+          return `
+            <button type="button" data-format-id="${f.id}" class="format-card text-left p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${isSelected ? 'bg-blue-50/60 border-blue-500 ring-2 ring-blue-500/20' : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-sm'}">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="font-bold text-base text-slate-900">${f.name}</span>
+                  <span class="text-[11px] code-font px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${f.ext}</span>
+                </div>
+                <div class="text-xs font-semibold text-blue-600 mb-1.5">${f.geo}</div>
+                <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${f.analogy}</p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                <span>${f.catLabel}</span>
+                <span class="text-blue-600 font-semibold">點擊詳看 →</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('cat-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.cat-btn');
+        if (!btn) return;
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll('.cat-btn').forEach(b => {
+          const active = b.dataset.cat === activeCategory;
+          b.className = active
+            ? 'cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-slate-900 text-white transition-colors'
+            : 'cat-btn px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors';
+        });
+        renderFormatsGrid();
+      });
+
+      document.getElementById('format-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderFormatsGrid();
+      });
+
+      formatsGridEl.addEventListener('click', (e) => {
+        const card = e.target.closest('.format-card');
+        if (!card) return;
+        renderFormatDetail(card.dataset.formatId);
+        renderFormatsGrid();
+        formatDetailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      // --- 4b. Data: AI + 3D Modes ---
+      const AI_MODES = {
+        gen3d: {
+          title: '1. 文字／圖片直接生 3D 模型（Tripo3D / Meshy / Rodin → Blender）',
+          desc: '上傳一張角色草圖或產品正面照，AI 會在 1 分鐘內生成帶 PBR 貼圖的 GLB 或 OBJ 網格。接著匯入 Blender 進行「減面（Decimate）」與「水密修補（3D-Print Toolbox）」，就能同時滿足 Three.js 網頁展示或 3D 列印實品。',
+          codeTitle: '常用 AI 提示詞 / 轉檔檢查流程',
+          code: `1. 生成端 (Tripo3D / Meshy)：
+   "A cute robotic desk lamp, clean silhouette, stylized matte plastic, T-pose, front view"
+2. 下載格式選擇：.glb (保留 PBR 貼圖) 或 .obj
+3. 進 Blender 處理：
+   - 網頁用：Decimate Modifier 降到 20,000 面以內 → 匯出 .glb (開啟 Draco 壓縮)
+   - 列印用：檢查 Non-Manifold 破面並填補 → 匯出 .3mf / .stl`
+        },
+        mcp: {
+          title: '2. Blender MCP（讓 AI 助理直接連進 Blender 建模與打光）',
+          desc: '透過開源的 Blender MCP (Model Context Protocol) 外掛，Claude 或 Cursor 等 AI 代理可以直接讀取你 Blender 裡的場景物件，並自動執行 Python (bpy) 腳本完成建模、套用材質與打光。',
+          codeTitle: 'AI 自動執行的 Blender Python (bpy) 範例',
+          code: `import bpy
+# AI 透過 Blender MCP 自動建立不鏽鋼圓柱零件並加倒角
+bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.0, depth=2.5, location=(0, 0, 1.25))
+obj = bpy.context.active_object
+bevel = obj.modifiers.new(name="Bevel", type='BEVEL')
+bevel.width = 0.05
+bevel.segments = 3`
+        },
+        cadscript: {
+          title: '3. AI 寫精準參數化 CAD 腳本（FreeCAD Python / OpenSCAD / CADAM）',
+          desc: '圖片生 3D 無法控制毫米級公差，但工程師可以讓 AI 撰寫 FreeCAD 或 OpenSCAD 程式碼（或使用 CADAM），精準做出帶 M3 螺絲孔與卡榫的機構外殼，再匯出 STEP 送 CNC 工廠。',
+          codeTitle: 'AI 生成的 OpenSCAD / FreeCAD 機構腳本範例',
+          code: `// AI 生成的 80x50mm 帶四角 M3 螺絲孔底座（可直接匯出 STL / STEP）
+difference() {
+  cube([80, 50, 6], center=true);
+  for (x = [-34, 34], y = [-19, 19]) {
+    translate([x, y, 0]) cylinder(h=8, d=3.2, center=true, $fn=32);
+  }
+}`
+        },
+        threejs: {
+          title: '4. AI Vibe Coding 秒寫 Three.js 互動網頁（GLB 即時載入）',
+          desc: '把 Blender 準備好的 GLB 模型交給網頁，請 AI 撰寫 Three.js 程式碼設定 GLTFLoader、環境光與 OrbitControls，幾分鐘就能完成 360° 產品展示頁或工廠設備數位孿生監控畫面。',
+          codeTitle: 'Three.js 載入 Blender GLB 模型核心片段',
+          code: `const loader = new THREE.GLTFLoader();
+loader.load('robot_arm.glb', (gltf) => {
+  const model = gltf.scene;
+  scene.add(model);
+  // 綁定數位孿生即時感測器數據旋轉關節
+  model.getObjectByName('Joint_1').rotation.y = sensorAngle;
+});`
+        }
+      };
+
+      const aiDetailEl = document.getElementById('ai-mode-detail');
+      function renderAiMode(key) {
+        const m = AI_MODES[key] || AI_MODES.gen3d;
+        aiDetailEl.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 space-y-2">
+              <h4 class="text-base font-bold text-slate-900">${m.title}</h4>
+              <p class="text-sm text-slate-700 leading-relaxed">${m.desc}</p>
+            </div>
+            <div class="lg:col-span-7 rounded-xl overflow-hidden border border-slate-800 bg-slate-900 text-slate-100">
+              <div class="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-slate-700">
+                <span class="text-xs font-bold text-purple-300">${m.codeTitle}</span>
+                <button type="button" id="copy-ai-code" class="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2 py-1 rounded bg-slate-700/60">
+                  <span>複製</span>
+                </button>
+              </div>
+              <pre id="ai-code-block" class="p-4 text-xs code-font leading-relaxed overflow-x-auto"><code>${m.code.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>
+            </div>
+          </div>
+        `;
+        const copyAiBtn = document.getElementById('copy-ai-code');
+        if (copyAiBtn) {
+          copyAiBtn.addEventListener('click', () => {
+            const text = document.getElementById('ai-code-block').innerText;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(() => showToast('已複製 AI 實戰範例')).catch(() => fallbackCopy(text));
+            } else {
+              fallbackCopy(text);
+            }
+          });
+        }
+      }
+
+      const aiBtnsEl = document.getElementById('ai-mode-btns');
+      if (aiBtnsEl) {
+        aiBtnsEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('.ai-mode-btn');
+          if (!btn) return;
+          const modeKey = btn.dataset.aimode;
+          document.querySelectorAll('.ai-mode-btn').forEach(b => {
+            const active = b.dataset.aimode === modeKey;
+            b.className = active
+              ? 'ai-mode-btn p-3.5 rounded-xl border-2 border-purple-600 bg-purple-50 text-left transition-all'
+              : 'ai-mode-btn p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all';
+            const t = b.querySelector('div:first-child');
+            if (t) t.className = active ? 'text-xs font-bold text-purple-700' : 'text-xs font-bold text-slate-800';
+          });
+          renderAiMode(modeKey);
+        });
+      }
+
+      // --- 5. Pipeline Stage Detail ---
+      const stageDetailEl = document.getElementById('stage-detail');
+      function renderStage(key) {
+        const s = STAGES[key] || STAGES['cnc-cad'];
+        stageDetailEl.innerHTML = `
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-2 flex-1">
+              <span class="inline-block px-2.5 py-0.5 rounded-md bg-blue-100 text-blue-800 text-xs font-bold">${s.badge}</span>
+              <h3 class="text-lg font-bold text-slate-900">${s.title}</h3>
+              <p class="text-sm text-slate-700 leading-relaxed">${s.desc}</p>
+            </div>
+            <div class="md:w-80 bg-white p-4 rounded-xl border border-slate-200 space-y-2 shrink-0">
+              <div class="text-xs"><strong class="text-slate-900">代表軟體 / 設備：</strong><span class="text-slate-600">${s.tools}</span></div>
+              <div class="text-xs"><strong class="text-amber-700">實務避坑提示：</strong><span class="text-slate-600">${s.tips}</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById('pipeline-svg').addEventListener('click', (e) => {
+        const node = e.target.closest('.svg-node');
+        if (!node) return;
+        document.querySelectorAll('.svg-node').forEach(n => n.classList.remove('active'));
+        node.classList.add('active');
+        renderStage(node.dataset.stage);
+      });
+
+      // --- 6. Goal Decision Advisor ---
+      const goalResultEl = document.getElementById('goal-result');
+      function renderGoal(key) {
+        const g = GOALS[key] || GOALS.cnc;
+        goalResultEl.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div class="md:col-span-5 space-y-3">
+              <div class="text-xs font-bold text-slate-500">目標：{gTitle}</div>
+              <div class="p-3.5 rounded-xl bg-white border border-blue-200">
+                <div class="text-xs text-slate-500">最佳交付格式</div>
+                <div class="text-lg font-bold text-blue-700 mt-0.5 code-font">${g.primary}</div>
+              </div>
+              <div class="text-xs text-slate-600"><strong>備用格式：</strong>${g.backup}</div>
+              <div class="text-xs text-slate-600"><strong>建議軟體：</strong>${g.software}</div>
+            </div>
+            <div class="md:col-span-7 bg-white p-4 rounded-xl border border-slate-200 space-y-2">
+              <div class="text-xs font-bold text-slate-800">送件 / 匯出前必做檢查清單</div>
+              <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4">
+                ${g.checklist.map(item => `<li>${item}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        `.replace('{gTitle}', g.title);
+      }
+
+      document.getElementById('goal-buttons').addEventListener('click', (e) => {
+        const btn = e.target.closest('.goal-btn');
+        if (!btn) return;
+        const goalKey = btn.dataset.goal;
+        document.querySelectorAll('.goal-btn').forEach(b => {
+          const active = b.dataset.goal === goalKey;
+          b.className = active
+            ? 'goal-btn p-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-left transition-all'
+            : 'goal-btn p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all';
+          const titleDiv = b.querySelector('div:first-child');
+          if (titleDiv) titleDiv.className = active ? 'text-xs font-bold text-blue-700' : 'text-xs font-bold text-slate-800';
+        });
+        renderGoal(goalKey);
+      });
+
+      // --- 7. Copy Buttons & Mobile Menu ---
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        setTimeout(() => t.classList.add('hidden'), 2200);
+      }
+
+      document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.dataset.copy;
+          const el = document.getElementById(targetId);
+          if (!el) return;
+          const text = el.innerText;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('已複製 G-code 範例到剪貼簿')).catch(() => fallbackCopy(text));
+          } else {
+            fallbackCopy(text);
+          }
+        });
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製 G-code 範例到剪貼簿');
+        } catch (err) {
+          showToast('複製失敗，請手動選取文字');
+        }
+        document.body.removeChild(ta);
+      }
+
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+        document.getElementById('mobile-menu').classList.toggle('hidden');
+      });
+
+      // --- 8. Three.js Interactive Geometry Lab ---
+      function initThreeLab() {
+        const canvas = document.getElementById('three-canvas');
+        if (!canvas || typeof THREE === 'undefined') return;
+        const container = canvas.parentElement;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 0.4, 3.4);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight, false);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+        scene.add(ambientLight);
+        const dirLight1 = new THREE.DirectionalLight(0x93c5fd, 0.9);
+        dirLight1.position.set(4, 5, 4);
+        scene.add(dirLight1);
+        const dirLight2 = new THREE.DirectionalLight(0x34d399, 0.45);
+        dirLight2.position.set(-4, -3, 2);
+        scene.add(dirLight2);
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        let solidMesh = null;
+        let wireMesh = null;
+
+        const segSlider = document.getElementById('seg-slider');
+        const segValEl = document.getElementById('seg-val');
+        const wireToggle = document.getElementById('wireframe-toggle');
+        const flatToggle = document.getElementById('flat-toggle');
+        const triCountEl = document.getElementById('tri-count');
+        const stlSizeEl = document.getElementById('stl-size');
+        const badgeEl = document.getElementById('canvas-badge');
+        const insightEl = document.getElementById('geo-insight');
+
+        function rebuildSphere() {
+          const seg = parseInt(segSlider.value, 10);
+          const showWire = wireToggle.checked;
+          const flat = flatToggle.checked;
+          segValEl.textContent = seg;
+
+          if (solidMesh) {
+            solidMesh.geometry.dispose();
+            solidMesh.material.dispose();
+            group.remove(solidMesh);
+          }
+          if (wireMesh) {
+            wireMesh.geometry.dispose();
+            wireMesh.material.dispose();
+            group.remove(wireMesh);
+          }
+
+          const geo = new THREE.SphereGeometry(1.15, seg, Math.max(4, Math.floor(seg * 0.75)));
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0x3b82f6,
+            roughness: 0.35,
+            metalness: 0.25,
+            flatShading: flat
+          });
+          solidMesh = new THREE.Mesh(geo, mat);
+          group.add(solidMesh);
+
+          if (showWire) {
+            const wireGeo = new THREE.WireframeGeometry(geo);
+            const wireMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.42 });
+            wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+            group.add(wireMesh);
+          }
+
+          const tris = geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+          triCountEl.textContent = Math.round(tris).toLocaleString();
+          const kb = Math.max(1, Math.round((84 + tris * 50) / 1024));
+          stlSizeEl.textContent = '~' + kb + ' KB';
+
+          if (seg <= 12 && flat) {
+            badgeEl.textContent = '當前模擬：低面數粗糙 STL';
+            insightEl.textContent = '面數過低時，球體邊緣出現明顯的平面切角！如果把這種 STL 送去 3D 列印或 CNC，做出來的實品表面就會有一塊一塊的棱角。';
+          } else if (!showWire && !flat && seg >= 36) {
+            badgeEl.textContent = '當前模擬：CAD 數學曲面 (STEP)';
+            insightEl.textContent = '真正的 STEP 檔在電腦裡是「數學公式」而非網格，不管放大幾倍邊緣永遠完美圓滑，因此 CNC 工程師能直接抓取圓心與直徑。';
+          } else {
+            badgeEl.textContent = '當前模擬：一般網格 (GLB / STL)';
+            insightEl.textContent = '透過調整三角形密度，我們可以在「檔案大小」與「外觀平滑度」之間取得平衡。網頁 GLB 通常用較低面數搭配平滑著色來節省流量。';
+          }
+        }
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = btn.dataset.preset;
+            if (p === 'low-stl') {
+              segSlider.value = 10;
+              wireToggle.checked = true;
+              flatToggle.checked = true;
+            } else if (p === 'glb-smooth') {
+              segSlider.value = 24;
+              wireToggle.checked = true;
+              flatToggle.checked = false;
+            } else {
+              segSlider.value = 48;
+              wireToggle.checked = false;
+              flatToggle.checked = false;
+            }
+            rebuildSphere();
+          });
+        });
+
+        segSlider.addEventListener('input', rebuildSphere);
+        wireToggle.addEventListener('change', rebuildSphere);
+        flatToggle.addEventListener('change', rebuildSphere);
+
+        // Drag to rotate
+        let isDragging = false;
+        let prevX = 0, prevY = 0;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevX;
+          const dy = e.clientY - prevY;
+          group.rotation.y += dx * 0.008;
+          group.rotation.x += dy * 0.008;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+
+        window.addEventListener('resize', () => {
+          if (!container.clientWidth || !container.clientHeight) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight, false);
+        });
+
+        rebuildSphere();
+
+        function animate() {
+          requestAnimationFrame(animate);
+          if (!isDragging) {
+            group.rotation.y += 0.003;
+          }
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      // Initialize all views
+      window.addEventListener('load', () => {
+        renderOssDetail('freecad');
+        renderAiMode('gen3d');
+        renderFormatDetail('step');
+        renderFormatsGrid();
+        renderStage('cnc-cad');
+        renderGoal('cnc');
+        if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+        }
+        initThreeLab();
+      });
+    })();
+  </script>
+</body>
+</html>
