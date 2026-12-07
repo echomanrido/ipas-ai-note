@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js 3D 程式生成邏輯與即時模擬器</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- 載入 Three.js r134 與 OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          boxShadow: {
+            'card': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            'editor': '0 20px 35px -10px rgba(2, 6, 23, 0.35)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-feature-settings: "palt";
+    }
+    /* 雙層彩色程式碼編輯器對齊設定 */
+    .editor-layer {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      line-height: 1.625;
+      padding: 1rem;
+      margin: 0;
+      border: 0;
+      tab-size: 2;
+      -moz-tab-size: 2;
+      white-space: pre;
+      word-wrap: normal;
+      letter-spacing: 0px;
+      font-variant-ligatures: none;
+    }
+    .code-editor {
+      caret-color: #38bdf8;
+    }
+    .code-editor::-webkit-scrollbar,
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .code-editor::-webkit-scrollbar-track,
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .code-editor::-webkit-scrollbar-thumb,
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .code-editor::-webkit-scrollbar-thumb:hover,
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- 頂部技術工作坊導覽列 -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a href="../index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold border border-indigo-200 transition shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          返回首頁
+        </a>
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-600 text-white flex items-center justify-center font-mono font-bold text-sm shadow-sm">
+          3D
+        </div>
+        <div>
+          <span class="font-black text-slate-900 tracking-tight text-sm sm:text-base">Three.js 3D 程式生成邏輯與即時模擬器</span>
+          <span class="hidden xl:inline-block ml-2 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-mono">WebGL • Live Sandbox</span>
+        </div>
+      </div>
+      <nav class="hidden md:flex items-center gap-5 text-xs lg:text-sm font-semibold text-slate-600">
+        <a href="#sec-overview" class="hover:text-indigo-600 transition-colors">1. 生成與運作架構</a>
+        <a href="#sec-cheatsheet" class="hover:text-cyan-600 transition-colors">2. 幾何與材質對照表</a>
+        <a href="#sec-playground" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors">3. 雙向即時模擬器</a>
+        <a href="#sec-principles" class="hover:text-amber-600 transition-colors">4. 四大核心法則</a>
+        <a href="#sec-csharp-twin" class="hover:text-emerald-600 transition-colors">5. C# 數位孿生整合</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-16 sm:space-y-20">
+
+    <!-- =====================================================================
+         第一區：頂部導覽與技術核心總覽 (Hero & 運作邏輯架構)
+    ====================================================================== -->
+    <section id="sec-overview" class="space-y-8">
+      <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-card border border-slate-200/90 space-y-8">
+        <div class="max-w-4xl space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-bold">
+            <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
+            AI 空間推理 × 瀏覽器即時渲染管線
+          </div>
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+            Three.js 3D 程式生成邏輯與即時模擬器
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600 leading-relaxed">
+            Gemini 並不會直接輸出靜態的 3D 模型檔案，而是將自然語言需求轉譯為<strong class="text-indigo-700 font-bold">宣告式的 JavaScript 空間藍圖</strong>；隨後交由瀏覽器端載入 <strong class="text-cyan-700 font-bold">Three.js 場景圖（Scene Graph）</strong>，調用本機顯示卡的 <strong class="text-slate-900 font-bold">WebGL GPU 管線</strong>，以每秒 60 幀（60FPS）即時光柵化為可自由旋轉縮放的互動 3D 畫面。
+          </p>
+        </div>
+
+        <!-- Inline SVG 技術架構圖 -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">FULL DATA FLOW PIPELINE • 完整資料流與引擎架構</span>
+            <div class="flex items-center gap-4 text-xs font-semibold">
+              <span class="flex items-center gap-1.5 text-indigo-600"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-600"></span>Phase 1：AI 靜態程式碼生成</span>
+              <span class="flex items-center gap-1.5 text-cyan-600"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-600"></span>Phase 2：瀏覽器 60FPS 即時渲染</span>
+            </div>
+          </div>
+
+          <div class="w-full overflow-x-auto custom-scroll">
+            <svg viewBox="0 0 1120 310" class="w-full h-auto min-w-[860px] rounded-2xl bg-slate-950 border border-slate-800" role="img" aria-label="Prompt 需求到 Gemini 空間程式碼生成，再到 Three.js 核心五要素與 WebGL Renderer 渲染循環的完整資料流">
+              <defs>
+                <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+                </marker>
+                <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+                </marker>
+                <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+                </marker>
+              </defs>
+
+              <rect x="18" y="18" width="430" height="274" rx="16" fill="#1e1b4b" stroke="#4338ca" stroke-width="1.5" />
+              <rect x="34" y="34" width="220" height="26" rx="8" fill="#4f46e5" />
+              <text x="144" y="51" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800">Phase 1：Gemini 空間程式碼生成</text>
+
+              <rect x="34" y="78" width="175" height="194" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
+              <text x="48" y="102" fill="#818cf8" font-size="11" font-weight="700">1. PROMPT 空間需求</text>
+              <text x="48" y="126" fill="#f8fafc" font-size="14" font-weight="800">自然語言描述</text>
+              <text x="48" y="152" fill="#94a3b8" font-size="11.5">• 物件形狀（方、圓、柱）</text>
+              <text x="48" y="172" fill="#94a3b8" font-size="11.5">• 空間座標與色彩材質</text>
+              <text x="48" y="192" fill="#94a3b8" font-size="11.5">• 旋轉速度與互動規則</text>
+              <rect x="48" y="216" width="147" height="40" rx="8" fill="#1e293b" />
+              <text x="121" y="240" text-anchor="middle" fill="#c7d2fe" font-size="11" font-family="monospace">「藍色立方體與紅球」</text>
+
+              <line x1="212" y1="175" x2="246" y2="175" stroke="#818cf8" stroke-width="2.5" marker-end="url(#arrowIndigo)" />
+
+              <rect x="252" y="78" width="180" height="194" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="1.5" />
+              <text x="266" y="102" fill="#818cf8" font-size="11" font-weight="700">2. GEMINI 幾何推理</text>
+              <text x="266" y="126" fill="#f8fafc" font-size="14" font-weight="800">產出 JS 宣告藍圖</text>
+              <text x="266" y="152" fill="#94a3b8" font-size="11.5">• 挑選對應 Geometry API</text>
+              <text x="266" y="172" fill="#94a3b8" font-size="11.5">• 計算避免重疊的 (X,Y,Z)</text>
+              <text x="266" y="192" fill="#94a3b8" font-size="11.5">• 補齊光源與渲染迴圈</text>
+              <rect x="266" y="216" width="152" height="40" rx="8" fill="#312e81" />
+              <text x="342" y="240" text-anchor="middle" fill="#e0e7ff" font-size="11" font-family="monospace">buildScene(scene)</text>
+
+              <line x1="452" y1="175" x2="494" y2="175" stroke="#fbbf24" stroke-width="3" stroke-dasharray="5,3" marker-end="url(#arrowAmber)" />
+              <rect x="448" y="142" width="52" height="22" rx="6" fill="#f59e0b" />
+              <text x="474" y="157" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="900">執行腳本</text>
+
+              <rect x="500" y="18" width="602" height="274" rx="16" fill="#083344" stroke="#0891b2" stroke-width="1.5" />
+              <rect x="516" y="34" width="295" height="26" rx="8" fill="#0891b2" />
+              <text x="663" y="51" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800">Phase 2：Three.js 核心五要素 × WebGL 管線</text>
+
+              <rect x="516" y="76" width="165" height="58" rx="10" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5" />
+              <text x="528" y="98" fill="#22d3ee" font-size="12" font-weight="800">① Scene（3D 舞台）</text>
+              <text x="528" y="118" fill="#94a3b8" font-size="11">樹狀場景空間容器</text>
+
+              <rect x="516" y="144" width="165" height="68" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1.5" />
+              <text x="528" y="165" fill="#34d399" font-size="12" font-weight="800">② Mesh（網格實體）</text>
+              <text x="528" y="184" fill="#cbd5e1" font-size="11">Geometry 骨架 +</text>
+              <text x="528" y="200" fill="#cbd5e1" font-size="11">Material 表面材質</text>
+
+              <rect x="516" y="222" width="165" height="54" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5" />
+              <text x="528" y="243" fill="#fbbf24" font-size="12" font-weight="800">③ Light ＋ ④ Camera</text>
+              <text x="528" y="262" fill="#94a3b8" font-size="11">光源明暗 ＋ 透視攝影機</text>
+
+              <line x1="684" y1="105" x2="730" y2="155" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" />
+              <line x1="684" y1="178" x2="730" y2="178" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" />
+              <line x1="684" y1="248" x2="730" y2="200" stroke="#22d3ee" stroke-width="2" marker-end="url(#arrowCyan)" />
+
+              <rect x="736" y="76" width="348" height="200" rx="14" fill="#164e63" stroke="#67e8f9" stroke-width="2" />
+              <rect x="752" y="92" width="215" height="24" rx="6" fill="#06b6d4" />
+              <text x="859" y="108" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="900">⑤ WebGLRenderer（GPU 渲染）</text>
+              <rect x="980" y="92" width="88" height="24" rx="12" fill="#fbbf24" />
+              <text x="1024" y="108" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="900">↻ 60 FPS</text>
+
+              <text x="752" y="140" fill="#ffffff" font-size="14" font-weight="800">requestAnimationFrame 渲染循環</text>
+              <text x="752" y="165" fill="#cffafe" font-size="12">1. 更新物件矩陣：mesh.rotation.y += speed</text>
+              <text x="752" y="187" fill="#cffafe" font-size="12">2. 攝影機視錐裁剪與 3D → 2D 投影變換</text>
+              <text x="752" y="209" fill="#cffafe" font-size="12">3. GPU 着色器計算光影並光柵化輸出像素</text>
+
+              <rect x="752" y="226" width="316" height="36" rx="8" fill="#082f49" stroke="#22d3ee" stroke-width="1" />
+              <text x="910" y="249" text-anchor="middle" fill="#67e8f9" font-size="12" font-family="monospace" font-weight="700">renderer.render(scene, camera)</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         第二區：Three.js 基本幾何圖形與材質對照表
+    ====================================================================== -->
+    <section id="sec-cheatsheet" class="space-y-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <span class="text-xs font-bold tracking-widest uppercase text-cyan-600">SECTION 02 • GEOMETRY & MATERIAL CHEATSHEET</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">Three.js 基本幾何圖形與材質對照表</h2>
+        </div>
+        <p class="text-sm text-slate-600">
+          點擊任一形狀右側的<span class="font-bold text-indigo-600">「套用到下方模擬器」</span>，立即在 3D 畫布與程式碼中查看生成效果！
+        </p>
+      </div>
+
+      <!-- 幾何圖形對照主表 -->
+      <div class="bg-white rounded-3xl shadow-card border border-slate-200/90 overflow-hidden">
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse min-w-[820px]">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200 text-xs uppercase tracking-wider">
+                <th class="py-4 px-5 font-bold">基礎幾何形狀</th>
+                <th class="py-4 px-5 font-bold">Three.js 建構式語法</th>
+                <th class="py-4 px-5 font-bold">核心參數與生成原理說明</th>
+                <th class="py-4 px-5 font-bold text-right">即時互動測試</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-sm">
+              <tr class="hover:bg-indigo-50/40 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-base shrink-0">◼</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">方形 / 立方體</div>
+                      <div class="text-xs font-mono text-slate-500">BoxGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-indigo-700 bg-slate-50/60">
+                  new THREE.BoxGeometry(<br/>&nbsp;&nbsp;width, height, depth<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  分別設定 <strong>X 軸寬度、Y 軸高度、Z 軸深度</strong>。由 6 個矩形面（12 個三角形）組成，常用於建築大樓、箱體、機械底座與地板。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="box" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試方形
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="hover:bg-cyan-50/40 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center font-bold text-base shrink-0">●</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">圓形 / 球體</div>
+                      <div class="text-xs font-mono text-slate-500">SphereGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-cyan-700 bg-slate-50/60">
+                  new THREE.SphereGeometry(<br/>&nbsp;&nbsp;radius, widthSegments, heightSegments<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  <strong>radius</strong> 為半徑；電腦無法畫出真正無限平滑的曲線，需靠 <strong>經度分段 (widthSegments)</strong> 與 <strong>緯度分段 (heightSegments)</strong>（如 32×32）用大量微小多邊形逼近圓滑曲面。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="sphere" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試球體
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="hover:bg-emerald-50/40 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-base shrink-0">▮</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">圓柱體</div>
+                      <div class="text-xs font-mono text-slate-500">CylinderGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-emerald-700 bg-slate-50/60">
+                  new THREE.CylinderGeometry(<br/>&nbsp;&nbsp;radiusTop, radiusBottom, height, radialSegments<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  設定<strong>頂部半徑、底部半徑、高度與圓周分段數</strong>。若上下半徑不同可做出圓台或漏斗；常用於機械關節軸承、輪子、柱子與儲能槽。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="cylinder" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試圓柱
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="hover:bg-amber-50/40 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-base shrink-0">▲</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">圓錐體</div>
+                      <div class="text-xs font-mono text-slate-500">ConeGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-amber-700 bg-slate-50/60">
+                  new THREE.ConeGeometry(<br/>&nbsp;&nbsp;radius, height, radialSegments<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  本質上是頂部半徑為 0 的圓柱體。若將 <strong>radialSegments</strong> 設為 4 即變成四角金字塔；常用於箭頭指標、雷達視錐、屋頂或火箭鼻錐。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="cone" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試圓錐
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="hover:bg-purple-50/40 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-base shrink-0">◎</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">圓環 / 甜甜圈</div>
+                      <div class="text-xs font-mono text-slate-500">TorusGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-purple-700 bg-slate-50/60">
+                  new THREE.TorusGeometry(<br/>&nbsp;&nbsp;radius, tube, radialSegments, tubularSegments<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  <strong>radius</strong> 為圓環中心到管心的半徑，<strong>tube</strong> 為管身粗細半徑。非常適合製作原子軌道環、星環、方向盤或科技全息光圈。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="torus" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試圓環
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="hover:bg-slate-50 transition-colors">
+                <td class="py-4 px-5 align-top">
+                  <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-base shrink-0">▭</span>
+                    <div>
+                      <div class="font-extrabold text-slate-900">平面</div>
+                      <div class="text-xs font-mono text-slate-500">PlaneGeometry</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-4 px-5 align-top font-mono text-xs text-slate-700 bg-slate-50/60">
+                  new THREE.PlaneGeometry(<br/>&nbsp;&nbsp;width, height<br/>)
+                </td>
+                <td class="py-4 px-5 align-top text-slate-600 leading-relaxed">
+                  預設垂直立於 XY 平面，若要當作地面需執行 <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-xs">mesh.rotation.x = -Math.PI / 2</code> 放平；常用於地面、牆面與數據背板。
+                </td>
+                <td class="py-4 px-5 align-top text-right">
+                  <button type="button" data-apply-shape="plane" class="apply-shape-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                    ▶ 測試平面
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 材質 (Material) 與網格組合 (Mesh) 對照小表 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-8 bg-white rounded-2xl p-6 shadow-card border border-slate-200/90 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-extrabold text-slate-900">材質（Material）核心對照小表</h3>
+            <span class="text-xs font-mono text-slate-500">決定光線如何與表面互動</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="font-mono text-xs font-bold text-slate-700">MeshBasicMaterial</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">不受光源影響（自發亮）</span>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                即使場景沒有任何燈光也能看見純色，但沒有立體明暗陰影層次；適合全息線框、發光粒子與偵錯。
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+              <div class="font-mono text-xs font-bold text-indigo-800">MeshStandardMaterial</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-indigo-600 text-white text-xs font-bold">PBR 物理擬真材質（最推薦）</span>
+              <p class="text-xs text-slate-700 leading-relaxed">
+                支援真實物理光影，透過 <code class="font-mono">metalness</code>（金屬度 0~1）與 <code class="font-mono">roughness</code>（粗糙度 0~1）呈現霧面塑膠到拉絲金屬質感。
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-cyan-50/70 border border-cyan-200/80 space-y-2">
+              <div class="font-mono text-xs font-bold text-cyan-800">MeshPhongMaterial</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-cyan-600 text-white text-xs font-bold">鏡面高光澤材質</span>
+              <p class="text-xs text-slate-700 leading-relaxed">
+                透過 <code class="font-mono">shininess</code> 控制鏡面反光光斑大小，運算比 PBR 輕量，適合光滑陶瓷、漆面或塑膠表面。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-slate-900 text-slate-100 rounded-2xl p-6 shadow-card border border-slate-800 flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <span class="text-xs font-mono font-bold text-cyan-400">MESH ASSEMBLY & TRANSFORM</span>
+            <h3 class="text-lg font-extrabold text-white">如何組裝並定位 3D 物件？</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              幾何體（骨架）與材質（外皮）必須透過 <code class="text-cyan-300 font-mono">Mesh</code> 結合，才能放入場景並設定空間座標與旋轉角度：
+            </p>
+          </div>
+          <pre class="bg-slate-950 rounded-xl p-3.5 font-mono text-xs text-slate-200 border border-slate-800 overflow-x-auto leading-relaxed"><code><span class="text-slate-400">// 1. 骨架 + 外皮 = 網格實體</span>
+<span class="text-indigo-400">const</span> mesh = <span class="text-indigo-400">new</span> THREE.<span class="text-emerald-300">Mesh</span>(geo, mat);
+
+<span class="text-slate-400">// 2. 設定空間位置 (X, Y, Z)</span>
+mesh.position.<span class="text-sky-300">set</span>(<span class="text-amber-300">0</span>, <span class="text-amber-300">1.5</span>, <span class="text-amber-300">0</span>);
+
+<span class="text-slate-400">// 3. 設定旋轉弧度 (Radians)</span>
+mesh.rotation.<span class="text-sky-300">set</span>(<span class="text-amber-300">0</span>, Math.PI / <span class="text-amber-300">4</span>, <span class="text-amber-300">0</span>);
+scene.<span class="text-sky-300">add</span>(mesh);</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         第三區：雙向即時程式碼模擬器 (Live Code Playground + 3D 渲染視口)
+    ====================================================================== -->
+    <section id="sec-playground" class="space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-4">
+        <div>
+          <span class="text-xs font-bold tracking-widest uppercase text-indigo-600">SECTION 03 • INTERACTIVE LIVE CODE PLAYGROUND</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">雙向即時程式碼模擬器（改程式碼 → 3D 畫面即時變）</h2>
+        </div>
+
+        <!-- 一鍵預設範例 (Presets) 切換列（含機丙第二題） -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-500 mr-1">預設範例：</span>
+          <button type="button" data-preset="boxAndSphere" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer">
+            1. 基本方與圓組合
+          </button>
+          <button type="button" data-preset="minimalBox" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer">
+            2. 單一立方體 (最小骨架)
+          </button>
+          <button type="button" data-preset="smoothSphere" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer">
+            3. 單一球體 (分段數對比)
+          </button>
+          <button type="button" data-preset="isometricCity" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer">
+            4. 等角微縮城市
+          </button>
+          <button type="button" data-preset="robotArm" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer">
+            5. 工業機械臂關節雛形
+          </button>
+          <button type="button" data-preset="mechatronics2" class="preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer">
+            6. 機丙第二題 (重物檢知與輸送)
+          </button>
+        </div>
+      </div>
+
+      <!-- 左右雙欄工作區 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- 左側（6 欄）：彩色可編輯 JavaScript 程式碼編輯器 -->
+        <div class="lg:col-span-6 flex flex-col rounded-3xl bg-slate-950 border border-slate-800 shadow-editor overflow-hidden">
+          <!-- 編輯器頂部控制列 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-900 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              </div>
+              <span class="ml-1 font-mono text-xs font-bold text-slate-300">scene-builder.js</span>
+              <span id="execStatusBadge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] shrink-0">✓ 已同步渲染</span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 cursor-pointer select-none">
+                <input id="autoRunCheckbox" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-cyan-500 cursor-pointer" />
+                <span>自動即時執行</span>
+              </label>
+
+              <button id="copyEditorBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+                複製
+              </button>
+
+              <button id="runCodeBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-sm transition-all cursor-pointer">
+                ▶ 執行更新 3D
+              </button>
+            </div>
+          </div>
+
+          <!-- 一鍵新增 3D 元件工具列（點擊自動插入程式碼、反白顯示並即時更新 3D） -->
+          <div class="px-4 py-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-cyan-300 mr-1">➕ 加入元件：</span>
+            <button type="button" data-insert-comp="box" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all cursor-pointer">
+              ◼ 方形
+            </button>
+            <button type="button" data-insert-comp="sphere" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-500/40 text-xs font-bold transition-all cursor-pointer">
+              ● 圓球
+            </button>
+            <button type="button" data-insert-comp="cylinder" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-500/40 text-xs font-bold transition-all cursor-pointer">
+              ▮ 圓柱
+            </button>
+            <button type="button" data-insert-comp="cone" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/40 text-xs font-bold transition-all cursor-pointer">
+              ▲ 圓錐
+            </button>
+            <button type="button" data-insert-comp="torus" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-500/40 text-xs font-bold transition-all cursor-pointer">
+              ◎ 圓環
+            </button>
+            <button type="button" data-insert-comp="light" class="insert-comp-btn px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-500/40 text-xs font-bold transition-all cursor-pointer">
+              💡 點光源
+            </button>
+          </div>
+
+          <!-- 可編輯程式碼 Textarea（搭配同步彩色語法高亮層） -->
+          <div class="relative flex-1 h-[430px] lg:h-[490px] bg-slate-950 overflow-hidden">
+            <pre
+              id="codeHighlight"
+              aria-hidden="true"
+              class="editor-layer pointer-events-none absolute inset-0 w-full h-full overflow-hidden text-slate-100 select-none"
+            ><code id="codeHighlightContent"></code></pre>
+            <textarea
+              id="codeEditor"
+              spellcheck="false"
+              wrap="off"
+              aria-label="Three.js 場景建構 JavaScript 程式碼編輯器"
+              class="code-editor editor-layer relative z-10 w-full h-full bg-transparent text-transparent selection:bg-amber-400/35 resize-none focus:outline-none overflow-auto"
+            ></textarea>
+          </div>
+
+          <!-- 即時錯誤捕捉提示列 -->
+          <div id="errorConsole" class="hidden px-4 py-3 bg-rose-950/95 border-t border-rose-800 text-rose-200 font-mono text-xs flex items-start gap-2.5">
+            <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px] shrink-0 mt-0.5">SYNTAX / RUNTIME ERROR</span>
+            <span id="errorMessage" class="break-all leading-relaxed"></span>
+          </div>
+        </div>
+
+        <!-- 右側（6 欄）：即時互動 Three.js 3D 模擬器視口 -->
+        <div class="lg:col-span-6 flex flex-col rounded-3xl bg-slate-950 border border-slate-800 shadow-editor overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-900 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="relative flex h-2.5 w-2.5">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
+              </span>
+              <span class="text-xs font-bold text-white">WebGL 3D 即時模擬視口</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="toggleGridBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-cyan-950 text-cyan-300 border border-cyan-800 transition-colors cursor-pointer">
+                網格 Grid：開
+              </button>
+              <button id="toggleAxesBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800 transition-colors cursor-pointer">
+                座標軸 XYZ：開
+              </button>
+              <button id="resetViewBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer">
+                重置鏡頭
+              </button>
+            </div>
+          </div>
+
+          <div id="viewportContainer" class="relative w-full h-[430px] lg:h-[490px] bg-gradient-to-b from-[#060b19] via-[#0b132b] to-[#050914] select-none cursor-grab active:cursor-grabbing">
+            <div class="pointer-events-none absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md border border-slate-800 rounded-xl px-3.5 py-2.5 text-[11px] font-mono text-slate-300 space-y-1 shadow-lg">
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">即時幀率 (FPS):</span>
+                <span id="statFps" class="text-emerald-400 font-bold">60 FPS</span>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">場景網格 (Meshes):</span>
+                <span id="statMeshes" class="text-cyan-300 font-bold">0 個</span>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-slate-400">三角形面數 (Triangles):</span>
+                <span id="statTriangles" class="text-amber-300 font-bold">0 面</span>
+              </div>
+            </div>
+
+            <div class="pointer-events-none absolute top-3 right-3 bg-slate-950/75 backdrop-blur-sm border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] font-mono space-y-0.5">
+              <div class="text-rose-400 font-bold">■ X 軸（紅：左右）</div>
+              <div class="text-emerald-400 font-bold">■ Y 軸（綠：上下）</div>
+              <div class="text-sky-400 font-bold">■ Z 軸（藍：前後）</div>
+            </div>
+
+            <div class="pointer-events-none absolute bottom-3 inset-x-3 flex items-center justify-between text-[11px] text-slate-400">
+              <span class="bg-slate-950/80 backdrop-blur-sm px-3 py-1 rounded-lg border border-slate-800">
+                🖱️ 左鍵拖曳旋轉 ｜ 滾輪縮放 ｜ 右鍵平移
+              </span>
+              <span class="hidden sm:inline bg-slate-950/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-800 text-cyan-400 font-mono">
+                Three.js r134
+              </span>
+            </div>
+          </div>
+
+          <div class="px-4 py-2.5 bg-slate-900 border-t border-slate-800 text-[11.5px] text-slate-400 flex items-center justify-between">
+            <span>點擊左側 <strong class="text-cyan-300">「➕ 加入元件」</strong> 可自動插入對應程式碼並高亮反白，右側 3D 畫面同步新增物件。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         第四區：Gemini 生成 3D 程式碼的四大核心法則
+    ====================================================================== -->
+    <section id="sec-principles" class="space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between border-b border-slate-200 pb-4 gap-2">
+        <div>
+          <span class="text-xs font-bold tracking-widest uppercase text-amber-600">SECTION 04 • FOUR CORE GENERATION PRINCIPLES</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">Gemini 生成 3D 程式碼的四大核心法則</h2>
+        </div>
+        <p class="text-sm text-slate-500">AI 將自然語言轉化為精準空間程式的底層思維</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <article class="bg-white rounded-2xl p-6 sm:p-7 shadow-card border border-slate-200/90 hover:border-indigo-300 transition-all space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-extrabold">法則 01｜右手座標系與相對定位</span>
+            <span class="font-mono text-xs font-bold text-slate-400">(X, Y, Z)</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">空間座標系統與包圍盒堆疊計算</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Three.js 採用右手座標系（<strong>X 軸向右、Y 軸向上、Z 軸朝向觀眾</strong>），且所有幾何體的原點預設位於「幾何中心」。因此當 AI 要把一個高 <code class="font-mono text-xs bg-slate-100 px-1 rounded">2</code> 的方塊放在 <code class="font-mono text-xs bg-slate-100 px-1 rounded">Y = 0</code> 的地面上時，必須精準將 <code class="font-mono text-xs bg-slate-100 px-1 rounded">position.y</code> 設為高度的一半（<code class="font-mono text-xs bg-slate-100 px-1 rounded">1.0</code>），並透過 <code class="font-mono text-xs bg-slate-100 px-1 rounded">THREE.Group</code> 建立父子關節連動。
+          </p>
+        </article>
+
+        <article class="bg-white rounded-2xl p-6 sm:p-7 shadow-card border border-slate-200/90 hover:border-cyan-300 transition-all space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-lg bg-cyan-50 text-cyan-700 text-xs font-extrabold">法則 02｜參數化幾何與分段數權衡</span>
+            <span class="font-mono text-xs font-bold text-slate-400">Segments</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">數學公式生成頂點與法向量</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            AI 不依賴外部 <code class="font-mono text-xs bg-slate-100 px-1 rounded">.glb</code> 檔案，而是透過參數化公式在記憶體中即時生成頂點陣列（BufferAttribute）與法向量（Normals）。例如在球體與圓柱體中，AI 會自動在「視覺圓滑度（如 32 段）」與「GPU 三角形面數負載」之間取得平衡。
+          </p>
+        </article>
+
+        <article class="bg-white rounded-2xl p-6 sm:p-7 shadow-card border border-slate-200/90 hover:border-amber-300 transition-all space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-extrabold">法則 03｜光影與 PBR 材質配合</span>
+            <span class="font-mono text-xs font-bold text-slate-400">Lighting</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">避開「無光全黑陷阱」與三點打光邏輯</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            初學者最常遇到的問題是使用 <code class="font-mono text-xs bg-slate-100 px-1 rounded">MeshStandardMaterial</code> 卻忘記放燈，導致畫面一片漆黑。Gemini 生成標準場景時，必定成對配置<strong>環境光（AmbientLight 提亮暗部）</strong>與<strong>方向光／點光源（DirectionalLight 塑造高光與立體明暗）</strong>。
+          </p>
+        </article>
+
+        <article class="bg-white rounded-2xl p-6 sm:p-7 shadow-card border border-slate-200/90 hover:border-emerald-300 transition-all space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-extrabold">法則 04｜靜態建構與動態更新分離</span>
+            <span class="font-mono text-xs font-bold text-slate-400">60FPS Loop</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-slate-900">宣告式場景樹 vs. requestAnimationFrame 迴圈</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Three.js 運作嚴格分為兩階段：<strong>初始化階段</strong>只執行一次，負責建立幾何與材質並掛載進 <code class="font-mono text-xs bg-slate-100 px-1 rounded">scene</code>；<strong>動畫迴圈階段</strong>則透過瀏覽器螢幕刷新率同步的 <code class="font-mono text-xs bg-slate-100 px-1 rounded">requestAnimationFrame</code>，每 16.6 毫秒微調旋轉與位移矩陣，驅動絲滑的 60FPS 互動體驗。
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         第五區：讓 C# 呼叫 Three.js 實現數位孿生（Digital Twin 架構、檔案與流程圖）
+    ====================================================================== -->
+    <section id="sec-csharp-twin" class="space-y-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between border-b border-slate-200 pb-4 gap-2">
+        <div>
+          <span class="text-xs font-bold tracking-widest uppercase text-emerald-600">SECTION 05 • C# DIGITAL TWIN INTEGRATION</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">讓 C# 呼叫 Three.js 實現數位孿生（Digital Twin）</h2>
+        </div>
+        <p class="text-sm text-slate-600">工業控制 / 機電整合（如機丙第二題）透過 WebView2 驅動 3D 擬真監控</p>
+      </div>
+
+      <!-- 1. C# ↔ WebView2 ↔ Three.js 雙向通訊流程圖 (Inline SVG) -->
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-card border border-slate-200/90 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-lg font-extrabold text-slate-900">C# 與 Three.js 數位孿生雙向通訊流程圖</h3>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">推薦架構：C# WinForms / WPF + Microsoft Edge WebView2</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scroll">
+          <svg viewBox="0 0 1120 330" class="w-full h-auto min-w-[860px] rounded-2xl bg-slate-950 border border-slate-800" role="img" aria-label="PLC 感測器到 C# 邏輯控制，透過 WebView2 橋接呼叫 Three.js 3D 場景並回傳滑鼠點擊事件的雙向流程圖">
+            <defs>
+              <marker id="twinGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <marker id="twinSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="twinAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+              </marker>
+            </defs>
+
+            <!-- 欄 1：實體機台 / PLC -->
+            <rect x="24" y="28" width="220" height="274" rx="16" fill="#0f172a" stroke="#475569" stroke-width="1.5" />
+            <rect x="40" y="44" width="188" height="26" rx="8" fill="#334155" />
+            <text x="134" y="61" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">① 實體機台 / PLC 感測器</text>
+            <text x="40" y="96" fill="#e2e8f0" font-size="13" font-weight="700">即時硬體狀態採集</text>
+            <text x="40" y="122" fill="#94a3b8" font-size="11.5">• 氣壓缸伸出 / 縮回位置</text>
+            <text x="40" y="144" fill="#94a3b8" font-size="11.5">• 光電 / 電感測重感測器</text>
+            <text x="40" y="166" fill="#94a3b8" font-size="11.5">• 急停、啟動按鈕燈號</text>
+            <rect x="40" y="196" width="188" height="84" rx="10" fill="#1e293b" />
+            <text x="52" y="218" fill="#38bdf8" font-size="11" font-family="monospace">Modbus / Serial / IO</text>
+            <text x="52" y="238" fill="#cbd5e1" font-size="11" font-family="monospace">X0 = ON (檢知重物)</text>
+            <text x="52" y="258" fill="#cbd5e1" font-size="11" font-family="monospace">Y1 = ON (真空吸盤啟動)</text>
+
+            <!-- 箭頭 1 -> 2 -->
+            <line x1="248" y1="165" x2="294" y2="165" stroke="#34d399" stroke-width="2.5" marker-end="url(#twinGreen)" />
+
+            <!-- 欄 2：C# 主控程式 -->
+            <rect x="300" y="28" width="260" height="274" rx="16" fill="#064e3b" stroke="#10b981" stroke-width="1.8" />
+            <rect x="316" y="44" width="228" height="26" rx="8" fill="#059669" />
+            <text x="430" y="61" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800">② C# 後端控制核心 (.NET)</text>
+            <text x="316" y="94" fill="#ecfdf5" font-size="13" font-weight="700">狀態解算與 JSON 封裝</text>
+            <text x="316" y="118" fill="#a7f3d0" font-size="11.5">1. 載入本地 wwwroot/index.html</text>
+            <text x="316" y="138" fill="#a7f3d0" font-size="11.5">2. 將 PLC 狀態轉為關節座標</text>
+            <text x="316" y="158" fill="#a7f3d0" font-size="11.5">3. 透過 WebView2 注入呼叫</text>
+            <rect x="316" y="176" width="228" height="106" rx="10" fill="#022c22" stroke="#34d399" stroke-width="1" />
+            <text x="328" y="196" fill="#6ee7b7" font-size="10.5" font-family="monospace">// C# 主動呼叫 JS 函式</text>
+            <text x="328" y="216" fill="#ffffff" font-size="10.5" font-family="monospace">await webView.ExecuteScriptAsync(</text>
+            <text x="328" y="234" fill="#fde047" font-size="10.5" font-family="monospace">  $"updateTwin({jsonState})"</text>
+            <text x="328" y="252" fill="#ffffff" font-size="10.5" font-family="monospace">);</text>
+            <text x="328" y="272" fill="#94a3b8" font-size="10" font-family="monospace">// 或 PostWebMessageAsJson()</text>
+
+            <!-- 雙向箭頭 2 <-> 3 -->
+            <line x1="564" y1="125" x2="626" y2="125" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#twinSky)" />
+            <rect x="566" y="96" width="60" height="20" rx="5" fill="#0284c7" />
+            <text x="596" y="110" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">下行指令</text>
+
+            <line x1="626" y1="220" x2="564" y2="220" stroke="#fbbf24" stroke-width="2.5" marker-end="url(#twinAmber)" />
+            <rect x="566" y="230" width="60" height="20" rx="5" fill="#d97706" />
+            <text x="596" y="244" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">上行事件</text>
+
+            <!-- 欄 3：WebView2 + Three.js 前端 -->
+            <rect x="632" y="28" width="464" height="274" rx="16" fill="#083344" stroke="#06b6d4" stroke-width="1.8" />
+            <rect x="648" y="44" width="275" height="26" rx="8" fill="#0891b2" />
+            <text x="785" y="61" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800">③ WebView2 內嵌瀏覽器 × Three.js</text>
+
+            <rect x="648" y="84" width="432" height="90" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
+            <text x="662" y="106" fill="#38bdf8" font-size="12" font-weight="800">接收 C# 數據 → 即時驅動 3D 模型動作</text>
+            <text x="662" y="128" fill="#e2e8f0" font-size="11" font-family="monospace">window.updateTwin = (data) =&gt; {</text>
+            <text x="662" y="146" fill="#7dd3fc" font-size="11" font-family="monospace">  suctionHead.position.y = data.zHeight;</text>
+            <text x="662" y="164" fill="#7dd3fc" font-size="11" font-family="monospace">  workpiece.material.color.setHex(data.isHeavy ? 0xef4444 : 0x1e293b);</text>
+
+            <rect x="648" y="188" width="432" height="96" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="1.2" />
+            <text x="662" y="210" fill="#fbbf24" font-size="12" font-weight="800">3D 畫面互動 → 反向通知 C# 執行控制（Raycaster 點擊）</text>
+            <text x="662" y="232" fill="#e2e8f0" font-size="11" font-family="monospace">// 使用者點擊 3D 面板上的「綠色啟動鈕」時回傳給 C#</text>
+            <text x="662" y="252" fill="#fde047" font-size="11" font-family="monospace">window.chrome.webview.postMessage({ cmd: "START_CYCLE" });</text>
+            <text x="662" y="272" fill="#94a3b8" font-size="11">C# 訂閱 WebMessageReceived 事件即可觸發實體 PLC 動作</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. 要提供哪些檔案 & C# / JS 實作程式碼範例 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <!-- 左側 5 欄：必須提供的檔案清單（離線機台也可運作） -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 sm:p-7 shadow-card border border-slate-200/90 space-y-5">
+          <div>
+            <span class="text-xs font-mono font-bold text-indigo-600">DELIVERABLE FILES CHECKLIST</span>
+            <h3 class="text-xl font-extrabold text-slate-900 mt-1">要提供給 C# 專案的檔案清單</h3>
+            <p class="text-xs text-slate-500 mt-1">工廠機台通常為無網路內網環境，建議將 JS 函式庫全部打包在本地目錄：</p>
+          </div>
+
+          <div class="bg-slate-950 text-slate-200 rounded-2xl p-4 font-mono text-xs space-y-2 border border-slate-800">
+            <div class="text-cyan-400 font-bold">📁 MyDigitalTwinApp/ (C# 執行目錄)</div>
+            <div class="pl-3 space-y-1.5 text-slate-300">
+              <div>├── 📄 <span class="text-emerald-300 font-bold">MainForm.cs</span> <span class="text-slate-500">// C# WinForms/WPF 主視窗</span></div>
+              <div>└── 📁 <span class="text-amber-300 font-bold">wwwroot/</span> <span class="text-slate-500">// 設為「永遠複製到輸出目錄」</span></div>
+              <div class="pl-5 space-y-1.5">
+                <div>├── 🌐 <span class="text-white font-bold">index.html</span> <span class="text-slate-400">// 3D 畫布容器</span></div>
+                <div>├── 📜 <span class="text-sky-300 font-bold">three.min.js</span> <span class="text-slate-400">// Three.js 核心庫(離線)</span></div>
+                <div>├── 📜 <span class="text-sky-300 font-bold">OrbitControls.js</span> <span class="text-slate-400">// 滑鼠視角控制</span></div>
+                <div>├── 📜 <span class="text-indigo-300 font-bold">twin-scene.js</span> <span class="text-slate-400">// 機台模型與 API 接口</span></div>
+                <div>└── 📦 <span class="text-purple-300">models/*.glb</span> <span class="text-slate-500">// (選配) SolidWorks 匯出模型</span></div>
+              </div>
+            </div>
+          </div>
+
+          <ul class="space-y-2 text-xs text-slate-600 leading-relaxed">
+            <li class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✔</span>
+              <span><strong>NuGet 套件安裝：</strong>在 Visual Studio 安裝 <code class="bg-slate-100 px-1 rounded font-mono text-slate-800">Microsoft.Web.WebView2</code>。</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="text-emerald-600 font-bold">✔</span>
+              <span><strong>虛擬網域映射：</strong>使用 <code class="bg-slate-100 px-1 rounded font-mono text-slate-800">SetVirtualHostNameToFolderMapping</code> 將本地資料夾映射為 <code class="bg-slate-100 px-1 rounded font-mono text-slate-800">https://twin.local/index.html</code>，徹底避開瀏覽器本機 <code class="font-mono">file://</code> 跨域限制。</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 右側 7 欄：C# 呼叫與 JavaScript 接收端標準程式碼 -->
+        <div class="lg:col-span-7 bg-slate-950 text-slate-100 rounded-3xl p-6 sm:p-7 shadow-editor border border-slate-800 flex flex-col justify-between space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-mono font-bold text-emerald-400">C# & JAVASCRIPT BRIDGE CODE</span>
+              <h3 class="text-lg font-extrabold text-white mt-0.5">C# 如何呼叫 Three.js（標準雙向橋接寫法）</h3>
+            </div>
+            <button id="copyCsharpBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+              複製 C# 範例
+            </button>
+          </div>
+
+          <pre id="csharpCodeBlock" class="bg-slate-900/90 rounded-2xl p-4 font-mono text-xs text-slate-200 border border-slate-800 overflow-x-auto custom-scroll leading-relaxed"><code><span class="text-slate-400">// === 1. C# 端 (MainForm.cs)：初始化 WebView2 並定時推播機台座標 ===</span>
+<span class="text-purple-400">private async void</span> <span class="text-sky-300">InitDigitalTwin</span>() {
+    <span class="text-purple-400">await</span> webView21.<span class="text-sky-300">EnsureCoreWebView2Async</span>();
+    <span class="text-slate-400">// 將本地 wwwroot 映射為虛擬 HTTPS 網域，安全載入 Three.js</span>
+    webView21.CoreWebView2.<span class="text-sky-300">SetVirtualHostNameToFolderMapping</span>(
+        <span class="text-emerald-300">"twin.local"</span>, <span class="text-emerald-300">"wwwroot"</span>, CoreWebView2HostResourceAccessKind.Allow);
+    webView21.CoreWebView2.<span class="text-sky-300">Navigate</span>(<span class="text-emerald-300">"https://twin.local/index.html"</span>);
+
+    <span class="text-slate-400">// 接收來自 3D 畫面的滑鼠點擊事件（例如點擊 3D 急停鈕）</span>
+    webView21.WebMessageReceived += (s, e) =&gt; {
+        <span class="text-purple-400">string</span> msg = e.TryGetWebMessageAsString();
+        Console.<span class="text-sky-300">WriteLine</span>(<span class="text-emerald-300">$"收到 3D 場景指令: {msg}"</span>);
+    };
+}
+
+<span class="text-slate-400">// C# 定時器 (50ms) 呼叫 Three.js 更新機械手臂與工件狀態</span>
+<span class="text-purple-400">private async void</span> <span class="text-sky-300">TimerPlcSync_Tick</span>(<span class="text-purple-400">object</span> sender, EventArgs e) {
+    <span class="text-purple-400">string</span> json = <span class="text-emerald-300">$"{\"armX\": {plcArmX}, \"suctionY\": {plcSuctionY}, \"isHeavy\": true}"</span>;
+    <span class="text-purple-400">await</span> webView21.<span class="text-sky-300">ExecuteScriptAsync</span>(<span class="text-emerald-300">$"window.updateDigitalTwin({json});"</span>);
+}
+
+<span class="text-slate-400">// === 2. JavaScript 端 (twin-scene.js)：暴露全域函式給 C# 呼叫 ===</span>
+window.<span class="text-cyan-300">updateDigitalTwin</span> = <span class="text-purple-400">function</span>(state) {
+    armGroup.position.x = state.armX;
+    suctionHead.position.y = state.suctionY;
+    statusLamp.material.color.<span class="text-sky-300">setHex</span>(state.isHeavy ? <span class="text-amber-300">0xef4444</span> : <span class="text-amber-300">0x22c55e</span>);
+};</code></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="border-t border-slate-200 bg-white mt-14">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
+      <div class="font-bold text-slate-800">
+        Three.js 3D 程式生成邏輯與即時模擬器
+      </div>
+      <div>
+        互動式 WebGL 空間幾何教學與即時程式碼實驗環境
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       核心互動腳本：Three.js 雙向即時程式碼模擬器引擎
+  ====================================================================== -->
+  <script>
+    window.addEventListener('load', () => {
+      // -----------------------------------------------------------------------
+      // 1. 預設範例程式碼庫 (Presets & Cheatsheet Shapes)
+      // -----------------------------------------------------------------------
+      const PRESETS = {
+        // 預設 1：基本方與圓組合
+        boxAndSphere: `// 【範例 1：基本方與圓組合】
+// 修改顏色 (如 0xef4444)、位置座標或 rotationSpeed，右側 3D 畫面會立刻改變！
+function buildScene(scene, THREE) {
+  const rotationSpeed = 0.012; // 旋轉速度（試著改成 0.04）
+  const isWireframe = false;   // 是否顯示線框結構（試著改成 true）
+
+  // 1. 配置光源（環境光 + 主方向光）
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.8);
+  dirLight.position.set(5, 8, 6);
+  scene.add(ambientLight, dirLight);
+
+  // 2. 建立「方形 / 立方體」放在左側 (X = -1.6)
+  const boxGeo = new THREE.BoxGeometry(1.6, 1.6, 1.6);
+  const boxMat = new THREE.MeshStandardMaterial({
+    color: 0x3b82f6,     // 科技藍
+    roughness: 0.25,
+    metalness: 0.3,
+    wireframe: isWireframe
+  });
+  const cube = new THREE.Mesh(boxGeo, boxMat);
+  cube.position.set(-1.6, 1.1, 0);
+  scene.add(cube);
+
+  // 3. 建立「圓形 / 球體」放在右側 (X = +1.6)
+  // 調整分段數 (32, 32) -> 若改成 (8, 6) 會變成低多邊形鑽石感！
+  const sphereGeo = new THREE.SphereGeometry(1.05, 32, 32);
+  const sphereMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,     // 珊瑚紅
+    roughness: 0.2,
+    metalness: 0.25,
+    wireframe: isWireframe
+  });
+  const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+  sphere.position.set(1.6, 1.1, 0);
+  scene.add(sphere);
+
+  // 4. 回傳每幀 (60FPS) 執行的動畫更新函式
+  return function animate(elapsed) {
+    cube.rotation.x += rotationSpeed;
+    cube.rotation.y += rotationSpeed;
+    sphere.rotation.y -= rotationSpeed;
+    sphere.position.y = 1.1 + Math.sin(elapsed * 2.5) * 0.2;
+  };
+}`,
+
+        // 預設 2：單一立方體 (最小骨架)
+        minimalBox: `// 【範例 2：單一立方體 (最小運作骨架)】
+// 展示最純粹的 Geometry + Material -> Mesh 組合
+function buildScene(scene, THREE) {
+  const light = new THREE.DirectionalLight(0xffffff, 2.0);
+  light.position.set(4, 7, 5);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5), light);
+
+  // 立方體：寬 2、高 2、深 2
+  const geometry = new THREE.BoxGeometry(2, 2, 2);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x6366f1,
+    roughness: 0.3,
+    metalness: 0.4
+  });
+
+  const box = new THREE.Mesh(geometry, material);
+  box.position.set(0, 1.3, 0);
+  scene.add(box);
+
+  return function animate() {
+    box.rotation.x += 0.01;
+    box.rotation.y += 0.015;
+  };
+}`,
+
+        // 預設 3：單一球體 (分段數與圓滑度)
+        smoothSphere: `// 【範例 3：單一球體（分段數與圓滑度實驗）】
+// 試著將 segments 從 32 改成 6 或 12，觀察右側三角形面數與曲面變化！
+function buildScene(scene, THREE) {
+  const radius = 1.45;
+  const widthSegments = 32;  // 經度分段數
+  const heightSegments = 24; // 緯度分段數
+
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(5, 8, 5);
+  scene.add(new THREE.AmbientLight(0x38bdf8, 0.6), light);
+
+  const sphere = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, widthSegments, heightSegments),
+    new THREE.MeshStandardMaterial({
+      color: 0x06b6d4,
+      roughness: 0.15,
+      metalness: 0.5,
+      flatShading: false // 改成 true 可看清每個多邊形切面
+    })
+  );
+  sphere.position.set(0, 1.6, 0);
+  scene.add(sphere);
+
+  return function animate() {
+    sphere.rotation.y += 0.012;
+  };
+}`,
+
+        // 預設 4：等角微縮城市
+        isometricCity: `// 【範例 4：等角微縮城市（多物件空間座標配置）】
+// 示範 Gemini 如何用迴圈與多個 BoxGeometry 堆疊出立體城市
+function buildScene(scene, THREE) {
+  const cityGroup = new THREE.Group();
+  scene.add(cityGroup);
+
+  scene.add(new THREE.AmbientLight(0x38bdf8, 0.8));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 2.0);
+  dirLight.position.set(6, 12, 8);
+  scene.add(dirLight);
+
+  // 建築群配置表：[寬, 高, 深, X座標, Z座標, 顏色]
+  const buildings = [
+    [0.9, 3.4, 0.9, -0.4, -1.2, 0x0284c7],
+    [0.8, 2.3, 0.8, -1.5, -0.6, 0x4f46e5],
+    [1.0, 2.0, 1.0,  0.8, -0.4, 0x06b6d4],
+    [0.7, 2.6, 0.7,  1.5, -1.4, 0x3b82f6],
+    [1.2, 0.8, 0.9, -0.3,  0.9, 0x1d4ed8],
+    [0.8, 1.2, 0.8, -1.7,  0.7, 0x0ea5e9]
+  ];
+
+  buildings.forEach(([w, h, d, x, z, color]) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.25,
+      metalness: 0.4,
+      transparent: true,
+      opacity: 0.88
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    // 關鍵公式：Y 座標設為高度的一半，讓建築底部精準貼齊地面 Y=0
+    mesh.position.set(x, h / 2, z);
+    cityGroup.add(mesh);
+  });
+
+  // 懸浮能量光環
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.9, 0.04, 16, 48),
+    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+  );
+  halo.rotation.x = Math.PI / 2;
+  halo.position.set(-0.4, 3.8, -1.2);
+  cityGroup.add(halo);
+
+  return function animate(elapsed) {
+    cityGroup.rotation.y = Math.sin(elapsed * 0.4) * 0.35;
+    halo.position.y = 3.8 + Math.sin(elapsed * 3) * 0.12;
+  };
+}`,
+
+        // 預設 5：工業機械臂關節雛形
+        robotArm: `// 【範例 5：工業機械臂關節雛形（THREE.Group 階層連動）】
+// 子群組綁定在父群組上，旋轉肩關節時，前臂與夾爪會自動跟著連動！
+function buildScene(scene, THREE) {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(5, 10, 6);
+  scene.add(light);
+
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.25 });
+  const armMat   = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.35 });
+
+  // 1. 旋轉底座 (Base)
+  const baseGroup = new THREE.Group();
+  scene.add(baseGroup);
+  const baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.4, 32), armMat);
+  baseMesh.position.y = 0.2;
+  baseGroup.add(baseMesh);
+
+  // 2. 第一節下臂 (Shoulder -> Lower Arm)
+  const shoulderGroup = new THREE.Group();
+  shoulderGroup.position.set(0, 0.4, 0);
+  baseGroup.add(shoulderGroup);
+
+  const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.0, 0.42), jointMat);
+  lowerArm.position.y = 1.0;
+  shoulderGroup.add(lowerArm);
+
+  // 3. 第二節肘關節與上臂 (Elbow -> Upper Arm)
+  const elbowGroup = new THREE.Group();
+  elbowGroup.position.set(0, 2.0, 0);
+  shoulderGroup.add(elbowGroup);
+
+  const elbowJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.6, 24), armMat);
+  elbowJoint.rotation.z = Math.PI / 2;
+  elbowGroup.add(elbowJoint);
+
+  const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.6, 0.32), jointMat);
+  upperArm.position.y = 0.8;
+  elbowGroup.add(upperArm);
+
+  // 4. 末端感測球頭
+  const toolTip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 24, 24),
+    new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.4 })
+  );
+  toolTip.position.y = 1.65;
+  elbowGroup.add(toolTip);
+
+  return function animate(elapsed) {
+    baseGroup.rotation.y = elapsed * 0.6;
+    shoulderGroup.rotation.z = Math.sin(elapsed * 1.5) * 0.35;
+    elbowGroup.rotation.z = Math.cos(elapsed * 2.0) * 0.55 - 0.3;
+  };
+}`,
+
+        // 預設 6：機丙第二題（重物檢知與輸送站）
+        mechatronics2: `// 【範例 6：機丙第二題（重物檢知與輸送站數位模型）】
+// 整合鋁擠型 T 槽底板、傾斜操作盒、雙立柱氣壓連桿機構、檢知圓筒滑槽與真空吸盤模組
+function buildScene(scene, THREE) {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  dirLight.position.set(7, 13, 9);
+  scene.add(dirLight);
+
+  const machine = new THREE.Group();
+  machine.scale.set(0.62, 0.62, 0.62);
+  scene.add(machine);
+
+  const mAlum   = new THREE.MeshStandardMaterial({ color: 0x70757d, metalness: 0.65, roughness: 0.35 });
+  const mDark   = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.5, roughness: 0.45 });
+  const mRedArm = new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.35, roughness: 0.35 });
+  const mBlue   = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 });
+  const mBrass  = new THREE.MeshStandardMaterial({ color: 0xc2b26b, metalness: 0.55, roughness: 0.3 });
+
+  // 輔助函式：建立方塊與中空圓筒
+  const addBox = (parent, w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+  const addRing = (parent, rOut, rIn, h, x, y, z, mat) => {
+    const g = new THREE.Group();
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 32 });
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y - h / 2, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // 1. 鋁擠型 T 型溝槽底板
+  addBox(machine, 10.6, 0.36, 6.8, 0, 0.18, 0, mAlum);
+  for (let z = -3.0; z <= 3.01; z += 0.5) {
+    addBox(machine, 10.62, 0.05, 0.07, 0, 0.36, z, mDark);
+  }
+
+  // 2. 左前方傾斜式電控操作箱（含急停按鈕與指示燈）
+  const ctrlBox = new THREE.Group();
+  ctrlBox.position.set(-2.5, 0.36, 2.35);
+  machine.add(ctrlBox);
+  addBox(ctrlBox, 3.6, 1.35, 1.85, 0, 0.675, 0, new THREE.MeshStandardMaterial({ color: 0x525864 }));
+  const eStop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.22, 24), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+  eStop.position.set(1.15, 1.48, -0.35);
+  ctrlBox.add(eStop);
+  [0xef4444, 0xeab308, 0xf8fafc].forEach((c, idx) => {
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 24), new THREE.MeshStandardMaterial({ color: c }));
+    btn.position.set(-1.1 + idx * 0.72, 1.44, -0.35);
+    ctrlBox.add(btn);
+  });
+
+  // 3. 左側垂直導軌立柱與藍色電磁閥組
+  addBox(machine, 1.6, 0.28, 1.6, -3.7, 0.5, -1.35, mDark);
+  addBox(machine, 1.05, 4.9, 1.05, -3.7, 3.05, -1.35, mAlum);
+  addBox(machine, 1.45, 0.34, 1.45, -3.7, 5.65, -1.35, mDark);
+  for (let i = 0; i < 4; i++) {
+    addBox(machine, 0.24, 0.85, 0.65, -2.55 + i * 0.3, 1.3, -1.9, mBlue);
+  }
+
+  // 4. 中央重物檢知圓筒與傾斜出料滑槽
+  addRing(machine, 0.76, 0.56, 1.25, 0.1, 1.45, 0.55, mDark);
+  const chute = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 2.3), mAlum);
+  chute.position.set(0.35, 0.82, 1.65);
+  chute.rotation.x = 0.52;
+  machine.add(chute);
+
+  // 5. 右側主立柱與可上下移動之氣壓真空吸盤頭
+  addBox(machine, 1.8, 0.3, 1.8, 2.9, 0.51, -1.35, mDark);
+  addBox(machine, 1.15, 6.2, 1.15, 2.9, 3.7, -1.35, mAlum);
+  addBox(machine, 1.85, 0.68, 0.65, 1.4, 4.35, -0.55, mRedArm);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0.15, 3.3, -0.25);
+  machine.add(headGroup);
+  addBox(headGroup, 1.5, 0.52, 0.82, 0.55, 0.35, 0, mRedArm);
+  addBox(headGroup, 0.98, 0.92, 0.98, 0, -0.35, 0, mBrass);
+  const suctionCup = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.2, 24), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
+  suctionCup.position.set(0, -1.05, 0);
+  headGroup.add(suctionCup);
+
+  // 6. 右前方三顆待測工件（1 紅重物 + 2 黑輕物）
+  addRing(machine, 0.44, 0.32, 0.75, 2.75, 0.74, 1.95, new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+  addRing(machine, 0.44, 0.32, 0.75, 3.75, 0.74, 1.9, mDark);
+  addRing(machine, 0.44, 0.32, 0.75, 4.65, 0.74, 1.85, mDark);
+
+  // 吸盤上下取放循環動畫
+  return function animate(elapsed) {
+    headGroup.position.y = 3.25 + Math.sin(elapsed * 2.2) * 0.45;
+  };
+}`
+      };
+
+      // 對照表快捷套用片段庫
+      const SHAPE_SNIPPETS = {
+        box: PRESETS.minimalBox,
+        sphere: PRESETS.smoothSphere,
+        cylinder: `// 【基本幾何測試：圓柱體 CylinderGeometry】
+function buildScene(scene, THREE) {
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(5, 8, 5);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55), light);
+
+  // 參數：(頂部半徑, 底部半徑, 高度, 圓周分段數)
+  const geometry = new THREE.CylinderGeometry(0.9, 0.9, 2.2, 32);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    roughness: 0.25,
+    metalness: 0.4
+  });
+
+  const cylinder = new THREE.Mesh(geometry, material);
+  cylinder.position.set(0, 1.3, 0);
+  scene.add(cylinder);
+
+  return function animate() {
+    cylinder.rotation.x += 0.01;
+    cylinder.rotation.z += 0.012;
+  };
+}`,
+        cone: `// 【基本幾何測試：圓錐體 ConeGeometry】
+function buildScene(scene, THREE) {
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(5, 8, 5);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55), light);
+
+  // 參數：(底部半徑, 高度, 圓周分段數) -> 分段數改 4 會變金字塔！
+  const geometry = new THREE.ConeGeometry(1.1, 2.3, 32);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xf59e0b,
+    roughness: 0.25,
+    metalness: 0.35
+  });
+
+  const cone = new THREE.Mesh(geometry, material);
+  cone.position.set(0, 1.35, 0);
+  scene.add(cone);
+
+  return function animate() {
+    cone.rotation.y += 0.015;
+    cone.rotation.x = Math.sin(Date.now() * 0.002) * 0.35;
+  };
+}`,
+        torus: `// 【基本幾何測試：圓環 / 甜甜圈 TorusGeometry】
+function buildScene(scene, THREE) {
+  const light = new THREE.DirectionalLight(0xffffff, 2.2);
+  light.position.set(5, 8, 5);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55), light);
+
+  // 參數：(圓環半徑, 管身粗細半徑, 管身分段, 圓環分段)
+  const geometry = new THREE.TorusGeometry(1.2, 0.38, 24, 64);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xa855f7,
+    roughness: 0.2,
+    metalness: 0.5
+  });
+
+  const torus = new THREE.Mesh(geometry, material);
+  torus.position.set(0, 1.6, 0);
+  scene.add(torus);
+
+  return function animate() {
+    torus.rotation.x += 0.012;
+    torus.rotation.y += 0.018;
+  };
+}`,
+        plane: `// 【基本幾何測試：平面 PlaneGeometry】
+function buildScene(scene, THREE) {
+  const light = new THREE.DirectionalLight(0xffffff, 2.0);
+  light.position.set(4, 8, 6);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.65), light);
+
+  // 參數：(寬度, 高度, 寬分段, 高分段)
+  const geometry = new THREE.PlaneGeometry(3.2, 2.2);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    roughness: 0.3,
+    side: THREE.DoubleSide // 雙面渲染，轉到背面也看得到
+  });
+
+  const plane = new THREE.Mesh(geometry, material);
+  plane.position.set(0, 1.4, 0);
+  scene.add(plane);
+
+  return function animate() {
+    plane.rotation.y += 0.015;
+  };
+}`
+      };
+
+      // -----------------------------------------------------------------------
+      // 2. 初始化 Three.js WebGL 渲染視口
+      // -----------------------------------------------------------------------
+      const viewport = document.getElementById('viewportContainer');
+      const width = viewport.clientWidth || 600;
+      const height = viewport.clientHeight || 460;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      const defaultCameraPos = new THREE.Vector3(4.8, 3.8, 5.6);
+      camera.position.copy(defaultCameraPos);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      viewport.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0, 1.1, 0);
+
+      const gridHelper = new THREE.GridHelper(10, 20, 0x38bdf8, 0x1e293b);
+      gridHelper.material.transparent = true;
+      gridHelper.material.opacity = 0.45;
+      scene.add(gridHelper);
+
+      const axesHelper = new THREE.AxesHelper(3.2);
+      scene.add(axesHelper);
+
+      const userSceneGroup = new THREE.Group();
+      scene.add(userSceneGroup);
+
+      let userAnimateCallback = null;
+
+      function disposeGroup(group) {
+        while (group.children.length > 0) {
+          const child = group.children[0];
+          group.remove(child);
+          child.traverse((obj) => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+              if (Array.isArray(obj.material)) {
+                obj.material.forEach((m) => m.dispose());
+              } else {
+                obj.material.dispose();
+              }
+            }
+          });
+        }
+      }
+
+      const statMeshesEl = document.getElementById('statMeshes');
+      const statTrianglesEl = document.getElementById('statTriangles');
+      const statFpsEl = document.getElementById('statFps');
+
+      function updateSceneStats() {
+        let meshCount = 0;
+        let triangleCount = 0;
+
+        userSceneGroup.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            meshCount++;
+            const geo = obj.geometry;
+            if (geo.index !== null) {
+              triangleCount += geo.index.count / 3;
+            } else if (geo.attributes && geo.attributes.position) {
+              triangleCount += geo.attributes.position.count / 3;
+            }
+          }
+        });
+
+        statMeshesEl.textContent = `${meshCount} 個`;
+        statTrianglesEl.textContent = `${Math.round(triangleCount).toLocaleString()} 面`;
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. 彩色語法高亮與安全編譯執行引擎
+      // -----------------------------------------------------------------------
+      const codeEditor = document.getElementById('codeEditor');
+      const codeHighlight = document.getElementById('codeHighlight');
+      const codeHighlightContent = document.getElementById('codeHighlightContent');
+      const errorConsole = document.getElementById('errorConsole');
+      const errorMessage = document.getElementById('errorMessage');
+      const execStatusBadge = document.getElementById('execStatusBadge');
+
+      let activeFlashRange = null;
+      let flashHighlightTimer = null;
+
+      function highlightJavaScriptSegment(src) {
+        const escaped = src
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+        const tokenRegex = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(function|return|const|let|var|for|while|if|else|new|typeof|true|false|null|undefined|Math)\b|\b(THREE)\b|(0x[0-9a-fA-F]{6}|0x[0-9a-fA-F]+|\b\d+(?:\.\d+)?\b)|(\.[a-zA-Z_$][\w$]*)|\b([A-Z][a-zA-Z0-9_$]*)\b/g;
+
+        return escaped.replace(tokenRegex, (match, comment, str, keyword, threeObj, num, prop, pascalClass) => {
+          if (comment) {
+            return `<span class="text-slate-400 italic">${comment}</span>`;
+          }
+          if (str) {
+            return `<span class="text-emerald-300">${str}</span>`;
+          }
+          if (keyword) {
+            return `<span class="text-purple-400 font-semibold">${keyword}</span>`;
+          }
+          if (threeObj) {
+            return `<span class="text-cyan-300 font-bold">${threeObj}</span>`;
+          }
+          if (num) {
+            if (/^0x[0-9a-fA-F]{6}$/.test(num)) {
+              const hexColor = '#' + num.slice(2);
+              return `<span class="text-amber-300 font-semibold underline decoration-2" style="text-decoration-color:${hexColor};text-underline-offset:3px;">${num}</span>`;
+            }
+            return `<span class="text-amber-300">${num}</span>`;
+          }
+          if (prop) {
+            return `<span class="text-sky-300">${prop}</span>`;
+          }
+          if (pascalClass) {
+            return `<span class="text-teal-300 font-medium">${pascalClass}</span>`;
+          }
+          return match;
+        });
+      }
+
+      function highlightJavaScript(src) {
+        let rendered = '';
+        if (
+          activeFlashRange &&
+          activeFlashRange.start >= 0 &&
+          activeFlashRange.end <= src.length &&
+          activeFlashRange.start < activeFlashRange.end
+        ) {
+          const before = src.slice(0, activeFlashRange.start);
+          const target = src.slice(activeFlashRange.start, activeFlashRange.end);
+          const after = src.slice(activeFlashRange.end);
+          rendered =
+            highlightJavaScriptSegment(before) +
+            `<mark class="bg-amber-400/25 text-inherit rounded px-0.5 ring-1 ring-amber-400/60">${highlightJavaScriptSegment(target)}</mark>` +
+            highlightJavaScriptSegment(after);
+        } else {
+          rendered = highlightJavaScriptSegment(src);
+        }
+        return rendered + (src.endsWith('\n') ? ' ' : '');
+      }
+
+      function updateCodeHighlight() {
+        codeHighlightContent.innerHTML = highlightJavaScript(codeEditor.value);
+        codeHighlight.scrollTop = codeEditor.scrollTop;
+        codeHighlight.scrollLeft = codeEditor.scrollLeft;
+      }
+
+      function executeUserCode(codeString) {
+        try {
+          const factory = new Function(
+            'scene',
+            'THREE',
+            `"use strict";\n${codeString}\nif (typeof buildScene === "function") { return buildScene(scene, THREE); }\nreturn null;`
+          );
+
+          const tempGroup = new THREE.Group();
+          const nextAnimate = factory(tempGroup, THREE);
+
+          disposeGroup(userSceneGroup);
+          while (tempGroup.children.length > 0) {
+            userSceneGroup.add(tempGroup.children[0]);
+          }
+          userAnimateCallback = typeof nextAnimate === 'function' ? nextAnimate : null;
+
+          errorConsole.classList.add('hidden');
+          if (execStatusBadge) {
+            execStatusBadge.textContent = '✓ 已同步渲染';
+            execStatusBadge.className = 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] shrink-0';
+          }
+          updateSceneStats();
+        } catch (err) {
+          errorConsole.classList.remove('hidden');
+          errorMessage.textContent = err.message || String(err);
+          if (execStatusBadge) {
+            execStatusBadge.textContent = '⚠ 語法待修正';
+            execStatusBadge.className = 'px-2 py-0.5 rounded bg-rose-500/25 text-rose-300 font-mono text-[11px] shrink-0';
+          }
+        }
+      }
+
+      // 載入初始範例 1 並渲染彩色語法與 3D 畫面
+      codeEditor.value = PRESETS.boxAndSphere;
+      updateCodeHighlight();
+      executeUserCode(codeEditor.value);
+
+      // -----------------------------------------------------------------------
+      // 4. 編輯器事件綁定（捲動同步、自動防抖動 400ms、Tab 縮排、手動執行、複製）
+      // -----------------------------------------------------------------------
+      const autoRunCheckbox = document.getElementById('autoRunCheckbox');
+      const runCodeBtn = document.getElementById('runCodeBtn');
+      const copyEditorBtn = document.getElementById('copyEditorBtn');
+
+      codeEditor.addEventListener('scroll', () => {
+        codeHighlight.scrollTop = codeEditor.scrollTop;
+        codeHighlight.scrollLeft = codeEditor.scrollLeft;
+      });
+
+      let debounceTimer = null;
+      codeEditor.addEventListener('input', () => {
+        if (activeFlashRange) {
+          activeFlashRange = null;
+          clearTimeout(flashHighlightTimer);
+        }
+        updateCodeHighlight();
+        if (!autoRunCheckbox.checked) {
+          if (execStatusBadge) {
+            execStatusBadge.textContent = '● 尚未執行';
+            execStatusBadge.className = 'px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[11px] shrink-0';
+          }
+          return;
+        }
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          executeUserCode(codeEditor.value);
+        }, 400);
+      });
+
+      codeEditor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = codeEditor.selectionStart;
+          const end = codeEditor.selectionEnd;
+          codeEditor.value = codeEditor.value.substring(0, start) + '  ' + codeEditor.value.substring(end);
+          codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+          updateCodeHighlight();
+        }
+      });
+
+      runCodeBtn.addEventListener('click', () => {
+        executeUserCode(codeEditor.value);
+      });
+
+      function copyTextFallback(text, btnEl, originalLabel) {
+        const tempArea = document.createElement('textarea');
+        tempArea.value = text;
+        tempArea.style.position = 'fixed';
+        tempArea.style.left = '-9999px';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        try {
+          document.execCommand('copy');
+          btnEl.textContent = '✓ 已複製';
+          setTimeout(() => (btnEl.textContent = originalLabel), 1800);
+        } finally {
+          document.body.removeChild(tempArea);
+        }
+      }
+
+      copyEditorBtn.addEventListener('click', () => {
+        copyTextFallback(codeEditor.value, copyEditorBtn, '複製');
+      });
+
+      const copyCsharpBtn = document.getElementById('copyCsharpBtn');
+      const csharpCodeBlock = document.getElementById('csharpCodeBlock');
+      if (copyCsharpBtn && csharpCodeBlock) {
+        copyCsharpBtn.addEventListener('click', () => {
+          copyTextFallback(csharpCodeBlock.textContent, copyCsharpBtn, '複製 C# 範例');
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. 預設範例 (Presets) 與 Cheatsheet 一鍵套用按鈕
+      // -----------------------------------------------------------------------
+      const presetBtns = document.querySelectorAll('.preset-btn');
+      function setActivePresetButton(activeKey) {
+        presetBtns.forEach((btn) => {
+          if (btn.dataset.preset === activeKey) {
+            btn.className = 'preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition-all cursor-pointer';
+          } else {
+            btn.className = 'preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer';
+          }
+        });
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.preset;
+          if (PRESETS[key]) {
+            activeFlashRange = null;
+            clearTimeout(flashHighlightTimer);
+            setActivePresetButton(key);
+            codeEditor.value = PRESETS[key];
+            updateCodeHighlight();
+            executeUserCode(codeEditor.value);
+          }
+        });
+      });
+
+      document.querySelectorAll('.apply-shape-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const shapeKey = btn.dataset.applyShape;
+          if (SHAPE_SNIPPETS[shapeKey]) {
+            activeFlashRange = null;
+            clearTimeout(flashHighlightTimer);
+            setActivePresetButton(shapeKey === 'box' ? 'minimalBox' : shapeKey === 'sphere' ? 'smoothSphere' : '');
+            codeEditor.value = SHAPE_SNIPPETS[shapeKey];
+            updateCodeHighlight();
+            executeUserCode(codeEditor.value);
+            document.getElementById('sec-playground').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // 5.5 一鍵新增 3D 元件（自動插入程式碼至 buildScene 並反白醒目顯示）
+      // -----------------------------------------------------------------------
+      let insertedCounter = 0;
+      const COMPONENT_COLORS = [0x3b82f6, 0xf43f5e, 0x10b981, 0xf59e0b, 0xa855f7, 0x06b6d4];
+
+      function buildComponentSnippet(type, idx) {
+        const hex = '0x' + COMPONENT_COLORS[(idx - 1) % COMPONENT_COLORS.length].toString(16).padStart(6, '0');
+        const angle = (idx - 1) * 1.15;
+        const radius = 1.9 + ((idx - 1) % 2) * 0.7;
+        const posX = (Math.cos(angle) * radius).toFixed(2);
+        const posZ = (Math.sin(angle) * radius).toFixed(2);
+
+        switch (type) {
+          case 'box':
+            return `\n  // [新增元件 #${idx}] 方形立方體 (BoxGeometry)\n  const newBox_${idx} = new THREE.Mesh(\n    new THREE.BoxGeometry(0.9, 0.9, 0.9),\n    new THREE.MeshStandardMaterial({ color: ${hex}, roughness: 0.25, metalness: 0.35 })\n  );\n  newBox_${idx}.position.set(${posX}, 0.55, ${posZ});\n  scene.add(newBox_${idx});\n`;
+          case 'sphere':
+            return `\n  // [新增元件 #${idx}] 圓形球體 (SphereGeometry)\n  const newSphere_${idx} = new THREE.Mesh(\n    new THREE.SphereGeometry(0.55, 32, 32),\n    new THREE.MeshStandardMaterial({ color: ${hex}, roughness: 0.2, metalness: 0.3 })\n  );\n  newSphere_${idx}.position.set(${posX}, 0.65, ${posZ});\n  scene.add(newSphere_${idx});\n`;
+          case 'cylinder':
+            return `\n  // [新增元件 #${idx}] 圓柱體 (CylinderGeometry)\n  const newCylinder_${idx} = new THREE.Mesh(\n    new THREE.CylinderGeometry(0.45, 0.45, 1.2, 32),\n    new THREE.MeshStandardMaterial({ color: ${hex}, roughness: 0.25, metalness: 0.4 })\n  );\n  newCylinder_${idx}.position.set(${posX}, 0.7, ${posZ});\n  scene.add(newCylinder_${idx});\n`;
+          case 'cone':
+            return `\n  // [新增元件 #${idx}] 圓錐體 (ConeGeometry)\n  const newCone_${idx} = new THREE.Mesh(\n    new THREE.ConeGeometry(0.55, 1.25, 32),\n    new THREE.MeshStandardMaterial({ color: ${hex}, roughness: 0.25, metalness: 0.35 })\n  );\n  newCone_${idx}.position.set(${posX}, 0.72, ${posZ});\n  scene.add(newCone_${idx});\n`;
+          case 'torus':
+            return `\n  // [新增元件 #${idx}] 圓環甜甜圈 (TorusGeometry)\n  const newTorus_${idx} = new THREE.Mesh(\n    new THREE.TorusGeometry(0.55, 0.18, 20, 48),\n    new THREE.MeshStandardMaterial({ color: ${hex}, roughness: 0.2, metalness: 0.5 })\n  );\n  newTorus_${idx}.position.set(${posX}, 0.85, ${posZ});\n  scene.add(newTorus_${idx});\n`;
+          case 'light':
+            return `\n  // [新增元件 #${idx}] 彩色點光源 (PointLight)\n  const newLight_${idx} = new THREE.PointLight(${hex}, 2.2, 10);\n  newLight_${idx}.position.set(${posX}, 2.4, ${posZ});\n  scene.add(newLight_${idx});\n`;
+          default:
+            return '';
+        }
+      }
+
+      function insertComponentIntoCode(type) {
+        insertedCounter += 1;
+        const snippet = buildComponentSnippet(type, insertedCounter);
+        if (!snippet) return;
+
+        const currentCode = codeEditor.value;
+        const animateReturnMatch = currentCode.match(/\n[ \t]*return\s+function\s+animate/);
+        let insertIndex = -1;
+
+        if (animateReturnMatch && typeof animateReturnMatch.index === 'number') {
+          insertIndex = animateReturnMatch.index;
+        } else {
+          const lastBrace = currentCode.lastIndexOf('}');
+          insertIndex = lastBrace !== -1 ? lastBrace : currentCode.length;
+        }
+
+        const updatedCode =
+          currentCode.slice(0, insertIndex) +
+          snippet +
+          currentCode.slice(insertIndex);
+
+        const highlightStart = insertIndex + 1;
+        const highlightEnd = insertIndex + snippet.length - 1;
+
+        codeEditor.value = updatedCode;
+        activeFlashRange = { start: highlightStart, end: highlightEnd };
+
+        codeEditor.focus();
+        codeEditor.setSelectionRange(highlightStart, highlightEnd);
+        const linesBefore = updatedCode.slice(0, highlightStart).split('\n').length;
+        const lineHeightPx = 13 * 1.625;
+        codeEditor.scrollTop = Math.max(0, (linesBefore - 5) * lineHeightPx);
+
+        updateCodeHighlight();
+        executeUserCode(updatedCode);
+
+        clearTimeout(flashHighlightTimer);
+        flashHighlightTimer = setTimeout(() => {
+          activeFlashRange = null;
+          updateCodeHighlight();
+        }, 2800);
+      }
+
+      document.querySelectorAll('.insert-comp-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          insertComponentIntoCode(btn.dataset.insertComp);
+        });
+      });
+
+      // -----------------------------------------------------------------------
+      // 6. 3D 視口輔助控制（Grid、Axes、重置鏡頭、響應式縮放）
+      // -----------------------------------------------------------------------
+      const toggleGridBtn = document.getElementById('toggleGridBtn');
+      const toggleAxesBtn = document.getElementById('toggleAxesBtn');
+      const resetViewBtn = document.getElementById('resetViewBtn');
+
+      toggleGridBtn.addEventListener('click', () => {
+        gridHelper.visible = !gridHelper.visible;
+        toggleGridBtn.textContent = gridHelper.visible ? '網格 Grid：開' : '網格 Grid：關';
+      });
+
+      toggleAxesBtn.addEventListener('click', () => {
+        axesHelper.visible = !axesHelper.visible;
+        toggleAxesBtn.textContent = axesHelper.visible ? '座標軸 XYZ：開' : '座標軸 XYZ：關';
+      });
+
+      resetViewBtn.addEventListener('click', () => {
+        camera.position.copy(defaultCameraPos);
+        controls.target.set(0, 1.1, 0);
+        controls.update();
+      });
+
+      const resizeObserver = new ResizeObserver(() => {
+        const w = viewport.clientWidth;
+        const h = viewport.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      });
+      resizeObserver.observe(viewport);
+
+      // -----------------------------------------------------------------------
+      // 7. 啟動 60FPS 即時動畫渲染迴圈與 FPS 計算
+      // -----------------------------------------------------------------------
+      const clock = new THREE.Clock();
+      let frameCounter = 0;
+      let lastFpsUpdate = performance.now();
+
+      function renderLoop() {
+        requestAnimationFrame(renderLoop);
+        const elapsed = clock.getElapsedTime();
+
+        if (userAnimateCallback) {
+          try {
+            userAnimateCallback(elapsed);
+          } catch (runtimeErr) {
+            errorConsole.classList.remove('hidden');
+            errorMessage.textContent = `動畫迴圈執行錯誤：${runtimeErr.message}`;
+            userAnimateCallback = null;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+
+        frameCounter++;
+        const now = performance.now();
+        if (now - lastFpsUpdate >= 500) {
+          const fps = Math.round((frameCounter * 1000) / (now - lastFpsUpdate));
+          statFpsEl.textContent = `${Math.min(fps, 60)} FPS`;
+          frameCounter = 0;
+          lastFpsUpdate = now;
+        }
+      }
+      renderLoop();
+    });
+  </script>
+</body>
+</html>
