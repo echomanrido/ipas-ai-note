@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CUDA 到底是什麼？為什麼其他公司這麼難取代 NVIDIA？</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- KaTeX (no defer for reliable Canvas/iFrame rendering) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Prism.js for Syntax Highlighting -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-c.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-cpp.min.js"></script>
+
+  <style>
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    svg text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: filter 0.2s ease, transform 0.2s ease, stroke-width 0.2s ease;
+    }
+    .svg-node:hover {
+      filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.18));
+    }
+    .svg-node.active rect,
+    .svg-node.active polygon {
+      stroke-width: 3.5;
+      filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.45));
+    }
+    .callout-blue {
+      background: #eff6ff;
+      border-left: 4px solid #2563eb;
+    }
+    .callout-green {
+      background: #ecfdf5;
+      border-left: 4px solid #059669;
+    }
+    .callout-amber {
+      background: #fffbeb;
+      border-left: 4px solid #d97706;
+    }
+    .callout-red {
+      background: #fef2f2;
+      border-left: 4px solid #dc2626;
+    }
+    .callout-purple {
+      background: #f5f3ff;
+      border-left: 4px solid #7c3aed;
+    }
+    pre[class*="language-"] {
+      border-radius: 0.75rem;
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.35rem 0;
+    }
+    .timeline-line {
+      position: absolute;
+      left: 1.15rem;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: linear-gradient(to bottom, #10b981, #2563eb, #7c3aed);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-200 selection:text-slate-900">
+
+  <!-- Sticky Top Navbar -->
+  <nav class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2 font-bold text-sm sm:text-base truncate">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500 text-slate-950 font-black text-xs shrink-0">CU</span>
+        <span class="truncate">CUDA 到底是什麼？為什麼其他公司這麼難取代 NVIDIA？</span>
+      </a>
+      <div class="hidden md:flex items-center gap-4 text-xs font-medium text-slate-300 shrink-0">
+        <a href="#guide" class="hover:text-emerald-400 transition">閱讀導覽</a>
+        <a href="#mod1" class="hover:text-emerald-400 transition">1. 執行緒與索引</a>
+        <a href="#mod2" class="hover:text-emerald-400 transition">2. nvcc/PTX/SASS</a>
+        <a href="#mod3" class="hover:text-emerald-400 transition">3. 門鈴與非同步</a>
+        <a href="#mod4" class="hover:text-emerald-400 transition">4. SM與Warp</a>
+        <a href="#mod5" class="hover:text-emerald-400 transition">5. 護城河</a>
+        <a href="#timeline" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition">時間軸逐字稿</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Header + YouTube Link -->
+  <header id="top" class="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white pt-10 pb-12 border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-300 mb-3">
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40">電腦底層的第一性原理｜S9 EP1</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">頻道：世界之所以 | Human Highlight</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">片長：11:45</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight mb-5">
+        CUDA 到底是什麼？為什麼其他公司這麼難取代 NVIDIA？
+      </h1>
+
+      <!-- Prominent YouTube Link & Toggleable Embed Card -->
+      <div class="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-red-600 flex items-center justify-center shrink-0 shadow-md">
+            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs text-slate-400 font-medium">原始 YouTube 影片連結</div>
+            <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg" target="_blank" rel="noopener noreferrer"
+               class="text-sm sm:text-base font-semibold text-emerald-300 hover:text-emerald-200 underline decoration-emerald-500/60 underline-offset-4 break-all">
+              https://www.youtube.com/watch?v=7pbu9X_IAgg
+            </a>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition shadow">
+            前往 YouTube 觀看
+          </a>
+          <button id="toggleEmbedBtn" type="button"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-sm font-semibold transition">
+            展開內嵌播放器
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Collapsible Embedded Player -->
+      <div id="embedContainer" class="hidden mt-4 rounded-2xl overflow-hidden border border-slate-700 bg-black shadow-2xl">
+        <div class="relative w-full" style="padding-top: 56.25%;">
+          <iframe id="ytIframe" class="absolute inset-0 w-full h-full" src=""
+                  title="CUDA 到底是什麼？為什麼其他公司這麼難取代 NVIDIA？"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowfullscreen></iframe>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-12">
+
+    <!-- Top Reading Guide & One-Sentence Summary -->
+    <section id="guide" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="callout-green rounded-xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1">一句話說明</div>
+        <p class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed">
+          CUDA 不是一顆晶片，也不只是一種程式語言；它是從一行程式碼 <code class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-sm">vectorAdd&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 到 GPU 電路之間，由 NVIDIA 親手鋪好、歷代相容的「一整條軟硬體高速公路」。
+        </p>
+      </div>
+
+      <!-- 本集重點 Clickable Checklist -->
+      <div>
+        <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+          <span>🔍 本集重點與閱讀路線圖</span>
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <a href="#mod1" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <div>
+              <div class="font-bold text-slate-900">一行程式召喚 262,144 條執行緒</div>
+              <div class="text-slate-600 text-xs mt-0.5">用 <code>__global__</code> 與 <code>&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 讓每條執行緒透過公式算出自己的格子編號。</div>
+            </div>
+          </a>
+          <a href="#mod2" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <div>
+              <div class="font-bold text-slate-900">nvcc 雙軌編譯：PTX 虛擬指令與 SASS 機器碼</div>
+              <div class="text-slate-600 text-xs mt-0.5">為何不直接編機器碼？靠 PTX + 驅動程式 JIT 即時編譯，讓舊程式也能跑在新一代 GPU 上。</div>
+            </div>
+          </a>
+          <a href="#mod3" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+            <span class="w-6 h-6 rounded-full bg-amber-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+            <div>
+              <div class="font-bold text-slate-900">門鈴機制與非同步工作單（Async Launch）</div>
+              <div class="text-slate-600 text-xs mt-0.5">CPU 送單 &lt;2 µs 就返回，GPU 其實還沒開工！實測揭露為何量測時間前必須 <code>synchronize</code>。</div>
+            </div>
+          </a>
+          <a href="#mod4" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+            <span class="w-6 h-6 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">4</span>
+            <div>
+              <div class="font-bold text-slate-900">GPU 內部接單：SM、Block、Warp 與 Stream</div>
+              <div class="text-slate-600 text-xs mt-0.5">1,024 個 Block 進駐 SM、切為 8,192 個 Warp（每組 32 條），同 Block 共用共享記憶體。</div>
+            </div>
+          </a>
+          <a href="#mod5" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition md:col-span-2">
+            <span class="w-6 h-6 rounded-full bg-purple-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">5</span>
+            <div>
+              <div class="font-bold text-slate-900">NVIDIA 真正的 6 層護城河（從 PyTorch / cuBLAS 到電晶體）</div>
+              <div class="text-slate-600 text-xs mt-0.5">對手就算做出一樣快的晶片，還得補齊編譯器、中間語言、驅動程式、調校函式庫與近 20 年累積的生態系。</div>
+            </div>
+          </a>
+        </div>
+      </div>
+
+      <!-- Core Formulas with Everyday Analogies -->
+      <div>
+        <h3 class="text-base font-bold text-slate-900 mb-3">📐 核心公式與生活化比喻速查</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+            <div class="text-xs font-bold text-blue-700 mb-1">1. 全域執行緒編號（Global Thread ID）</div>
+            <div class="text-center my-2">
+              $$\text{idx} = \text{blockIdx.x} \times \text{blockDim.x} + \text{threadIdx.x}$$
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <strong>比喻：</strong>大樓門牌號碼。「第 3 棟（組號）× 每棟 256 戶 + 第 5 戶」= 第 <strong>773</strong> 號信箱。
+            </p>
+          </div>
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+            <div class="text-xs font-bold text-emerald-700 mb-1">2. 總執行緒與 Warp 數量</div>
+            <div class="text-center my-2">
+              $$N_{\text{threads}} = 1024 \times 256 = 262{,}144$$
+              $$N_{\text{warps}} = \frac{262{,}144}{32} = 8{,}192$$
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <strong>比喻：</strong>1,024 個工班，每班 256 人進工廠後再拆成 8 個「32 人同步小隊（Warp）」輪流上工。
+            </p>
+          </div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+            <div class="text-xs font-bold text-amber-700 mb-1">3. 記憶體位元組位移與算力佔比</div>
+            <div class="text-center my-2">
+              $$\text{offset} = \text{idx} \times 4\text{ bytes}$$
+              $$\eta_{\text{compute}} = \frac{24\,\mu\text{s}}{200\,\mu\text{s}} = 12\%$$
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <strong>比喻：</strong>寄包裹只花 2 秒填單，但貨運排隊加回報要 200 秒，真正組裝只花 24 秒—所以單子要夠大包才划算！
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 1: Thread Indexing & vectorAdd<<<1024, 256>>>      -->
+    <!-- ========================================================= -->
+    <section id="mod1" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Module 01 · 00:00 – 01:46</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">一行程式，召喚 262,144 條執行緒</h2>
+        </div>
+        <a href="#tl-0041" class="text-xs font-semibold text-blue-600 hover:underline">跳至對應時間軸逐字稿 →</a>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+        題目非常單純：把兩排長度為 $262{,}144$ 的陣列 $A$ 與 $B$ 逐格相加，寫進第三排 $C$（即 $c[i] = a[i] + b[i]$）。在 CUDA 裡，工程師不必寫 <code>for</code> 迴圈，只要寫出「單一條執行緒要做什麼」，再透過 <code>&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 一次派發 26 萬條執行緒同時做。
+      </p>
+
+      <!-- Code Block with Line-by-Line Comments & Copy Button -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-600">CUDA C++ 核心範例（vectorAdd.cu）</span>
+          <button type="button" onclick="copyCode('code-vectoradd', this)"
+                  class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition border border-slate-300">
+            複製程式碼
+          </button>
+        </div>
+        <pre><code id="code-vectoradd" class="language-cpp">// __global__ 記號告訴 nvcc 編譯器：這個函式不在 CPU 上跑，要交給 GPU 執行（稱為 Kernel）
+__global__ void vectorAdd(const float* a, const float* b, float* c) {
+    // 1. 每條執行緒讀取自己的「組號(blockIdx.x)」、「每組人數(blockDim.x)」、「組內編號(threadIdx.x)」
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    // 2. 每一條執行緒只負責計算自己對應的那一格（完全互不相干，最適合 GPU 平行運算）
+    c[idx] = a[idx] + b[idx];
+}
+
+int main() {
+    // <<<1024, 256>>> 是 CUDA 擴充語法：
+    // 開啟 1,024 個 Block（組），每個 Block 包含 256 條 Thread（執行緒）
+    // 總計 1,024 × 256 = 262,144 條執行緒共用同一段短短的 Kernel 程式
+    vectorAdd&lt;&lt;&lt;1024, 256&gt;&gt;&gt;(d_a, d_b, d_c);
+}</code></pre>
+      </div>
+
+
+      <!-- Video Visual Redraw (SVG): 1024 Blocks x 256 Threads = 262,144 Threads -->
+      <div class="rounded-2xl border border-slate-800 bg-[#0b0d1a] text-white p-5 sm:p-6 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">影片核心圖解重繪（純向量 SVG）</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-0.5">1,024 個 Block × 每組 256 條執行緒 = 262,144 條執行緒</h3>
+          </div>
+          <span class="text-xs text-slate-400">可點擊左側任一 Block 方格或直接反白複製文字</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <svg id="gridZoomSvg" viewBox="0 0 920 420" class="w-full h-auto" role="img" aria-label="vectorAdd 1024 組乘以 256 條執行緒等於 262144 條執行緒結構圖">
+            <defs>
+              <radialGradient id="bgGlow1" cx="50%" cy="45%" r="60%">
+                <stop offset="0%" stop-color="#171b33" />
+                <stop offset="100%" stop-color="#0b0d1a" />
+              </radialGradient>
+              <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <rect x="0" y="0" width="920" height="420" rx="14" fill="url(#bgGlow1)" />
+
+            <!-- Top Code Banner: vectorAdd<<<[1024], [256]>>>(a, b, c); -->
+            <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" font-weight="700">
+              <text x="200" y="44" fill="#cbd5e1">vectorAdd&lt;&lt;&lt;</text>
+              <rect x="364" y="18" width="76" height="36" rx="8" fill="#451a03" fill-opacity="0.65" stroke="#f59e0b" stroke-width="2" />
+              <text x="402" y="44" text-anchor="middle" fill="#fbbf24">1024</text>
+              <text x="448" y="44" fill="#cbd5e1">,</text>
+              <rect x="468" y="18" width="66" height="36" rx="8" fill="#042f2e" fill-opacity="0.7" stroke="#2dd4bf" stroke-width="2" />
+              <text x="501" y="44" text-anchor="middle" fill="#5eead4">256</text>
+              <text x="540" y="44" fill="#cbd5e1">&gt;&gt;&gt;(a, b, c);</text>
+            </g>
+
+            <!-- Left 32x32 Grid Container (populated via JS for crispness & interactivity) -->
+            <g id="grid32x32"></g>
+            <text x="195" y="395" text-anchor="middle" font-size="18" font-weight="800" fill="#fbbf24">1,024 組</text>
+
+            <!-- Dashed Zoom Lines (updated dynamically when clicking any block) -->
+            <line id="zoomLineTop" x1="115" y1="86" x2="520" y2="76" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.85" />
+            <line id="zoomLineBot" x1="115" y1="95" x2="520" y2="356" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.85" />
+
+            <!-- Center Equation Card -->
+            <g>
+              <rect x="368" y="156" width="136" height="128" rx="12" fill="#0f172a" fill-opacity="0.9" stroke="#334155" stroke-width="1.2" />
+              <text x="436" y="184" text-anchor="middle" font-size="16" font-weight="700" fill="#e2e8f0" font-family="monospace">1024 × 256</text>
+              <text x="436" y="206" text-anchor="middle" font-size="16" font-weight="700" fill="#94a3b8">=</text>
+              <text x="436" y="236" text-anchor="middle" font-size="24" font-weight="900" fill="#fbbf24" font-family="monospace">262,144</text>
+              <text x="436" y="258" text-anchor="middle" font-size="14" font-weight="700" fill="#e2e8f0">條執行緒</text>
+              <rect x="378" y="294" width="116" height="28" rx="14" fill="#042f2e" stroke="#2dd4bf" stroke-width="1.5" />
+              <text x="436" y="313" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5eead4">每一條只加一格</text>
+            </g>
+
+            <!-- Right Zoomed 16x16 Block Container -->
+            <rect x="520" y="76" width="280" height="280" rx="12" fill="#1c1917" fill-opacity="0.65" stroke="#f59e0b" stroke-width="2.2" filter="url(#goldGlow)" />
+            <g id="block16x16"></g>
+
+            <!-- Right Labels -->
+            <text x="816" y="122" font-size="26" font-weight="800" fill="#fbbf24">block</text>
+            <text x="816" y="150" font-size="16" font-weight="600" fill="#cbd5e1">這樣的一組</text>
+            <text id="zoomBlockBadge" x="816" y="184" font-size="12.5" font-weight="700" fill="#5eead4" font-family="monospace">目前檢視：Block #37</text>
+
+            <!-- Bottom Label under Block -->
+            <text x="660" y="392" text-anchor="middle" font-size="18" font-weight="800" fill="#38bdf8">每組 256 條執行緒</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Interactive Worked Numerical Example & SVG Visualizer -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">🎛️ 互動實驗室：親手追蹤第 773 格的誕生</h3>
+            <p class="text-xs text-slate-600 mt-0.5">拖動滑桿或套用影片範例（第 3 組、第 5 條），觀察同一段程式碼如何透過 3 個特殊暫存器算出不同記憶體位址。</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="setThreadDemo(3, 5)" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">影片範例 (3, 5)</button>
+            <button type="button" onclick="setThreadDemo(0, 0)" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition">第一格 (0, 0)</button>
+            <button type="button" onclick="setThreadDemo(1023, 255)" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition">最後一格 (1023, 255)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-center">
+          <!-- Controls + Live Math -->
+          <div class="space-y-4 bg-white p-4 rounded-xl border border-slate-200">
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                <span>組號 <code>blockIdx.x</code> (0 ~ 1023)</span>
+                <span id="valBlockIdx" class="font-mono text-blue-600 text-sm">3</span>
+              </div>
+              <input id="sliderBlockIdx" type="range" min="0" max="1023" value="3" class="w-full accent-blue-600" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                <span>組內編號 <code>threadIdx.x</code> (0 ~ 255)</span>
+                <span id="valThreadIdx" class="font-mono text-emerald-600 text-sm">5</span>
+              </div>
+              <input id="sliderThreadIdx" type="range" min="0" max="255" value="5" class="w-full accent-emerald-600" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
+              <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                <div class="text-slate-500">計算出的格子編號 <code>idx</code></div>
+                <div id="outIdxFormula" class="font-mono text-xs text-slate-600 mt-1">3 × 256 + 5</div>
+                <div id="outIdx" class="text-2xl font-extrabold text-blue-700 font-mono">773</div>
+              </div>
+              <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                <div class="text-slate-500">記憶體位元組位移 (× 4 bytes)</div>
+                <div id="outOffsetFormula" class="font-mono text-xs text-slate-600 mt-1">773 × 4 bytes</div>
+                <div id="outOffset" class="text-2xl font-extrabold text-emerald-700 font-mono">3,092 B</div>
+              </div>
+            </div>
+            <div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
+              這條執行緒屬於 <strong>Block #<span id="outBlockLabel">3</span></strong> 裡的第 <strong><span id="outWarpLabel">0</span> 號 Warp</strong>（每 32 條為一組），它將讀取 <code>a[<span id="outIdxA">773</span>]</code> 與 <code>b[<span id="outIdxB">773</span>]</code> 相加後寫回 <code>c[<span id="outIdxC">773</span>]</code>。
+            </div>
+          </div>
+
+          <!-- Interactive SVG Diagram -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200 overflow-x-auto">
+            <svg viewBox="0 0 460 230" class="w-full h-auto" role="img" aria-label="Grid Block Thread 索引對映圖">
+              <defs>
+                <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                </marker>
+              </defs>
+              <!-- Grid Box -->
+              <rect x="10" y="10" width="440" height="72" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+              <text x="22" y="29" font-size="11" font-weight="700" fill="#334155">Grid（共 1,024 個 Block）</text>
+
+              <!-- Sample Blocks -->
+              <rect x="22" y="38" width="70" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+              <text x="57" y="59" text-anchor="middle" font-size="11" fill="#475569">Block 0</text>
+
+              <rect x="102" y="38" width="70" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+              <text x="137" y="59" text-anchor="middle" font-size="11" fill="#475569">Block 1</text>
+
+              <text x="190" y="59" text-anchor="middle" font-size="13" fill="#64748b">…</text>
+
+              <rect x="210" y="38" width="110" height="34" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5" />
+              <text id="svgActiveBlock" x="265" y="59" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">Block 3</text>
+
+              <text x="342" y="59" text-anchor="middle" font-size="13" fill="#64748b">…</text>
+
+              <rect x="362" y="38" width="76" height="34" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+              <text x="400" y="59" text-anchor="middle" font-size="11" fill="#475569">Block 1023</text>
+
+              <!-- Arrow down -->
+              <line x1="265" y1="74" x2="265" y2="104" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)" />
+
+              <!-- Selected Block Detail -->
+              <rect x="10" y="108" width="440" height="112" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+              <text id="svgBlockTitle" x="22" y="128" font-size="11" font-weight="700" fill="#1e3a8a">Block 3 內部（blockDim.x = 256 條執行緒 → 8 個 Warp）</text>
+
+              <!-- 3 Special Registers -->
+              <rect x="22" y="138" width="128" height="34" rx="6" fill="#ffffff" stroke="#3b82f6" />
+              <text x="86" y="152" text-anchor="middle" font-size="10" fill="#64748b">blockIdx.x</text>
+              <text id="svgRegBlock" x="86" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">3</text>
+
+              <rect x="166" y="138" width="128" height="34" rx="6" fill="#ffffff" stroke="#64748b" />
+              <text x="230" y="152" text-anchor="middle" font-size="10" fill="#64748b">blockDim.x</text>
+              <text x="230" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">256</text>
+
+              <rect x="310" y="138" width="128" height="34" rx="6" fill="#ffffff" stroke="#10b981" />
+              <text x="374" y="152" text-anchor="middle" font-size="10" fill="#64748b">threadIdx.x</text>
+              <text id="svgRegThread" x="374" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#047857">5</text>
+
+              <!-- Output Memory Slot -->
+              <rect x="22" y="182" width="416" height="28" rx="6" fill="#0f172a" />
+              <text id="svgResultBar" x="230" y="200" text-anchor="middle" font-size="11.5" font-weight="700" fill="#34d399" font-family="monospace">
+                c[773] = a[773] + b[773]  (位址位移 +3,092 bytes)
+              </text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Color-coded Callouts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="callout-blue rounded-xl p-4">
+          <div class="font-bold text-blue-900 mb-1">📘 核心概念：CUDA Kernel ≠ OS Kernel</div>
+          <p class="text-slate-700 leading-relaxed">
+            在 CUDA 裡，標記 <code>__global__</code> 並交給 GPU 執行的函式叫做 <strong>Kernel（核函式）</strong>。它只是剛好和作業系統的核心（OS Kernel）同名，本質上是「給大量執行緒同時跑的計算藍圖」。
+          </p>
+        </div>
+        <div class="callout-green rounded-xl p-4">
+          <div class="font-bold text-emerald-900 mb-1">💡 生活化比喻：26 萬名工人共用一張 SOP</div>
+          <p class="text-slate-700 leading-relaxed">
+            不需要印 26 萬份不同的指令！只要發同一張 SOP：「看你胸前的名牌（組號與座號），算出你的格號，把那一格的 A 和 B 相加寫進 C」。26 萬條執行緒跑完全相同的機器碼，唯一的差別只有三個暫存器裡的數字。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 2: nvcc Split, PTX, SASS & JIT                     -->
+    <!-- ========================================================= -->
+    <section id="mod2" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Module 02 · 01:46 – 05:06</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">nvcc 編譯器雙軌拆分：為什麼需要 PTX 與 JIT？</h2>
+        </div>
+        <a href="#tl-0146" class="text-xs font-semibold text-indigo-600 hover:underline">跳至對應時間軸逐字稿 →</a>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+        CPU 看不懂 GPU 指令，GPU 也不會跑 CPU 程式。當我們把同一個 <code>.cu</code> 檔案交給 NVIDIA 編譯器 <strong>nvcc</strong> 時，它會將程式一刀切成兩半，並透過 <strong>PTX 虛擬指令集</strong>解決「不同世代 GPU 機器碼不相容」的難題。
+      </p>
+
+      <!-- Interactive Bidirectional Architecture SVG -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">🗺️ 互動架構圖：點擊任一節點查看底層細節</h3>
+          <span class="text-xs text-slate-500">支援點選節點同步切換右側解說，SVG 內文字皆可直接反白複製</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 bg-white p-3 rounded-xl border border-slate-200 overflow-x-auto">
+            <svg id="nvccSvg" viewBox="0 0 560 350" class="w-full h-auto" role="img" aria-label="nvcc 編譯雙軌拆分與 PTX/SASS/JIT 流程圖">
+              <defs>
+                <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+                </marker>
+                <marker id="arrIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+                </marker>
+              </defs>
+
+              <!-- Node 1: Source -->
+              <g class="svg-node active" data-node="source">
+                <rect x="195" y="12" width="170" height="44" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="2" />
+                <text x="280" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">vectorAdd.cu 原始碼</text>
+                <text x="280" y="47" text-anchor="middle" font-size="10" fill="#475569">同時含 CPU main() 與 __global__</text>
+              </g>
+
+              <line x1="280" y1="56" x2="280" y2="82" stroke="#64748b" stroke-width="2" marker-end="url(#arrGray)" />
+
+              <!-- Node 2: nvcc -->
+              <g class="svg-node" data-node="nvcc">
+                <rect x="175" y="84" width="210" height="44" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+                <text x="280" y="103" text-anchor="middle" font-size="12" font-weight="700" fill="#312e81">NVIDIA nvcc 編譯器</text>
+                <text x="280" y="119" text-anchor="middle" font-size="10" fill="#4338ca">將檔案一刀切開：Host vs Device</text>
+              </g>
+
+              <!-- Split Arrows -->
+              <path d="M 220 128 L 125 162" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrGray)" />
+              <path d="M 340 128 L 425 162" stroke="#4f46e5" stroke-width="2" fill="none" marker-end="url(#arrIndigo)" />
+
+              <!-- Node 3: Host CPU -->
+              <g class="svg-node" data-node="host">
+                <rect x="20" y="164" width="210" height="54" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="2" />
+                <text x="125" y="183" text-anchor="middle" font-size="12" font-weight="700" fill="#164e63">CPU 這一半 (C++ 編譯器)</text>
+                <text x="125" y="198" text-anchor="middle" font-size="10" fill="#155e75">&lt;&lt;&lt;1024, 256&gt;&gt;&gt; 消失！</text>
+                <text x="125" y="211" text-anchor="middle" font-size="10" fill="#155e75">轉為呼叫 cudaLaunchKernel()</text>
+              </g>
+
+              <!-- Node 4: PTX -->
+              <g class="svg-node" data-node="ptx">
+                <rect x="320" y="164" width="220" height="54" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+                <text x="430" y="183" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">PTX 虛擬 GPU 組合語言</text>
+                <text x="430" y="198" text-anchor="middle" font-size="10" fill="#5b21b6">vectorAdd 共 19 條文字指令</text>
+                <text x="430" y="211" text-anchor="middle" font-size="10" fill="#5b21b6">不屬於任何特定世代晶片</text>
+              </g>
+
+              <!-- Arrow PTX -> SASS -->
+              <line x1="430" y1="218" x2="430" y2="246" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrIndigo)" />
+
+              <!-- Node 5: SASS -->
+              <g class="svg-node" data-node="sass">
+                <rect x="320" y="248" width="220" height="44" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+                <text x="430" y="267" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">SASS 真實晶片機器碼</text>
+                <text x="430" y="283" text-anchor="middle" font-size="10" fill="#92400e">三代 GPU 實測：19 / 13 / 17 條指令</text>
+              </g>
+
+              <!-- Merge to Fatbinary / JIT -->
+              <path d="M 125 218 L 125 305 L 170 305" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#arrGray)" />
+              <path d="M 320 278 L 280 278 L 280 296" stroke="#4f46e5" stroke-width="2" fill="none" marker-end="url(#arrIndigo)" />
+
+              <!-- Node 6: Fatbinary + JIT -->
+              <g class="svg-node" data-node="jit">
+                <rect x="172" y="298" width="245" height="44" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+                <text x="294" y="317" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">執行檔打包 (SASS + PTX) → 驅動 JIT</text>
+                <text x="294" y="333" text-anchor="middle" font-size="10" fill="#047857">有對應版本直接跑；沒有就當場編譯並快取</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Linked Detail Panel -->
+          <div id="nvccDetailPanel" class="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Side-by-Side 2-Column Comparison: PTX vs SASS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="rounded-xl border border-purple-200 bg-purple-50/50 p-5">
+          <div class="font-extrabold text-purple-900 text-base mb-2">PTX (Parallel Thread Execution)</div>
+          <ul class="space-y-1.5 text-slate-700 list-disc pl-5">
+            <li><strong>本質：</strong>寫給「虛擬 GPU」的文字型組合語言，不綁定特定晶片。</li>
+            <li><strong>範例長度：</strong>影片實測 <code>vectorAdd</code> 共 <strong>19 條指令</strong>（讀 3 參數 → <code>mov</code> 讀 3 暫存器 → 1 條乘加 → ×4 位移 → 讀 A/B → <code>add</code> → <code>st</code> 寫回 C）。</li>
+            <li><strong>任務：</strong>保證<strong>跨世代向前相容</strong>，讓今天編譯的程式，未來插上還沒上市的新顯卡也能靠驅動程式 JIT 跑起來。</li>
+          </ul>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
+          <div class="font-extrabold text-amber-900 text-base mb-2">SASS (Streaming Assembler)</div>
+          <ul class="space-y-1.5 text-slate-700 list-disc pl-5">
+            <li><strong>本質：</strong>真正餵給實體 GPU 電路執行的二進位機器碼。</li>
+            <li><strong>世代差異：</strong>NVIDIA 明文指出不同世代 GPU 機器碼不保證相容。同一份 PTX 編給三代晶片，分別吐出 <strong>19 條、13 條、17 條</strong>指令（光一條乘加，舊世代要 3 條指令拼出，新世代 1 條做完）。</li>
+            <li><strong>快取機制：</strong>驅動程式 JIT 翻譯後會留存快取（對照 Mac Metal 實測：首次編譯 <strong>38 ms</strong>，第二次快取命中不到 <strong>2 ms</strong>）。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 3: Runtime, Driver, Doorbell & Async Timing Lab    -->
+    <!-- ========================================================= -->
+    <section id="mod3" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Module 03 · 05:06 – 07:29</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">按下那一行的瞬間：門鈴機制與「非同步工作單」</h2>
+        </div>
+        <a href="#tl-0506" class="text-xs font-semibold text-amber-600 hover:underline">跳至對應時間軸逐字稿 →</a>
+      </div>
+
+      <!-- Step-by-Step Interactive Walkthrough -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">🔔 互動步驟導覽：追蹤命令從 CPU 走到 GPU 的 5 個瞬間</h3>
+          <div class="flex items-center gap-2">
+            <button type="button" id="stepPrevBtn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700">← 上一步</button>
+            <span id="stepCounter" class="text-xs font-mono font-bold text-amber-700 px-2">步驟 1 / 5</span>
+            <button type="button" id="stepNextBtn" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">下一步 →</button>
+          </div>
+        </div>
+
+        <div class="bg-white p-3 rounded-xl border border-slate-200 overflow-x-auto">
+          <svg id="launchSvg" viewBox="0 0 760 155" class="w-full h-auto" role="img" aria-label="CPU 到 GPU 命令發射流程圖">
+            <defs>
+              <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+              </marker>
+            </defs>
+            <!-- 5 Boxes -->
+            <g class="svg-node" data-step="0">
+              <rect x="10" y="30" width="132" height="90" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" />
+              <text x="76" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">1. cudaMemcpy</text>
+              <text x="76" y="75" text-anchor="middle" font-size="10" fill="#334155">把資料 A、B 從</text>
+              <text x="76" y="90" text-anchor="middle" font-size="10" fill="#334155">主記憶體經 PCIe</text>
+              <text x="76" y="105" text-anchor="middle" font-size="10" fill="#334155">搬進 GPU VRAM</text>
+            </g>
+            <line x1="142" y1="75" x2="162" y2="75" stroke="#d97706" stroke-width="2" marker-end="url(#arrAmber)" />
+
+            <g class="svg-node" data-step="1">
+              <rect x="164" y="30" width="132" height="90" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="2" />
+              <text x="230" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#312e81">2. CUDA Runtime</text>
+              <text x="230" y="75" text-anchor="middle" font-size="10" fill="#334155">翻出對應機器碼</text>
+              <text x="230" y="90" text-anchor="middle" font-size="10" fill="#334155">打包 Kernel、1024組</text>
+              <text x="230" y="105" text-anchor="middle" font-size="10" fill="#334155">256條與 3 個參數</text>
+            </g>
+            <line x1="296" y1="75" x2="316" y2="75" stroke="#d97706" stroke-width="2" marker-end="url(#arrAmber)" />
+
+            <g class="svg-node" data-step="2">
+              <rect x="318" y="30" width="132" height="90" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+              <text x="384" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#78350f">3. GPU Driver</text>
+              <text x="384" y="75" text-anchor="middle" font-size="10" fill="#334155">寫入命令記憶體</text>
+              <text x="384" y="90" text-anchor="middle" font-size="10" fill="#334155">在佇列登記位置</text>
+              <text x="384" y="105" text-anchor="middle" font-size="10" fill="#334155">更新佇列尾巴指標</text>
+            </g>
+            <line x1="450" y1="75" x2="470" y2="75" stroke="#d97706" stroke-width="2" marker-end="url(#arrAmber)" />
+
+            <g class="svg-node" data-step="3">
+              <rect x="472" y="30" width="132" height="90" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="2" />
+              <text x="538" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">4. 敲一下門鈴！</text>
+              <text x="538" y="75" text-anchor="middle" font-size="10" fill="#334155">Doorbell Ring</text>
+              <text x="538" y="90" text-anchor="middle" font-size="10" fill="#334155">通知 GPU 順著 PCIe</text>
+              <text x="538" y="105" text-anchor="middle" font-size="10" fill="#334155">自己過來取走命令</text>
+            </g>
+            <line x1="604" y1="75" x2="624" y2="75" stroke="#d97706" stroke-width="2" marker-end="url(#arrAmber)" />
+
+            <g class="svg-node" data-step="4">
+              <rect x="626" y="30" width="124" height="90" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <text x="688" y="55" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">5. CPU 立即返回</text>
+              <text x="688" y="75" text-anchor="middle" font-size="10" fill="#334155">不到 2 µs 就返回</text>
+              <text x="688" y="90" text-anchor="middle" font-size="10" fill="#334155">非同步繼續往下跑</text>
+              <text x="688" y="105" text-anchor="middle" font-size="10" fill="#334155">不等 GPU 算完！</text>
+            </g>
+          </svg>
+        </div>
+
+        <div id="launchStepExplain" class="bg-white rounded-xl border border-amber-200 p-4 text-sm text-slate-700 leading-relaxed">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Interactive Async Timing Lab (Mac Metal Experiment from Video) -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-900 text-white p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">實測數據對照（Mac Metal 同等機制）</div>
+            <h3 class="text-lg font-bold mt-0.5">⏱️ 為什麼送出命令不到 2 微秒就回來，最後一格卻還是 0？</h3>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setTimingMode('default')" id="btnTimingDefault"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold transition">262,144 格 (預設)</button>
+            <button type="button" onclick="setTimingMode('large')" id="btnTimingLarge"
+                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold transition">6,710 萬格 (×256倍)</button>
+            <button type="button" onclick="setTimingMode('cpu')" id="btnTimingCpu"
+                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold transition">對比：單核 CPU 直接算</button>
+          </div>
+        </div>
+
+        <!-- Timing SVG Visualization -->
+        <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg id="timingSvg" viewBox="0 0 720 185" class="w-full h-auto" role="img" aria-label="非同步執行時間軸實測對照圖">
+            <!-- Rendered by JS -->
+          </svg>
+        </div>
+
+        <div id="timingSummary" class="text-sm text-slate-300 leading-relaxed bg-slate-800/70 rounded-xl p-4 border border-slate-700">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Red Pitfall Callout -->
+      <div class="callout-red rounded-xl p-4 text-sm">
+        <div class="font-bold text-red-900 mb-1">⚠️ 工程師常見大坑：測 GPU 效能沒加 Synchronize！</div>
+        <p class="text-slate-700 leading-relaxed">
+          因為發射是非同步的，如果你只在 CPU 呼叫前後各看一次時鐘（例如在 PyTorch 沒先呼叫 <code>torch.cuda.synchronize()</code>，或在 CUDA 沒呼叫 <code>cudaDeviceSynchronize()</code>），你量到的根本不是運算時間，而是「寄出工作單的 2 微秒」！同時，若想立刻讀取結果 <code>c[262143]</code>，CPU 也必須先同步等待，否則讀到的會是舊值 <code>0</code>（影片實測 600 多次無一例外）。
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 4: SM, Block, Warp, Shared Memory & Stream         -->
+    <!-- ========================================================= -->
+    <section id="mod4" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Module 04 · 07:29 – 09:13</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">GPU 怎麼接單？SM、Warp、共享記憶體與 Stream</h2>
+        </div>
+        <a href="#tl-0729" class="text-xs font-semibold text-emerald-600 hover:underline">跳至對應時間軸逐字稿 →</a>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+        GPU 內部是由一整排相同的運算單元組成，NVIDIA 稱為 <strong>SM（Streaming Multiprocessor）</strong>。工作單送達後，1,024 個 Block 先排成一列，哪個 SM 有空位就領走一個 Block；進駐後再被切成 32 條一組的 <strong>Warp</strong> 輪流執行。
+      </p>
+
+      <!-- Interactive SM & Warp SVG -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">🏭 GPU 內部派工圖解（點選 SM 或 Stream 區塊看規則）</h3>
+          <button type="button" id="animateWarpBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+            ▶ 模擬 Warp 輪流上場
+          </button>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 overflow-x-auto">
+          <svg viewBox="0 0 740 265" class="w-full h-auto" role="img" aria-label="GPU SM Block Warp 與 Shared Memory 架構圖">
+            <!-- Block Queue -->
+            <rect x="12" y="14" width="165" height="236" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" />
+            <text x="94" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Block 排隊佇列</text>
+            <text x="94" y="52" text-anchor="middle" font-size="10" fill="#64748b">共 1,024 個 Block</text>
+
+            <rect x="26" y="64" width="136" height="28" rx="6" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="94" y="82" text-anchor="middle" font-size="11" font-weight="600" fill="#1e40af">Block 0 (256 條)</text>
+
+            <rect x="26" y="100" width="136" height="28" rx="6" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="94" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#1e40af">Block 1 (256 條)</text>
+
+            <rect x="26" y="136" width="136" height="28" rx="6" fill="#dbeafe" stroke="#3b82f6" />
+            <text x="94" y="154" text-anchor="middle" font-size="11" font-weight="600" fill="#1e40af">Block 2 (256 條)</text>
+
+            <text x="94" y="186" text-anchor="middle" font-size="14" fill="#64748b">⋮</text>
+
+            <rect x="26" y="200" width="136" height="28" rx="6" fill="#e2e8f0" stroke="#94a3b8" />
+            <text x="94" y="218" text-anchor="middle" font-size="11" fill="#475569">Block 1023 (256 條)</text>
+
+            <!-- Dispatch Arrow -->
+            <path d="M 178 110 L 216 110" stroke="#059669" stroke-width="2.5" />
+            <polygon points="214,104 226,110 214,116" fill="#059669" />
+            <text x="200" y="98" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">有空位</text>
+            <text x="200" y="128" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">就領走</text>
+
+            <!-- SM 0 Detail -->
+            <rect x="230" y="14" width="310" height="236" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="385" y="36" text-anchor="middle" font-size="12.5" font-weight="800" fill="#065f46">SM（Streaming Multiprocessor）</text>
+            <text x="385" y="52" text-anchor="middle" font-size="10" fill="#047857">承接 1 個 Block（256 條執行緒 → 切為 8 個 Warp）</text>
+
+            <!-- 8 Warps Grid -->
+            <g id="warpBoxes">
+              <rect id="warp-0" x="246" y="64" width="132" height="26" rx="5" fill="#10b981" stroke="#047857" />
+              <text x="312" y="81" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">Warp 0 (32 條)</text>
+
+              <rect id="warp-1" x="392" y="64" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="458" y="81" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 1 (32 條)</text>
+
+              <rect id="warp-2" x="246" y="96" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="312" y="113" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 2 (32 條)</text>
+
+              <rect id="warp-3" x="392" y="96" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="458" y="113" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 3 (32 條)</text>
+
+              <rect id="warp-4" x="246" y="128" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="312" y="145" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 4 (32 條)</text>
+
+              <rect id="warp-5" x="392" y="128" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="458" y="145" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 5 (32 條)</text>
+
+              <rect id="warp-6" x="246" y="160" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="312" y="177" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 6 (32 條)</text>
+
+              <rect id="warp-7" x="392" y="160" width="132" height="26" rx="5" fill="#ffffff" stroke="#10b981" />
+              <text x="458" y="177" text-anchor="middle" font-size="10.5" font-weight="600" fill="#065f46">Warp 7 (32 條)</text>
+            </g>
+
+            <!-- Shared Memory Bar -->
+            <rect x="246" y="198" width="278" height="40" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+            <text x="385" y="216" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">Shared Memory（共享記憶體）</text>
+            <text x="385" y="231" text-anchor="middle" font-size="9.5" fill="#b45309">鐵律：同一個 Block 必在同一個 SM，才能共用這塊超快記憶體</text>
+
+            <!-- Stream Box on Right -->
+            <rect x="556" y="14" width="172" height="236" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+            <text x="642" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">CUDA Stream（佇列）</text>
+            <text x="642" y="52" text-anchor="middle" font-size="10" fill="#6d28d9">工作單不只排一條隊！</text>
+
+            <rect x="570" y="68" width="144" height="58" rx="8" fill="#ffffff" stroke="#8b5cf6" />
+            <text x="642" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">Stream A</text>
+            <text x="642" y="103" text-anchor="middle" font-size="9.5" fill="#475569">單 1 → 單 2 → 單 3</text>
+            <text x="642" y="117" text-anchor="middle" font-size="9" fill="#6d28d9">（同隊照順序執行）</text>
+
+            <rect x="570" y="140" width="144" height="58" rx="8" fill="#ffffff" stroke="#8b5cf6" />
+            <text x="642" y="158" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">Stream B</text>
+            <text x="642" y="175" text-anchor="middle" font-size="9.5" fill="#475569">單 A → 單 B → 單 C</text>
+            <text x="642" y="189" text-anchor="middle" font-size="9" fill="#6d28d9">（不同隊可交錯並行）</text>
+
+            <text x="642" y="224" text-anchor="middle" font-size="10" font-weight="600" fill="#4c1d95">總計：8,192 個 Warp</text>
+            <text x="642" y="239" text-anchor="middle" font-size="9.5" fill="#64748b">做完一個 Block 立刻補下一個</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div class="callout-amber rounded-xl p-4">
+          <div class="font-bold text-amber-900 mb-1">🔑 關鍵規則：為什麼 Block 不能被拆散？</div>
+          <p class="text-slate-700 leading-relaxed">
+            同一個 Block 的所有執行緒<strong>一定會被分配在同一個 SM 上</strong>。這不是巧合，而是為了讓它們可以共用該 SM 內部的一小塊超高速 <strong>Shared Memory（共享記憶體）</strong>，彼此交換中間結果（這也是矩陣乘法加速與下集 Tensor Core 的關鍵）。
+          </p>
+        </div>
+        <div class="callout-purple rounded-xl p-4">
+          <div class="font-bold text-purple-900 mb-1">📦 實務啟示：為什麼要讓每張工作單夠大包？</div>
+          <p class="text-slate-700 leading-relaxed">
+            算 26 萬格加法時，GPU 實算 24 µs、寄單加回報卻花 200 µs，反而不如單核 CPU 自己花 25 µs 算完！因此真實的 AI 程式會盡量把大批運算（如數千萬個張量元素）打包在同一張工作單，或用多條 <strong>Stream</strong> 重疊資料搬運與計算。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 5: 6-Layer Moat Stack                              -->
+    <!-- ========================================================= -->
+    <section id="mod5" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-purple-600">Module 05 · 09:13 – 11:45</span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">為什麼其他公司難取代 NVIDIA？CUDA 的 6 層護城河</h2>
+        </div>
+        <a href="#tl-0913" class="text-xs font-semibold text-purple-600 hover:underline">跳至對應時間軸逐字稿 →</a>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+        大多數 AI 工程師根本不寫 CUDA C++，他們只在 PyTorch 裡寫一行兩個矩陣相乘（<code>A @ B</code>）。但這一行往下走，會一層一層穿過 NVIDIA 自 <strong>2006 年</strong>以來親手鋪設的 6 層堆疊。點擊下方任一層，查看競爭對手必須補齊的門檻：
+      </p>
+
+
+      <!-- Video Visual Redraw (SVG): 9-Layer Full-Stack from PyTorch to GPU -->
+      <div class="rounded-2xl border border-slate-800 bg-[#0b0d1a] text-white p-5 sm:p-6 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">影片核心圖解重繪（純向量 SVG）</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-0.5">從 PyTorch 一行矩陣相乘到 GPU 硬體的完整 9 層堆疊</h3>
+          </div>
+          <span class="text-xs text-slate-400">點選任一層可檢視對應指令與設計目的</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <svg id="fullStackSvg" viewBox="0 0 920 492" class="w-full h-auto" role="img" aria-label="從 PyTorch 到 GPU 的九層完整架構堆疊圖">
+            <defs>
+              <linearGradient id="upArrowGrad" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#fde047" />
+              </linearGradient>
+              <filter id="softGlow" x="-15%" y="-15%" width="130%" height="130%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <rect x="0" y="0" width="920" height="492" rx="14" fill="#0b0d1a" />
+
+            <!-- Top-right Pill: PyTorch 文件 -->
+            <rect x="772" y="18" width="118" height="30" rx="15" fill="#1e1b18" stroke="#f59e0b" stroke-width="1.4" />
+            <text x="831" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#fbbf24">PyTorch 文件</text>
+
+            <!-- Left Upward Glowing Arrow (Driver -> PyTorch) -->
+            <line x1="88" y1="398" x2="88" y2="38" stroke="url(#upArrowGrad)" stroke-width="3" stroke-linecap="round" filter="url(#softGlow)" />
+            <polyline points="81,48 88,34 95,48" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)" />
+
+            <!-- Left Small Dot-Arrow pointing to GPU -->
+            <circle cx="74" cy="452" r="4" fill="#fbbf24" filter="url(#softGlow)" />
+            <line x1="78" y1="452" x2="100" y2="452" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" />
+            <polyline points="94,447 101,452 94,457" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+            <!-- Layer 1: PyTorch -->
+            <g class="svg-node active" data-fs="0">
+              <rect x="112" y="18" width="632" height="42" rx="8" fill="#2a1a12" fill-opacity="0.9" stroke="#fb923c" stroke-width="2" filter="url(#softGlow)" />
+              <rect x="122" y="26" width="3.5" height="26" rx="1.5" fill="#fb923c" />
+              <text x="136" y="45" font-size="16" font-weight="800" fill="#fb923c">PyTorch</text>
+              <text x="276" y="45" font-size="15" font-weight="700" fill="#f8fafc" font-family="monospace">C = A @ B</text>
+              <text x="456" y="45" font-size="15" font-weight="600" fill="#e2e8f0">兩個矩陣相乘</text>
+            </g>
+
+            <!-- Layer 2: cuBLAS、cuDNN -->
+            <g class="svg-node" data-fs="1">
+              <rect x="112" y="66" width="632" height="42" rx="8" fill="#131f16" fill-opacity="0.9" stroke="#84cc16" stroke-width="1.6" />
+              <rect x="122" y="74" width="3.5" height="26" rx="1.5" fill="#a3e635" />
+              <text x="136" y="93" font-size="16" font-weight="800" fill="#a3e635">cuBLAS、cuDNN</text>
+              <text x="320" y="93" font-size="15" font-weight="600" fill="#f1f5f9">矩陣運算 → cuBLAS</text>
+              <text x="524" y="93" font-size="15" font-weight="600" fill="#f1f5f9">卷積 → cuDNN</text>
+            </g>
+
+            <!-- Layer 3: 你的程式 -->
+            <g class="svg-node" data-fs="2">
+              <rect x="112" y="114" width="632" height="42" rx="8" fill="#231226" fill-opacity="0.9" stroke="#db2777" stroke-width="1.6" />
+              <rect x="122" y="122" width="3.5" height="26" rx="1.5" fill="#f472b6" />
+              <text x="136" y="141" font-size="16" font-weight="800" fill="#f472b6">你的程式</text>
+              <text x="276" y="141" font-size="15" font-weight="700" fill="#f8fafc" font-family="monospace">vectorAdd&lt;&lt;&lt;1024, 256&gt;&gt;&gt;(a, b, c);</text>
+            </g>
+
+            <!-- Layer 4: 編譯器 nvcc -->
+            <g class="svg-node" data-fs="3">
+              <rect x="112" y="162" width="632" height="42" rx="8" fill="#241b12" fill-opacity="0.9" stroke="#d97706" stroke-width="1.6" />
+              <rect x="122" y="170" width="3.5" height="26" rx="1.5" fill="#fbbf24" />
+              <text x="136" y="189" font-size="16" font-weight="800" fill="#fbbf24">編譯器 nvcc</text>
+              <text x="276" y="189" font-size="15" font-weight="600" fill="#f1f5f9">把一份程式切成兩半：CPU 一半、GPU 一半</text>
+            </g>
+
+            <!-- Layer 5: PTX -->
+            <g class="svg-node" data-fs="4">
+              <rect x="112" y="210" width="632" height="42" rx="8" fill="#171630" fill-opacity="0.9" stroke="#6366f1" stroke-width="1.6" />
+              <rect x="122" y="218" width="3.5" height="26" rx="1.5" fill="#818cf8" />
+              <text x="136" y="237" font-size="16" font-weight="800" fill="#818cf8">PTX</text>
+              <text x="276" y="237" font-size="15" font-weight="700" fill="#f8fafc" font-family="monospace">mad.lo.s32  %r4, %r1, %r2, %r3;</text>
+            </g>
+
+            <!-- Layer 6: 機器碼 SASS -->
+            <g class="svg-node" data-fs="5">
+              <rect x="112" y="258" width="632" height="42" rx="8" fill="#171630" fill-opacity="0.9" stroke="#6366f1" stroke-width="1.6" />
+              <rect x="122" y="266" width="3.5" height="26" rx="1.5" fill="#a5b4fc" />
+              <text x="136" y="285" font-size="16" font-weight="800" fill="#a5b4fc">機器碼 SASS</text>
+              <text x="276" y="285" font-size="15" font-weight="700" fill="#f8fafc" font-family="monospace">IMAD R6, R6, c[0x0][0x0], R3</text>
+            </g>
+
+            <!-- Layer 7: Runtime -->
+            <g class="svg-node" data-fs="6">
+              <rect x="112" y="306" width="632" height="42" rx="8" fill="#231224" fill-opacity="0.9" stroke="#db2777" stroke-width="1.6" />
+              <rect x="122" y="314" width="3.5" height="26" rx="1.5" fill="#f472b6" />
+              <text x="136" y="333" font-size="16" font-weight="800" fill="#f472b6">Runtime</text>
+              <text x="276" y="333" font-size="15" font-weight="600" fill="#f1f5f9">工作單：vectorAdd、1024 組、每組 256 條</text>
+            </g>
+
+            <!-- Layer 8: Driver -->
+            <g class="svg-node" data-fs="7">
+              <rect x="112" y="354" width="632" height="42" rx="8" fill="#231224" fill-opacity="0.9" stroke="#be185d" stroke-width="1.6" />
+              <rect x="122" y="362" width="3.5" height="26" rx="1.5" fill="#f472b6" />
+              <text x="136" y="381" font-size="16" font-weight="800" fill="#f472b6">Driver</text>
+              <text x="276" y="381" font-size="15" font-weight="600" fill="#f1f5f9">寫進佇列，敲一下門鈴</text>
+            </g>
+
+            <!-- PCIe Bus Connector (5 cyan vertical lines) -->
+            <g>
+              <line x1="406" y1="396" x2="406" y2="430" stroke="#38bdf8" stroke-width="2.5" />
+              <line x1="416" y1="396" x2="416" y2="430" stroke="#38bdf8" stroke-width="2.5" />
+              <line x1="426" y1="396" x2="426" y2="430" stroke="#38bdf8" stroke-width="2.5" />
+              <line x1="436" y1="396" x2="436" y2="430" stroke="#38bdf8" stroke-width="2.5" />
+              <line x1="446" y1="396" x2="446" y2="430" stroke="#38bdf8" stroke-width="2.5" />
+              <text x="458" y="418" font-size="13" font-weight="800" fill="#38bdf8" font-family="monospace">PCIe</text>
+            </g>
+
+            <!-- Layer 9: GPU -->
+            <g class="svg-node" data-fs="8">
+              <rect x="112" y="430" width="632" height="42" rx="8" fill="#131f16" fill-opacity="0.9" stroke="#84cc16" stroke-width="1.8" />
+              <rect x="122" y="438" width="3.5" height="26" rx="1.5" fill="#a3e635" />
+              <text x="136" y="457" font-size="16" font-weight="800" fill="#a3e635">GPU</text>
+              <text x="276" y="457" font-size="15" font-weight="600" fill="#f1f5f9">SM 領走 block，32 條一組地算</text>
+            </g>
+          </svg>
+        </div>
+
+        <div id="fullStackExplain" class="rounded-xl bg-slate-900/90 border border-slate-700 p-4 text-sm text-slate-200 leading-relaxed">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-7 bg-slate-50 p-4 rounded-xl border border-slate-200 overflow-x-auto">
+          <svg id="moatSvg" viewBox="0 0 540 360" class="w-full h-auto" role="img" aria-label="NVIDIA CUDA 六層護城河架構圖">
+            <g class="svg-node active" data-layer="0">
+              <rect x="20" y="10" width="500" height="48" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+              <text x="40" y="31" font-size="12" font-weight="800" fill="#4c1d95">第 6 層｜AI 框架與既有程式碼（PyTorch / 全球開發者資產）</text>
+              <text x="40" y="48" font-size="10" fill="#6d28d9">一行矩陣相乘背後，承載了全世界每天在跑的訓練與推論程式</text>
+            </g>
+            <g class="svg-node" data-layer="1">
+              <rect x="20" y="68" width="500" height="48" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2" />
+              <text x="40" y="89" font-size="12" font-weight="800" fill="#312e81">第 5 層｜官方深度調校函式庫（cuBLAS、cuDNN）</text>
+              <text x="40" y="106" font-size="10" fill="#4338ca">針對每一代 NVIDIA GPU 逐字極致優化的矩陣與卷積實作</text>
+            </g>
+            <g class="svg-node" data-layer="2">
+              <rect x="20" y="126" width="500" height="48" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+              <text x="40" y="147" font-size="12" font-weight="800" fill="#1e3a8a">第 4 層｜語言擴充與編譯器（CUDA C++ &amp; nvcc）</text>
+              <text x="40" y="164" font-size="10" fill="#1d4ed8">__global__、&lt;&lt;&lt;1024, 256&gt;&gt;&gt; 雙軌切割編譯工具鏈</text>
+            </g>
+            <g class="svg-node" data-layer="3">
+              <rect x="20" y="184" width="500" height="48" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="2" />
+              <text x="40" y="205" font-size="12" font-weight="800" fill="#164e63">第 3 層｜中間虛擬指令與翻譯器（PTX → SASS / JIT）</text>
+              <text x="40" y="222" font-size="10" fill="#155e75">跨越世代不相容的橋樑，讓舊程式能在未來新顯卡上運行</text>
+            </g>
+            <g class="svg-node" data-layer="4">
+              <rect x="20" y="242" width="500" height="48" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+              <text x="40" y="263" font-size="12" font-weight="800" fill="#78350f">第 2 層｜執行期與作業系統驅動（Runtime &amp; Kernel Driver）</text>
+              <text x="40" y="280" font-size="10" fill="#92400e">工作單打包、Command Queue、門鈴通知、Stream 排程與快取</text>
+            </g>
+            <g class="svg-node" data-layer="5">
+              <rect x="20" y="300" width="500" height="48" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <text x="40" y="321" font-size="12" font-weight="800" fill="#065f46">第 1 層｜GPU 硬體架構（SM、Warp、Shared Memory、Tensor Core）</text>
+              <text x="40" y="338" font-size="10" fill="#047857">從 2006 年至今持續演進的平行運算電路與專用矩陣單元</text>
+            </g>
+          </svg>
+        </div>
+
+        <div id="moatDetailPanel" class="lg:col-span-5 bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="callout-blue rounded-xl p-4 text-sm">
+        <div class="font-bold text-blue-900 mb-1">⚖️ 客觀視角：對手也在鋪路，差距在於「時間與累積深度」</div>
+        <p class="text-slate-700 leading-relaxed">
+          PyTorch 官方文件其實也寫明，換成 AMD 顯卡時，矩陣運算會改走 AMD 自己的函式庫（ROCm / hipBLAS）；Apple 也有 Metal。其他廠商同樣在鋪自己的高速公路，真正的差距在於<strong>這條路從 2006 年鋪了多久、上面已經蓋了多厚的生態系</strong>。
+        </p>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- STEP 3: INTERACTIVE TIMELINE TRANSCRIPT SECTION           -->
+    <!-- ========================================================= -->
+    <section id="timeline" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="border-b border-slate-100 pb-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Step 3 · 完整結構化逐字稿</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">⏱️ 時間軸詳解逐字稿（全 9 章節）</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleAllTimeline(true)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">全部展開</button>
+            <button type="button" onclick="toggleAllTimeline(false)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">全部收合</button>
+          </div>
+        </div>
+
+        <!-- Filter Pills + Search -->
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-center justify-between pt-1">
+          <div class="flex flex-wrap gap-2" id="tlFilterBtns">
+            <button type="button" data-cat="all" class="tl-filter active px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">全部 (9)</button>
+            <button type="button" data-cat="basics" class="tl-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">基礎概念</button>
+            <button type="button" data-cat="compiler" class="tl-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">編譯與 PTX/SASS</button>
+            <button type="button" data-cat="runtime" class="tl-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">非同步與排程</button>
+            <button type="button" data-cat="moat" class="tl-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">護城河與總結</button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <input id="tlSearchInput" type="text" placeholder="搜尋關鍵字（如 PTX、門鈴、Warp）..."
+                   class="w-full pl-3 pr-8 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <span class="absolute right-2.5 top-1.5 text-slate-400 text-xs">🔎</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Single Vertical Timeline -->
+      <div class="relative pl-10 space-y-6" id="timelineList">
+        <div class="timeline-line" aria-hidden="true"></div>
+
+        <!-- Chapter 1: 00:00 -->
+        <article id="tl-0000" class="tl-item relative" data-cat="basics">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">1</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=0s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:00:00]</a>
+                <h3 class="text-base font-bold text-slate-900">一行程式，叫動一顆 GPU</h3>
+                <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-semibold">基礎概念</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                能做出高速晶片的公司不只一家，但全球 AI 生態卻很難離開 NVIDIA，最常聽到的四個字母就是 <strong>CUDA</strong>。本集延續「從一行程式一路拆解到電晶體」的方法，聚焦追蹤單一行程式：<code>vectorAdd&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code>，觀察當 CPU 執行到這一行時，GPU 那端究竟發生了什麼事。
+              </p>
+              <div class="callout-blue rounded-lg p-3 text-xs">
+                <strong>核心提問：</strong>CUDA 是一顆晶片、一種程式語言，還是一套軟體？跟著這一行程式走完編譯、發射與執行的全程，答案就會浮現。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 2: 00:41 -->
+        <article id="tl-0041" class="tl-item relative" data-cat="basics">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">2</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=41s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:00:41]</a>
+                <h3 class="text-base font-bold text-slate-900">這一行想做什麼</h3>
+                <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-semibold">基礎概念</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                任務是把陣列 $a$、$b$ 同一格的值相加並寫進 $c$。負責相加的函式僅兩行：先算出「我是第幾格」，再把那一格相加。函式前的 <code>__global__</code> 記號告訴編譯器：這段函式不在 CPU 上跑，要交給 GPU，在 CUDA 中稱為 <strong>Kernel</strong>（與作業系統核心 OS Kernel 僅為同名）。
+              </p>
+              <p>
+                三角括號 <code>&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 指定開啟 <strong>1,024 個 Block（組）</strong>，每個 Block 包含 <strong>256 條執行緒（Thread）</strong>，總計 $1024 \times 256 = 262{,}144$ 條執行緒，每條只負責算一格——這正是 GPU 最擅長的大量獨立重複工作。
+              </p>
+              <div class="callout-green rounded-lg p-3 text-xs">
+                <strong>延伸疑問：</strong>CPU 看不懂 GPU 指令，GPU 也不會跑 CPU 程式，寫在同一個檔案裡的兩種函式，是如何變成兩種機器的程式？
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 3: 01:46 -->
+        <article id="tl-0146" class="tl-item relative" data-cat="compiler">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">3</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=106s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:01:46]</a>
+                <h3 class="text-base font-bold text-slate-900">編譯器把一份程式切成兩半</h3>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-semibold">編譯與 PTX/SASS</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                NVIDIA 編譯器 <strong>nvcc</strong> 先把檔案切開：標著 Kernel 的那一半歸 GPU，其餘交給一般 C++ 編譯器給 CPU。在 CPU 編譯後的 <code>main</code> 中，三角括號消失了，<code>1024</code> 與 <code>256</code> 被放進暫存器，接著呼叫 <code>cudaLaunchKernel</code> 把組數、每組條數與參數交出去。
+              </p>
+              <p>
+                GPU 那一半則先被翻成虛擬 GPU 的組合語言 <strong>PTX</strong>（共 19 條指令）：前 3 條取得 $a, b, c$ 位址 → 接著 3 條 <code>mov</code> 讀取三個特殊暫存器（我在第幾組、一組有幾條、我是組裡第幾條） → 1 條乘加指令算出索引（如第 3 組第 5 條為 $3 \times 256 + 5 = 773$） → 每格 4 bytes 故再 $\times 4$ 加上基底位址 → 讀取 $a$、$b$、<code>add</code> 相加、<code>st</code> 寫回 $c$。最後 nvcc 把 GPU 這包資料封裝進 CPU 執行檔裡。
+              </p>
+              <div class="callout-blue rounded-lg p-3 text-xs">
+                <strong>關鍵洞察：</strong>262,144 條執行緒跑的是完全相同的 19 條指令，唯一的差別只在於每個執行緒各自那 3 個特殊暫存器裡的數值。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 4: 03:30 -->
+        <article id="tl-0330" class="tl-item relative" data-cat="compiler">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">4</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=210s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:03:30]</a>
+                <h3 class="text-base font-bold text-slate-900">為什麼不直接翻成機器碼</h3>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-semibold">編譯與 PTX/SASS</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                GPU 世代更迭快速，NVIDIA 官方文件明言<strong>不同世代之間的機器碼（SASS）不保證相容</strong>。把同一份 PTX 分別編給三代 GPU，nvcc 實際吐出 <strong>19 條、13 條、17 條</strong>不同的 SASS 指令（例如 PTX 裡的一條乘加，最舊世代要 3 條指令拼出，後兩代 1 條就完成）。
+              </p>
+              <p>
+                因此執行檔內打包的那 4,000 多 bytes 裡，可以同時包含「已編好的幾代 SASS 機器碼」與「PTX 原始文字」。啟動時，驅動程式先找有沒有現成版本；若遇到未來才上市的新 GPU，就當場把 PTX 翻譯成該代 SASS，稱為<strong>即時編譯（JIT）</strong>，並留存快取（比照 Mac Metal 實測：首次翻譯 <strong>38 ms</strong>，第二次命中快取不到 <strong>2 ms</strong>）。
+              </p>
+              <div class="callout-amber rounded-lg p-3 text-xs">
+                <strong>跨代相容秘訣：</strong>PTX 是寫給「虛擬 GPU」的中間層，這讓今天編譯的程式，未來插上新顯卡依然有機會直接執行。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 5: 05:06 -->
+        <article id="tl-0506" class="tl-item relative" data-cat="runtime">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">5</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=306s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:05:06]</a>
+                <h3 class="text-base font-bold text-slate-900">按下那一行的瞬間</h3>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">非同步與排程</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                執行進入 <code>cudaLaunchKernel</code> 後，第一層是 <strong>CUDA Runtime</strong>：它確認 GPU 上已有可跑的機器碼，並把 Kernel、1,024 組、每組 256 條與 3 個參數打包，交給住在作業系統核心的 <strong>Driver（驅動程式）</strong>。
+              </p>
+              <p>
+                從 NVIDIA 公開的驅動核心模組原始碼可見：CPU 把命令寫入一塊記憶體 → 在佇列登記一格指向它 → 更新佇列尾巴 → <strong>敲一下門鈴（Doorbell）</strong>通知插在 PCIe 上的 GPU 自己過來把命令讀走。此外，獨立顯卡有專屬 VRAM，發射前必須先透過 <code>cudaMemcpy</code> 把 $A, B$ 經 PCIe 搬進 GPU 記憶體，算完再把 $C$ 搬回主記憶體。
+              </p>
+              <div class="callout-green rounded-lg p-3 text-xs">
+                <strong>生活化比喻：</strong>把貨物清單放進收發室櫃子，登記編號後按一下電鈴，外送員（GPU）就會順著公路（PCIe）自己來取件。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 6: 06:28 -->
+        <article id="tl-0628" class="tl-item relative" data-cat="runtime">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">6</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=388s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:06:28]</a>
+                <h3 class="text-base font-bold text-slate-900">那一行，其實只寄出一張工作單</h3>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">非同步與排程</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                在 Mac 上用相同機制的 Metal 實測同樣的 1,024 × 256 加法：送出命令的呼叫<strong>不到 2 微秒（µs）</strong>就返回了！此時立刻偷看 $c$ 的最後一格，<strong>600 多次測試全都是 0</strong>。
+              </p>
+              <p>
+                拆開計時後發現：GPU 約在 <strong>100 µs</strong> 後才開工，只花 <strong>24 µs</strong> 算完，等 CPU 收到完工回報已過了 <strong>200 µs</strong>。即使把工作放大 256 倍（6,700 萬格、GPU 要算 3 ms），CPU 送單的呼叫依然 2 µs 左右就回來。因為發射是<strong>非同步（Asynchronous）</strong>的——那一行只是寄出工作單，控制權立刻回到 CPU。
+              </p>
+              <div class="callout-red rounded-lg p-3 text-xs">
+                <strong>常見誤區：</strong>千萬別以為執行完 <code>vectorAdd&lt;&lt;&lt;...&gt;&gt;&gt;</code> 下一行就有答案！CPU 只是把單寄出去而已。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 7: 07:29 -->
+        <article id="tl-0729" class="tl-item relative" data-cat="runtime">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">7</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=449s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:07:29]</a>
+                <h3 class="text-base font-bold text-slate-900">GPU 怎麼接這張工作單</h3>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">非同步與排程</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                GPU 內是一整排相同的運算單元 <strong>SM</strong>。1,024 個 Block 先排成一列，哪個 SM 有位置就領走一個。每個 Block 的 256 條執行緒被切成 8 組、每組 32 條的 <strong>Warp</strong>（總計 $1024 \times 8 = 8{,}192$ 個 Warp），輪流上場執行同一段機器碼。重要規則：<strong>同一個 Block 必留在同一個 SM</strong>，才能共用 SM 內的共享記憶體。
+              </p>
+              <p>
+                回看時間：200 µs 中 GPU 實算僅佔約 12%（24 µs），其餘都花在排隊與回報；同樣工作 Mac 單核 CPU 自己算只要 25 µs。因此真實程式會讓每張工作單裝入大任務。CPU 若要用結果，必須呼叫 <strong>Synchronize（同步）</strong>停下來等；工作單也可排在多條不同的 <strong>Stream</strong> 佇列中交錯執行。
+              </p>
+              <div class="callout-amber rounded-lg p-3 text-xs">
+                <strong>重點記憶：</strong>$\text{1 Block} = 256\text{ threads} = 8\text{ Warps}$；同 Stream 照順序做，不同 Stream 可交錯並行。
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 8: 09:13 -->
+        <article id="tl-0913" class="tl-item relative" data-cat="moat">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-violet-600 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">8</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=553s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:09:13]</a>
+                <h3 class="text-base font-bold text-slate-900">護城河有幾層</h3>
+                <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[11px] font-semibold">護城河與總結</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                從鍵盤到晶片一共經過：語言擴充記號 → 編譯器 <strong>nvcc</strong> → 中間語言 <strong>PTX</strong> → 各代機器碼翻譯器 → <strong>Runtime</strong> → <strong>Driver</strong> → <strong>GPU</strong>，每一層都是 NVIDIA 自 2006 年起親手打造。
+              </p>
+              <p>
+                多數 AI 開發者只寫 PyTorch 裡的矩陣相乘，但底層在 NVIDIA 卡上預設交給 <strong>cuBLAS</strong>，卷積交給 <strong>cuDNN</strong>——裡面全都是針對每一代 GPU 深度調校好的 Kernel。連「非同步計時必須先同步」這個特性也一路傳到 PyTorch 官方文件中。其他公司就算做出一樣快的晶片，仍得補齊編譯器、中間語言、驅動、函式庫與全球既有的程式碼（AMD 也在鋪自己的路，差別在鋪了多久與蓋了多高）。
+              </p>
+              <div class="callout-purple rounded-lg p-3 text-xs">
+                <strong>護城河本質：</strong>換晶片時工程師必須回答的三個問題——現有程式怎麼編？函式庫有對應版本嗎？多年調好的運算能不能接著用？
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Chapter 9: 10:45 -->
+        <article id="tl-1045" class="tl-item relative" data-cat="moat">
+          <div class="absolute -left-10 top-1.5 w-6 h-6 rounded-full bg-emerald-700 text-white text-xs font-bold flex items-center justify-center ring-4 ring-white shadow">9</div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="https://www.youtube.com/watch?v=7pbu9X_IAgg&t=645s" target="_blank" rel="noopener noreferrer"
+                   class="px-2.5 py-0.5 rounded-md bg-slate-900 text-emerald-300 font-mono text-xs font-bold hover:bg-slate-800">[00:10:45]</a>
+                <h3 class="text-base font-bold text-slate-900">CUDA 到底是什麼（總結與下集預告）</h3>
+                <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[11px] font-semibold">護城河與總結</span>
+              </div>
+              <button type="button" onclick="toggleTlBody(this)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">收合 ▲</button>
+            </div>
+            <div class="tl-body space-y-3 text-sm text-slate-700 leading-relaxed">
+              <p>
+                CUDA 不是一顆晶片，也不只是一種語言，它是<strong>從那一行程式到晶片之間一整條鋪好的路</strong>：編譯器將程式切兩半、GPU 端先轉 PTX 再到本機變為該代機器碼、執行時 Runtime 與 Driver 寫佇列敲門鈴、CPU 非同步繼續往下走、GPU 將 1,024 個 Block 分給 SM 以 32 條一組算完。
+              </p>
+              <p>
+                真正難以取代的不是其中單獨哪一層，而是<strong>每一層都有人鋪好，且一代一代無縫接了下去</strong>。最後預告下一集：這條路的盡頭不只是一般算術單元，GPU 裡還有一種只為矩陣而生的專用電路——<strong>Tensor Core</strong>。
+              </p>
+              <div class="callout-green rounded-lg p-3 text-xs">
+                <strong>下集預告：</strong>EP76《Tensor Core 到底是什麼？為什麼 NVIDIA 需要重新設計 GPU？》
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Footer References -->
+    <footer class="text-xs text-slate-500 border-t border-slate-200 pt-6 pb-10 space-y-2">
+      <div class="font-bold text-slate-700">原始影片參考資料：</div>
+      <ul class="flex flex-wrap gap-x-5 gap-y-1.5">
+        <li><a href="https://www.youtube.com/watch?v=7pbu9X_IAgg" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">YouTube 原始影片（世界之所以 | Human Highlight）</a></li>
+        <li><a href="https://docs.nvidia.com/cuda/archive/12.6.0/cuda-c-programming-guide/index.html" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">NVIDIA CUDA C++ Programming Guide</a></li>
+        <li><a href="https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">NVIDIA nvcc Compiler Driver</a></li>
+        <li><a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">NVIDIA PTX ISA</a></li>
+        <li><a href="https://docs.nvidia.com/cuda/cublas/index.html" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">NVIDIA cuBLAS Library</a></li>
+      </ul>
+    </footer>
+  </main>
+
+  <script>
+    // =========================================================
+    // 1. KaTeX Safe Auto-Render (DOMContentLoaded + window.onload)
+    // =========================================================
+    function renderAllMath() {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true }
+          ],
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg'],
+          throwOnError: false
+        });
+      }
+    }
+    document.addEventListener('DOMContentLoaded', renderAllMath);
+    window.addEventListener('load', renderAllMath);
+
+    // =========================================================
+    // 2. YouTube Embed Toggle
+    // =========================================================
+    const toggleEmbedBtn = document.getElementById('toggleEmbedBtn');
+    const embedContainer = document.getElementById('embedContainer');
+    const ytIframe = document.getElementById('ytIframe');
+    let embedLoaded = false;
+
+    toggleEmbedBtn.addEventListener('click', () => {
+      const isHidden = embedContainer.classList.contains('hidden');
+      if (isHidden) {
+        if (!embedLoaded) {
+          ytIframe.src = 'https://www.youtube.com/embed/7pbu9X_IAgg';
+          embedLoaded = true;
+        }
+        embedContainer.classList.remove('hidden');
+        toggleEmbedBtn.textContent = '隱藏內嵌播放器';
+      } else {
+        embedContainer.classList.add('hidden');
+        toggleEmbedBtn.textContent = '展開內嵌播放器';
+      }
+    });
+
+    // =========================================================
+    // 3. Clipboard Copy Helper (iFrame-safe execCommand fallback)
+    // =========================================================
+    function copyCode(elementId, btn) {
+      const text = document.getElementById(elementId).innerText;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        const orig = btn.textContent;
+        btn.textContent = '已複製 ✓';
+        btn.classList.add('bg-emerald-100', 'text-emerald-800', 'border-emerald-300');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('bg-emerald-100', 'text-emerald-800', 'border-emerald-300');
+        }, 1600);
+      } catch (e) {
+        btn.textContent = '複製失敗';
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================
+    // 4. Module 1: Thread/Block Interactive Calculator
+    // =========================================================
+    const sliderBlockIdx = document.getElementById('sliderBlockIdx');
+    const sliderThreadIdx = document.getElementById('sliderThreadIdx');
+
+    function updateThreadDemo() {
+      const b = parseInt(sliderBlockIdx.value, 10);
+      const t = parseInt(sliderThreadIdx.value, 10);
+      const blockDim = 256;
+      const idx = b * blockDim + t;
+      const offset = idx * 4;
+      const warpId = Math.floor(t / 32);
+
+      document.getElementById('valBlockIdx').textContent = b;
+      document.getElementById('valThreadIdx').textContent = t;
+      document.getElementById('outIdxFormula').textContent = `${b} × 256 + ${t}`;
+      document.getElementById('outIdx').textContent = idx.toLocaleString();
+      document.getElementById('outOffsetFormula').textContent = `${idx.toLocaleString()} × 4 bytes`;
+      document.getElementById('outOffset').textContent = `${offset.toLocaleString()} B`;
+      document.getElementById('outBlockLabel').textContent = b;
+      document.getElementById('outWarpLabel').textContent = warpId;
+      document.getElementById('outIdxA').textContent = idx.toLocaleString();
+      document.getElementById('outIdxB').textContent = idx.toLocaleString();
+      document.getElementById('outIdxC').textContent = idx.toLocaleString();
+
+      document.getElementById('svgActiveBlock').textContent = `Block ${b}`;
+      document.getElementById('svgBlockTitle').textContent = `Block ${b} 內部（blockDim.x = 256 條執行緒 → 8 個 Warp）`;
+      document.getElementById('svgRegBlock').textContent = b;
+      document.getElementById('svgRegThread').textContent = t;
+      document.getElementById('svgResultBar').textContent = `c[${idx}] = a[${idx}] + b[${idx}]  (位址位移 +${offset.toLocaleString()} bytes)`;
+    }
+
+    function setThreadDemo(b, t) {
+      sliderBlockIdx.value = b;
+      sliderThreadIdx.value = t;
+      updateThreadDemo();
+    }
+
+    sliderBlockIdx.addEventListener('input', updateThreadDemo);
+    sliderThreadIdx.addEventListener('input', updateThreadDemo);
+    updateThreadDemo();
+
+    // Helper: ignore click if user dragged to select text inside SVG
+    function isTextSelected() {
+      const sel = window.getSelection();
+      return sel && sel.toString().length > 0;
+    }
+
+    // =========================================================
+    // 5. Module 2: nvcc Bidirectional SVG Details
+    // =========================================================
+    const nvccData = {
+      source: {
+        badge: '原始碼階段',
+        title: 'vectorAdd.cu 單一原始碼檔',
+        body: '工程師把 CPU 端的 <code>main()</code> 與 GPU 端的 <code>__global__ void vectorAdd()</code> 寫在同一個 <code>.cu</code> 檔案中，降低異質運算的開發心智負擔。',
+        callout: '關鍵語法：<code>__global__</code> 標記 GPU 函式，<code>&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 標記派工規模。'
+      },
+      nvcc: {
+        badge: '雙軌分流器',
+        title: 'NVIDIA nvcc 編譯器',
+        body: '由於 CPU 與 GPU 的指令集完全不同，nvcc 會先將原始碼切成兩半：Host（CPU）與 Device（GPU），各自送給專屬的後端編譯器處理，最後再重新打包成同一個執行檔。',
+        callout: '這就是為什麼裝 CUDA 工具包時，核心元件之一就是 <code>nvcc</code>。'
+      },
+      host: {
+        badge: 'CPU 路徑',
+        title: '一般 C++ 編譯器 + cudaLaunchKernel',
+        body: '實際檢視 nvcc 編出的 CPU 端程式碼會發現：<code>&lt;&lt;&lt;1024, 256&gt;&gt;&gt;</code> 語法糖不見了！1024 與 256 被放進暫存器，接著變成一次普通的函式庫呼叫 <code>cudaLaunchKernel()</code>。',
+        callout: '本質上，CPU 只是把「幾組、每組幾條、參數是什麼」透過函式庫交出去。'
+      },
+      ptx: {
+        badge: '虛擬 GPU 層',
+        title: 'PTX（Parallel Thread Execution）',
+        body: 'nvcc 先把 GPU 端翻成 19 條 PTX 文字指令：前 3 條拿 a/b/c 位址 → 3 條 <code>mov</code> 讀組號、每組條數、組內編號 → 1 條乘加算出格號 → ×4 bytes 加到基底位址 → 讀 a、b → <code>add</code> → <code>st</code> 寫回 c。',
+        callout: 'PTX 是寫給一顆「虛擬 GPU」的組合語言，不屬於任何特定世代晶片。'
+      },
+      sass: {
+        badge: '實體晶片層',
+        title: 'SASS 真實機器碼',
+        body: '不同世代 GPU 的硬體設計會演進，機器碼不保證相容。影片把同一份 PTX 編給三代 GPU，結果分別產出 <strong>19 條、13 條、17 條</strong> SASS 指令；光是一條乘加，舊卡要 3 條拼出，新卡 1 條就搞定。',
+        callout: '只有 SASS 才是真正餵給電晶體執行的指令。'
+      },
+      jit: {
+        badge: '跨代相容機制',
+        title: '執行檔打包（Fatbinary）與驅動 JIT',
+        body: '編譯出的 4,000 多 bytes 封包內可同時塞入「已編好的 SASS」與「PTX 文字」。啟動時驅動程式先找對應版本；若插上未來的新顯卡，就當場把 PTX 即時編譯（JIT）成該代 SASS 並快取起來。',
+        callout: '快取威力（Mac Metal 實測對照）：首次 JIT 編譯需 <strong>38 ms</strong>，第二次命中快取不到 <strong>2 ms</strong>。'
+      }
+    };
+
+    const nvccPanel = document.getElementById('nvccDetailPanel');
+    function selectNvccNode(key) {
+      document.querySelectorAll('#nvccSvg .svg-node').forEach(el => {
+        el.classList.toggle('active', el.dataset.node === key);
+      });
+      const d = nvccData[key];
+      nvccPanel.innerHTML = `
+        <span class="inline-block px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">${d.badge}</span>
+        <h4 class="text-lg font-extrabold text-slate-900">${d.title}</h4>
+        <p class="text-sm text-slate-700 leading-relaxed">${d.body}</p>
+        <div class="callout-blue rounded-lg p-3 text-xs text-slate-800">${d.callout}</div>
+      `;
+    }
+    document.querySelectorAll('#nvccSvg .svg-node').forEach(el => {
+      el.addEventListener('click', () => {
+        if (isTextSelected()) return;
+        selectNvccNode(el.dataset.node);
+      });
+    });
+    selectNvccNode('source');
+
+    // =========================================================
+    // 6. Module 3: 5-Step Launch Walkthrough
+    // =========================================================
+    const launchSteps = [
+      {
+        title: '步驟 1：cudaMemcpy 搬運資料過 PCIe',
+        text: '獨立顯示卡擁有自己的顯示記憶體（VRAM），GPU 裡的 Kernel 只能存取這一邊的資料。因此發射計算前，必須先呼叫 <code>cudaMemcpy</code> 把陣列 $A$、$B$ 從主記憶體經由 PCIe 匯流排搬進 GPU 記憶體；算完後再把 $C$ 搬回來。'
+      },
+      {
+        title: '步驟 2：CUDA Runtime 檢查與打包',
+        text: 'CPU 走進 <code>cudaLaunchKernel</code> 後，第一層碰到 CUDA Runtime 執行期函式庫。它會從執行檔翻出 GPU 封包，確認顯卡上已放好該代可跑的 SASS 機器碼，再把 Kernel 名稱、1,024 組、每組 256 條與 3 個指標參數打包整理好。'
+      },
+      {
+        title: '步驟 3：GPU Driver 登記命令佇列',
+        text: 'Runtime 把工作交給半數住在作業系統核心裡的 GPU Driver。Driver 把命令寫進一塊記憶體，並在命令佇列（Command Queue）裡登記一格指向這塊命令，最後更新佇列的尾巴指標。'
+      },
+      {
+        title: '步驟 4：敲一下門鈴（Doorbell Ring）',
+        text: '命令早就寫在記憶體裡了，Driver 最後只需對硬體「敲一下門鈴」。這個極輕量的訊號只是通知插在 PCIe 上的 GPU：「有新工作單來了，自己順著 PCIe 過來讀走吧！」'
+      },
+      {
+        title: '步驟 5：CPU 不到 2 µs 立即返回（非同步）',
+        text: '敲完門鈴後，控制權立刻回到 CPU 手上，整個呼叫耗時不到 2 微秒！CPU 不會站在原地傻等 GPU 算完 26 萬格，而是直接繼續執行下一行程式。這就是 CUDA 預設的「非同步發射」。'
+      }
+    ];
+    let currentStep = 0;
+
+    function renderLaunchStep() {
+      document.querySelectorAll('#launchSvg .svg-node').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.step, 10) === currentStep);
+      });
+      document.getElementById('stepCounter').textContent = `步驟 ${currentStep + 1} / ${launchSteps.length}`;
+      const s = launchSteps[currentStep];
+      document.getElementById('launchStepExplain').innerHTML = `
+        <div class="font-bold text-amber-900 mb-1">${s.title}</div>
+        <p>${s.text}</p>
+      `;
+      renderAllMath();
+    }
+
+    document.getElementById('stepPrevBtn').addEventListener('click', () => {
+      currentStep = (currentStep - 1 + launchSteps.length) % launchSteps.length;
+      renderLaunchStep();
+    });
+    document.getElementById('stepNextBtn').addEventListener('click', () => {
+      currentStep = (currentStep + 1) % launchSteps.length;
+      renderLaunchStep();
+    });
+    document.querySelectorAll('#launchSvg .svg-node').forEach(el => {
+      el.addEventListener('click', () => {
+        if (isTextSelected()) return;
+        currentStep = parseInt(el.dataset.step, 10);
+        renderLaunchStep();
+      });
+    });
+    renderLaunchStep();
+
+    // =========================================================
+    // 7. Module 3: Async Timing Lab SVG
+    // =========================================================
+    function setTimingMode(mode) {
+      const btns = {
+        default: document.getElementById('btnTimingDefault'),
+        large: document.getElementById('btnTimingLarge'),
+        cpu: document.getElementById('btnTimingCpu')
+      };
+      Object.entries(btns).forEach(([k, btn]) => {
+        if (k === mode) {
+          btn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-semibold transition';
+        }
+      });
+
+      const svg = document.getElementById('timingSvg');
+      const summary = document.getElementById('timingSummary');
+
+      if (mode === 'default') {
+        svg.innerHTML = `
+          <text x="16" y="24" font-size="11.5" font-weight="700" fill="#94a3b8">時間軸：0 µs ────────────────────────────────────────────────────── 200 µs</text>
+          <!-- CPU Row -->
+          <text x="16" y="64" font-size="12" font-weight="700" fill="#38bdf8">CPU 端</text>
+          <rect x="95" y="46" width="14" height="26" rx="4" fill="#38bdf8" />
+          <text x="116" y="63" font-size="11" fill="#bae6fd">送單返回 (&lt; 2 µs) → 此時偷看 c[262143] = 0！</text>
+          <line x1="650" y1="42" x2="650" y2="155" stroke="#f59e0b" stroke-dasharray="4 4" stroke-width="1.5" />
+          <circle cx="650" cy="59" r="5" fill="#f59e0b" />
+          <text x="642" y="40" text-anchor="end" font-size="10.5" font-weight="700" fill="#fcd34d">200 µs 收到完工通知</text>
+
+          <!-- GPU Row -->
+          <text x="16" y="122" font-size="12" font-weight="700" fill="#34d399">GPU 端</text>
+          <rect x="95" y="104" width="275" height="26" rx="4" fill="#1e293b" stroke="#475569" stroke-dasharray="4 3" />
+          <text x="232" y="121" text-anchor="middle" font-size="10.5" fill="#94a3b8">排隊與啟動延遲 (~100 µs)</text>
+
+          <rect x="372" y="104" width="68" height="26" rx="4" fill="#10b981" />
+          <text x="406" y="121" text-anchor="middle" font-size="10.5" font-weight="700" fill="#022c22">實算 24µs</text>
+
+          <rect x="442" y="104" width="208" height="26" rx="4" fill="#1e293b" stroke="#475569" stroke-dasharray="4 3" />
+          <text x="546" y="121" text-anchor="middle" font-size="10.5" fill="#94a3b8">回報通知延遲 (~76 µs)</text>
+
+          <text x="95" y="164" font-size="11" fill="#cbd5e1">佔比拆解：真正運算 24 µs / 總耗時 200 µs = <tspan fill="#34d399" font-weight="700">12%</tspan>（其餘 88% 全花在排隊與回報）</text>
+        `;
+        summary.innerHTML = '<strong>結論（262,144 格）：</strong>GPU 算這批加法其實極快（24 µs），但寄工作單、排隊、回報的固定開銷高達 ~176 µs。若只在 CPU 端量測發射時間，會誤以為只要不到 2 µs！';
+      } else if (mode === 'large') {
+        svg.innerHTML = `
+          <text x="16" y="24" font-size="11.5" font-weight="700" fill="#94a3b8">工作量放大 256 倍（6,710 萬格）｜時間軸：0 ────────────────────────── ~3,200 µs (3.2 ms)</text>
+          <!-- CPU Row -->
+          <text x="16" y="64" font-size="12" font-weight="700" fill="#38bdf8">CPU 端</text>
+          <rect x="95" y="46" width="12" height="26" rx="4" fill="#38bdf8" />
+          <text x="115" y="63" font-size="11" fill="#bae6fd">送單返回依然只需 ~2 µs！（與工作量大小幾乎無關）</text>
+
+          <!-- GPU Row -->
+          <text x="16" y="122" font-size="12" font-weight="700" fill="#34d399">GPU 端</text>
+          <rect x="95" y="104" width="22" height="26" rx="4" fill="#1e293b" stroke="#475569" />
+          <rect x="119" y="104" width="525" height="26" rx="4" fill="#10b981" />
+          <text x="381" y="121" text-anchor="middle" font-size="11.5" font-weight="700" fill="#022c22">GPU 實際運算 ~3,000 µs (3 ms) — 佔總時間超過 93%！</text>
+          <rect x="646" y="104" width="18" height="26" rx="4" fill="#1e293b" stroke="#475569" />
+
+          <text x="95" y="164" font-size="11" fill="#cbd5e1">關鍵發現：當工作單夠大包時，~176 µs 的派單與回報成本就被大幅稀釋，GPU 的平行威力才真正展現。</text>
+        `;
+        summary.innerHTML = '<strong>結論（放大 256 倍）：</strong>即使工作量暴增到 6,700 萬格、GPU 得算整整 3 毫秒，CPU 發射那一行依然 2 µs 就回來——再次證明那一行真的只是「寄出一張工作單」。';
+      } else {
+        svg.innerHTML = `
+          <text x="16" y="24" font-size="11.5" font-weight="700" fill="#94a3b8">262,144 格小任務對決：單核 CPU 直接算 vs GPU 派單總耗時</text>
+          <!-- Single Core CPU -->
+          <text x="16" y="68" font-size="12" font-weight="700" fill="#fbbf24">單核 CPU</text>
+          <rect x="110" y="50" width="75" height="28" rx="5" fill="#f59e0b" />
+          <text x="147" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#451a03">25 µs 完工</text>
+          <text x="196" y="68" font-size="11" fill="#fde68a">免排隊、免門鈴、免回報，算完直接拿到答案！</text>
+
+          <!-- GPU Total -->
+          <text x="16" y="124" font-size="12" font-weight="700" fill="#34d399">GPU 總耗時</text>
+          <rect x="110" y="106" width="560" height="28" rx="5" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+          <rect x="380" y="108" width="67" height="24" rx="4" fill="#10b981" />
+          <text x="245" y="124" text-anchor="middle" font-size="10" fill="#94a3b8">排隊 ~100 µs</text>
+          <text x="413" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#022c22">24 µs</text>
+          <text x="558" y="124" text-anchor="middle" font-size="10" fill="#94a3b8">回報 ~76 µs（總計 200 µs）</text>
+
+          <text x="110" y="166" font-size="11" fill="#cbd5e1">教訓：工作太小時，「寄工作單」的時間比「做事」還久，反而比單核 CPU 慢了 8 倍！</text>
+        `;
+        summary.innerHTML = '<strong>結論（CPU vs GPU 臨界點）：</strong>對 26 萬格這種小規模計算，Mac 單核 CPU 直接跑只要 <strong>25 µs</strong>，遠快於 GPU 來回 <strong>200 µs</strong> 的總延遲。所以實戰中絕不會把零碎小任務一張張拆開丟給 GPU。';
+      }
+    }
+    setTimingMode('default');
+
+    // =========================================================
+    // 8. Module 4: Warp Animation
+    // =========================================================
+    let warpTimer = null;
+    let activeWarp = 0;
+    const animateWarpBtn = document.getElementById('animateWarpBtn');
+
+    function highlightWarp(idx) {
+      for (let i = 0; i < 8; i++) {
+        const rect = document.getElementById(`warp-${i}`);
+        const text = rect.nextElementSibling;
+        if (i === idx) {
+          rect.setAttribute('fill', '#10b981');
+          rect.setAttribute('stroke', '#047857');
+          text.setAttribute('fill', '#ffffff');
+          text.setAttribute('font-weight', '700');
+        } else {
+          rect.setAttribute('fill', '#ffffff');
+          rect.setAttribute('stroke', '#10b981');
+          text.setAttribute('fill', '#065f46');
+          text.setAttribute('font-weight', '600');
+        }
+      }
+    }
+
+    animateWarpBtn.addEventListener('click', () => {
+      if (warpTimer) {
+        clearInterval(warpTimer);
+        warpTimer = null;
+        animateWarpBtn.textContent = '▶ 模擬 Warp 輪流上場';
+        return;
+      }
+      animateWarpBtn.textContent = '⏸ 停止模擬';
+      warpTimer = setInterval(() => {
+        activeWarp = (activeWarp + 1) % 8;
+        highlightWarp(activeWarp);
+      }, 450);
+    });
+
+    // =========================================================
+    // 9. Module 5: 6-Layer Moat Interactive Stack
+    // =========================================================
+    const moatLayers = [
+      {
+        level: '第 6 層（最上層）',
+        title: 'AI 框架與全球既有程式碼',
+        desc: '多數 AI 工程師從未寫過 CUDA C++，只在 PyTorch 寫一行矩陣相乘。但十多年來全球累積的訓練腳本、推論服務與開源專案，早已預設建立在這套生態之上。',
+        question: '換晶片時的痛點：現有每天在跑的程式要改多少行？除錯成本誰來扛？'
+      },
+      {
+        level: '第 5 層',
+        title: '官方深度調校函式庫（cuBLAS / cuDNN）',
+        desc: 'PyTorch 在 NVIDIA 顯卡上做矩陣運算預設走 cuBLAS，做卷積預設走 cuDNN。這兩個函式庫裡裝著 NVIDIA 工程師針對每一代 GPU 親手調校到極致的 Kernel。',
+        question: '換晶片時的痛點：對手有沒有同等成熟、零 Bug 且同樣快的對應函式庫？'
+      },
+      {
+        level: '第 4 層',
+        title: '語言擴充與編譯器（CUDA C++ & nvcc）',
+        desc: '提供 <code>__global__</code> 與 <code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code> 語法，並由 nvcc 負責自動切分 Host/Device 雙軌編譯，將異質運算的門檻降到最低。',
+        question: '換晶片時的痛點：現有的 <code>.cu</code> 原始碼怎麼重新編譯？'
+      },
+      {
+        level: '第 3 層',
+        title: '虛擬指令集與即時翻譯（PTX → SASS / JIT）',
+        desc: '透過 PTX 這個虛擬 GPU 介面，隔離了每一代硬體 SASS 機器碼不相容的差異，確保舊執行檔能靠驅動程式 JIT 在未來新卡上無痛運作。',
+        question: '換晶片時的痛點：如何讓開發者一次編譯，跨多代硬體持續相容？'
+      },
+      {
+        level: '第 2 層',
+        title: '執行期與核心驅動（Runtime & Driver）',
+        desc: '掌控記憶體搬運（cudaMemcpy）、命令佇列登記、PCIe 門鈴通知、JIT 快取、多條 Stream 非同步排程與 Synchronize 同步機制。',
+        question: '換晶片時的痛點：驅動程式的穩定度、低延遲排程與系統核心整合需要多年打磨。'
+      },
+      {
+        level: '第 1 層（最底層）',
+        title: 'GPU 硬體架構（SM / Warp / Shared Memory / Tensor Core）',
+        desc: '自 2006 年推出 CUDA 以來，硬體微架構與上層軟體同步演進——從大量平行運算的 SM 與 Warp，一路發展到專為矩陣運算而生的 Tensor Core。',
+        question: '總結：難取代的從來不只是單一顆晶片，而是這 6 層一代接一代嚴密咬合的整條路。'
+      }
+    ];
+
+    const moatPanel = document.getElementById('moatDetailPanel');
+    function selectMoatLayer(idx) {
+      document.querySelectorAll('#moatSvg .svg-node').forEach(el => {
+        el.classList.toggle('active', parseInt(el.dataset.layer, 10) === idx);
+      });
+      const m = moatLayers[idx];
+      moatPanel.innerHTML = `
+        <span class="inline-block px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-xs font-bold">${m.level}</span>
+        <h4 class="text-lg font-extrabold text-slate-900">${m.title}</h4>
+        <p class="text-sm text-slate-700 leading-relaxed">${m.desc}</p>
+        <div class="callout-amber rounded-lg p-3 text-xs text-slate-800"><strong>替代門檻：</strong>${m.question}</div>
+      `;
+    }
+    document.querySelectorAll('#moatSvg .svg-node').forEach(el => {
+      el.addEventListener('click', () => {
+        if (isTextSelected()) return;
+        selectMoatLayer(parseInt(el.dataset.layer, 10));
+      });
+    });
+    selectMoatLayer(0);
+
+    // =========================================================
+    // 10. Step 3: Timeline Filtering, Search & Accordion
+    // =========================================================
+    let currentCat = 'all';
+    const tlItems = document.querySelectorAll('.tl-item');
+    const tlSearchInput = document.getElementById('tlSearchInput');
+
+    function applyTimelineFilters() {
+      const q = tlSearchInput.value.trim().toLowerCase();
+      tlItems.forEach(item => {
+        const matchCat = currentCat === 'all' || item.dataset.cat === currentCat;
+        const matchText = !q || item.innerText.toLowerCase().includes(q);
+        item.style.display = (matchCat && matchText) ? '' : 'none';
+      });
+    }
+
+    document.querySelectorAll('.tl-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentCat = btn.dataset.cat;
+        document.querySelectorAll('.tl-filter').forEach(b => {
+          const active = b.dataset.cat === currentCat;
+          b.className = active
+            ? 'tl-filter active px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition'
+            : 'tl-filter px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+        applyTimelineFilters();
+      });
+    });
+
+    tlSearchInput.addEventListener('input', applyTimelineFilters);
+
+    function toggleTlBody(btn) {
+      const card = btn.closest('article');
+      const body = card.querySelector('.tl-body');
+      const isHidden = body.classList.toggle('hidden');
+      btn.textContent = isHidden ? '展開 ▼' : '收合 ▲';
+    }
+
+    function toggleAllTimeline(expand) {
+      tlItems.forEach(item => {
+        const body = item.querySelector('.tl-body');
+        const btn = item.querySelector('button[onclick^="toggleTlBody"]');
+        if (expand) {
+          body.classList.remove('hidden');
+          btn.textContent = '收合 ▲';
+        } else {
+          body.classList.add('hidden');
+          btn.textContent = '展開 ▼';
+        }
+      });
+    }
+
+    // =========================================================
+    // 11. Video Redraw SVG 1: 32x32 Grid & 16x16 Block Generator
+    // =========================================================
+    (function initGridZoomSvg() {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const gridG = document.getElementById('grid32x32');
+      const blockG = document.getElementById('block16x16');
+      const lineTop = document.getElementById('zoomLineTop');
+      const lineBot = document.getElementById('zoomLineBot');
+      const badge = document.getElementById('zoomBlockBadge');
+      if (!gridG || !blockG) return;
+
+      const palette = ['#b45309', '#92400e', '#4c1d95', '#5b21b6', '#0f766e', '#115e59', '#6d28d9', '#a16207'];
+      const startX = 52, startY = 76, cell = 7.5, gap = 1.5, step = cell + gap;
+      let activeRect = null;
+
+      function selectCell(r, c, rectEl) {
+        if (activeRect) {
+          activeRect.setAttribute('stroke', 'none');
+          activeRect.setAttribute('stroke-width', '0');
+        }
+        rectEl.setAttribute('stroke', '#fde047');
+        rectEl.setAttribute('stroke-width', '1.8');
+        activeRect = rectEl;
+
+        const cx = startX + c * step + cell;
+        const cyTop = startY + r * step;
+        const cyBot = cyTop + cell;
+        lineTop.setAttribute('x1', cx);
+        lineTop.setAttribute('y1', cyTop);
+        lineBot.setAttribute('x1', cx);
+        lineBot.setAttribute('y1', cyBot);
+
+        const blockNum = r * 32 + c;
+        badge.textContent = `目前檢視：Block #${blockNum}`;
+      }
+
+      for (let r = 0; r < 32; r++) {
+        for (let c = 0; c < 32; c++) {
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', (startX + c * step).toFixed(1));
+          rect.setAttribute('y', (startY + r * step).toFixed(1));
+          rect.setAttribute('width', cell);
+          rect.setAttribute('height', cell);
+          rect.setAttribute('rx', '1.5');
+          rect.setAttribute('fill', palette[c % palette.length]);
+          rect.style.cursor = 'pointer';
+          rect.addEventListener('click', () => {
+            if (isTextSelected()) return;
+            selectCell(r, c, rect);
+            if (typeof setThreadDemo === 'function') {
+              setThreadDemo(r * 32 + c, parseInt(sliderThreadIdx.value, 10));
+            }
+          });
+          gridG.appendChild(rect);
+          if (r === 1 && c === 5) {
+            selectCell(r, c, rect);
+          }
+        }
+      }
+
+      // 16 x 16 = 256 Threads inside one Block
+      const bStartX = 532, bStartY = 88, bCell = 13, bGap = 3.2, bStep = bCell + bGap;
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 16; c++) {
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', (bStartX + c * bStep).toFixed(1));
+          rect.setAttribute('y', (bStartY + r * bStep).toFixed(1));
+          rect.setAttribute('width', bCell);
+          rect.setAttribute('height', bCell);
+          rect.setAttribute('rx', '2.5');
+          rect.setAttribute('fill', '#d97706');
+          rect.setAttribute('opacity', '0.92');
+          blockG.appendChild(rect);
+        }
+      }
+    })();
+
+    // =========================================================
+    // 12. Video Redraw SVG 2: 9-Layer Full-Stack Interactive Panel
+    // =========================================================
+    (function initFullStackSvg() {
+      const notes = [
+        { title: 'PyTorch（C = A @ B｜兩個矩陣相乘）', text: '大多數 AI 開發者只接觸這一層。值得注意的是左側向上的黃色箭頭：連最底層「GPU 非同步執行」的特性都會一路往上傳遞到 PyTorch 官方文件，提醒開發者量測時間前要先 <code>torch.cuda.synchronize()</code>。' },
+        { title: 'cuBLAS、cuDNN（矩陣運算 → cuBLAS｜卷積 → cuDNN）', text: 'NVIDIA 針對自家每一代 GPU 深度手寫調校的官方函式庫。PyTorch 在 NVIDIA 卡上預設直接呼叫它們，無須開發者手寫底層 Kernel。' },
+        { title: '你的程式（vectorAdd<<<1024, 256>>>(a, b, c);）', text: 'CUDA C++ 擴充語法，一行就宣告派發 1,024 個 Block、每組 256 條執行緒（共 262,144 條）共同執行同一段 Kernel。' },
+        { title: '編譯器 nvcc（把一份程式切成兩半）', text: '負責將單一 <code>.cu</code> 檔案一刀兩斷：CPU 端交給一般 C++ 編譯器轉成 <code>cudaLaunchKernel</code>，GPU 端則送進 NVIDIA 工具鏈編譯。' },
+        { title: 'PTX（mad.lo.s32 %r4, %r1, %r2, %r3;）', text: '寫給虛擬 GPU 的中間組合語言。這條 <code>mad.lo.s32</code> 就是把 <code>blockIdx × blockDim + threadIdx</code> 一口氣算完的整數乘加指令，確保跨世代相容。' },
+        { title: '機器碼 SASS（IMAD R6, R6, c[0x0][0x0], R3）', text: '真正餵給該代 GPU 實體電路執行的二進位機器碼（由 PTX 預編或驅動 JIT 翻譯而來）。同一條 PTX 乘加在不同世代會編出不同條數的 SASS。' },
+        { title: 'Runtime（工作單：vectorAdd、1024 組、每組 256 條）', text: 'CUDA 執行期函式庫，確認顯卡已備妥可跑的機器碼後，將 Kernel 與派工參數整理成一張工作單交給驅動程式。' },
+        { title: 'Driver（寫進佇列，敲一下門鈴）', text: '半數位於作業系統核心的驅動程式，把命令寫入記憶體佇列並更新尾端指標，接著敲一下門鈴（Doorbell），讓 GPU 順著下方的 PCIe 通道自行來取單。' },
+        { title: 'GPU（SM 領走 block，32 條一組地算）', text: '透過 PCIe 收到工作單後，由空閒的 SM（Streaming Multiprocessor）領走一個個 Block，切為 32 條執行緒一組的 Warp 輪流運算完成。' }
+      ];
+      const box = document.getElementById('fullStackExplain');
+      if (!box) return;
+
+      function selectFs(idx) {
+        document.querySelectorAll('#fullStackSvg .svg-node').forEach(el => {
+          el.classList.toggle('active', parseInt(el.dataset.fs, 10) === idx);
+        });
+        const n = notes[idx];
+        box.innerHTML = `<div class="font-bold text-amber-300 mb-1">${n.title}</div><p>${n.text}</p>`;
+      }
+      document.querySelectorAll('#fullStackSvg .svg-node').forEach(el => {
+        el.addEventListener('click', () => {
+          if (isTextSelected()) return;
+          selectFs(parseInt(el.dataset.fs, 10));
+        });
+      });
+      selectFs(0);
+    })();
+
+  </script>
+</body>
+</html>
