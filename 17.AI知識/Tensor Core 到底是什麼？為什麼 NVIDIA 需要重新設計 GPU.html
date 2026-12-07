@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tensor Core 到底是什麼？為什麼 NVIDIA 需要重新設計 GPU？</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    svg text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .callout-blue {
+      background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%);
+      border-left: 4px solid #2563eb;
+    }
+    .callout-green {
+      background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+      border-left: 4px solid #16a34a;
+    }
+    .callout-amber {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border-left: 4px solid #d97706;
+    }
+    .callout-red {
+      background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+      border-left: 4px solid #dc2626;
+    }
+    .node-btn {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .node-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .timeline-line {
+      position: absolute;
+      left: 1.25rem;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, #3b82f6, #10b981, #8b5cf6);
+    }
+  </style>
+</head>
+<body class="antialiased leading-relaxed">
+
+  <!-- Top Sticky Navigation -->
+  <nav class="sticky top-0 z-50 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-white">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-sm font-bold tracking-wide">
+        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">EP76</span>
+        <span class="truncate max-w-[260px] sm:max-w-md">Tensor Core 到底是什麼？</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+        <a href="#overview" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">總覽與核心帳本</a>
+        <a href="#module-1" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">1. 矩陣電路</a>
+        <a href="#module-2" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">2. 位元精簡</a>
+        <a href="#module-3" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">3. 混合精度</a>
+        <a href="#module-4" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">4. 記憶體牆</a>
+        <a href="#module-5" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white transition">5. 跨代對決</a>
+        <a href="#timeline-transcript" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white transition">時間軸逐字稿</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Header + YouTube Link -->
+  <header class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white py-12 px-4 border-b border-slate-800">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-3">
+        <span>世界之所以 | Human Highlight</span>
+        <span>•</span>
+        <span>電腦底層的第一性原理 第九季 EP76</span>
+        <span>•</span>
+        <span>片長 13:05</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-5 leading-tight">
+        Tensor Core 到底是什麼？為什麼 NVIDIA 需要重新設計 GPU？
+      </h1>
+
+      <!-- Prominent YouTube Link Card -->
+      <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+        <div class="space-y-1">
+          <div class="text-xs font-bold text-slate-400 uppercase">原始影片連結（點擊觀看原片）</div>
+          <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center gap-2 text-base sm:text-lg font-bold text-red-400 hover:text-red-300 underline decoration-red-500/50 underline-offset-4 break-all">
+            <svg class="w-6 h-6 shrink-0 fill-current" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+            https://www.youtube.com/watch?v=2K7XFyCzEe4
+          </a>
+        </div>
+        <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4" target="_blank" rel="noopener noreferrer"
+           class="shrink-0 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg transition">
+          前往 YouTube 觀看 ↗
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-10 space-y-14">
+
+    <!-- Top Reading Guide & Summary Checklist -->
+    <section id="overview" class="space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <div class="callout-blue p-4 rounded-xl">
+          <div class="text-xs font-bold uppercase tracking-wider text-blue-700 mb-1">一句話說明</div>
+          <p class="text-slate-800 font-medium text-base">
+            <strong>Tensor Core 不是把單次乘法變快，而是透過「少做白工（矩陣專用電路）＋少算位元（低精度乘法、高精度累加）＋少搬資料（Shared Memory 與 HBM）」三刀疊加</strong>，讓 AI 算力突破只數核心數的盲點。
+          </p>
+        </div>
+
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+            <span>🔍 本集重點導讀（點擊跳轉章節）</span>
+          </h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+            <a href="#module-1" class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition">
+              <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-mono font-bold text-xs mt-0.5">01</span>
+              <div>
+                <div class="font-bold text-slate-900">第一刀：把電路接成矩陣形狀</div>
+                <div class="text-slate-600 text-xs mt-0.5">CUDA Core 繞 64 趟迴圈 vs. Tensor Core 一拍吃下 $4\times 4$ 矩陣</div>
+              </div>
+            </a>
+            <a href="#module-2" class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition">
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold text-xs mt-0.5">02</span>
+              <div>
+                <div class="font-bold text-slate-900">第二刀：砍掉多餘位元（FP32 → FP4）</div>
+                <div class="text-slate-600 text-xs mt-0.5">乘法器方格從 576 格縮到 4 格，FP16 vs. BF16 的範圍取捨</div>
+              </div>
+            </a>
+            <a href="#module-3" class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/50 transition">
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-mono font-bold text-xs mt-0.5">03</span>
+              <div>
+                <div class="font-bold text-slate-900">乘法可省，加總不能省（混合精度）</div>
+                <div class="text-slate-600 text-xs mt-0.5">2048 + 1 還是 2048！為什麼用 FP16 相乘、FP32 累加誤差少 8000 倍</div>
+              </div>
+            </a>
+            <a href="#module-4" class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-purple-400 hover:bg-purple-50/50 transition">
+              <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-mono font-bold text-xs mt-0.5">04</span>
+              <div>
+                <div class="font-bold text-slate-900">第三刀：算太快後的記憶體牆</div>
+                <div class="text-slate-600 text-xs mt-0.5">A100 每 Byte 需重用 400 次！Shared Memory 切小塊 + HBM 垂直堆疊</div>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- Core Math & Experiment Anchor -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs font-bold text-slate-500">70B 模型生成成本</div>
+            <div class="text-lg font-black text-slate-900 mt-1">35 兆次乘加 / 500 字</div>
+            <div class="text-xs text-slate-600 mt-1">每吐 1 個字約需 $7 \times 10^{10}$ 次乘加，核心運算只有：$D = A \times B + C$</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs font-bold text-slate-500">Mac GPU 實測 ($4096 \times 4096$)</div>
+            <div class="text-lg font-black text-emerald-700 mt-1">19.7 ms → 5.0 ms</div>
+            <div class="text-xs text-slate-600 mt-1">核心數 1 顆沒多，只把 FP32 換成 FP16，速度就快近 4 倍</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs font-bold text-slate-500">Volta V100 vs. Blackwell</div>
+            <div class="text-lg font-black text-indigo-700 mt-1">同為 640 顆，差 120 倍</div>
+            <div class="text-xs text-slate-600 mt-1">只數 Tensor Core 數量仍不準，還要看單拍面積、位元數與頻寬</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 1: Architecture & Circuits -->
+    <section id="module-1" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-blue-600 text-white text-xs font-bold">MODULE 01</span>
+        <h2 class="text-2xl font-black text-slate-900">第一刀：少做白工——把電路接成矩陣的形狀</h2>
+      </div>
+
+      <p class="text-slate-700">
+        AI 做的事聽起來很玄，拆到最底層幾乎只剩一個動作：<strong>矩陣乘加（GEMM）</strong>，即 $D = A \times B + C$。以一個 $4 \times 4$ 的小矩陣為例，總共要做 $4 \times 4 \times 4 = 64$ 次乘法與 64 次加法。
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="callout-blue p-4 rounded-xl">
+          <div class="font-bold text-blue-900 mb-1">💡 生活化比喻：萬能工匠 vs. 專用流水線</div>
+          <p class="text-sm text-slate-700">
+            <strong>CUDA Core</strong> 就像全能工匠，每次只拿一張施工單（指令）、去倉庫（暫存器）拿兩個零件、鎖好一顆螺絲就放回倉庫，重複 64 趟；<strong>Tensor Core</strong> 則是把 64 個鎖螺絲機直接焊成矩陣流水線，零件一進來，中間結果順著管線流進加法樹，一拍直接產出整塊成品！
+          </p>
+        </div>
+        <div class="callout-amber p-4 rounded-xl">
+          <div class="font-bold text-amber-900 mb-1">📊 Volta V100 單一 SM 算力對比</div>
+          <ul class="text-sm text-slate-700 space-y-1">
+            <li>• <strong>64 個 CUDA Core</strong>：一拍合計做 <strong>64 次</strong>乘加。</li>
+            <li>• <strong>8 個 Tensor Core</strong>：每個一拍 64 次，合計 <strong>512 次</strong>乘加！</li>
+            <li>• <strong>結論</strong>：個數只有 $1/8$，算力卻是 <strong>8 倍</strong>（由 32 條執行緒組成的 Warp 合力餵資料）。</li>
+          </ul>
+        </div>
+      </div>
+
+
+      <!-- Redrawn Video SVGs: 4x4 Matrix Circuit & D[0,0] Adder Tree + Volta SM -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- SVG A: 4x4 Matrix D = A x B + C (1000098413 / 1000098409) -->
+        <div class="bg-slate-900 rounded-2xl p-4 text-white border border-slate-800 space-y-2">
+          <div class="text-sm font-bold text-emerald-300">圖解 1A：Volta Tensor Core 4×4 矩陣電路 ($D = A \times B + C$)</div>
+          <p class="text-xs text-slate-400">16 格輸出在同一拍一起算出，內部共有 64 個乘法器與 16 棵加法樹</p>
+          <div class="bg-slate-950 rounded-xl p-2 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 560 320" class="w-full min-w-[460px] h-auto">
+              <!-- B Matrix (top) -->
+              <text x="275" y="16" fill="#fb923c" font-size="12" font-weight="bold" text-anchor="middle">B (4×4)</text>
+              <g transform="translate(215, 22)" font-family="JetBrains Mono, monospace" font-size="9" text-anchor="middle">
+                <rect x="0" y="0" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="14" y="12" fill="#fed7aa">0.5</text>
+                <rect x="30" y="0" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="44" y="12" fill="#fed7aa">1</text>
+                <rect x="60" y="0" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="74" y="12" fill="#fed7aa">2</text>
+                <rect x="90" y="0" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="104" y="12" fill="#fed7aa">0</text>
+                <rect x="0" y="20" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="14" y="32" fill="#fed7aa">1</text>
+                <rect x="30" y="20" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="44" y="32" fill="#fed7aa">0.5</text>
+                <rect x="60" y="20" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="74" y="32" fill="#fed7aa">0</text>
+                <rect x="90" y="20" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="104" y="32" fill="#fed7aa">2</text>
+                <rect x="0" y="40" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="14" y="52" fill="#fed7aa">2</text>
+                <rect x="30" y="40" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="44" y="52" fill="#fed7aa">1</text>
+                <rect x="60" y="40" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="74" y="52" fill="#fed7aa">1</text>
+                <rect x="90" y="40" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="104" y="52" fill="#fed7aa">0.5</text>
+                <rect x="0" y="60" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="14" y="72" fill="#fed7aa">0.25</text>
+                <rect x="30" y="60" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="44" y="72" fill="#fed7aa">2</text>
+                <rect x="60" y="60" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="74" y="72" fill="#fed7aa">0.5</text>
+                <rect x="90" y="60" width="28" height="18" rx="3" fill="#1e1b2e" stroke="#f97316"/><text x="104" y="72" fill="#fed7aa">1</text>
+              </g>
+
+              <!-- A Matrix (left) -->
+              <text x="68" y="132" fill="#2dd4bf" font-size="12" font-weight="bold" text-anchor="middle">A (4×4)</text>
+              <g transform="translate(12, 140)" font-family="JetBrains Mono, monospace" font-size="9" text-anchor="middle">
+                <rect x="0" y="0" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="13" y="12" fill="#99f6e4">1</text>
+                <rect x="28" y="0" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="41" y="12" fill="#99f6e4">2</text>
+                <rect x="56" y="0" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="69" y="12" fill="#99f6e4">3</text>
+                <rect x="84" y="0" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="97" y="12" fill="#99f6e4">4</text>
+                <rect x="0" y="20" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="13" y="32" fill="#99f6e4">2</text>
+                <rect x="28" y="20" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="41" y="32" fill="#99f6e4">0</text>
+                <rect x="56" y="20" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="69" y="32" fill="#99f6e4">1</text>
+                <rect x="84" y="20" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="97" y="32" fill="#99f6e4">3</text>
+                <rect x="0" y="40" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="13" y="52" fill="#99f6e4">0</text>
+                <rect x="28" y="40" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="41" y="52" fill="#99f6e4">1</text>
+                <rect x="56" y="40" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="69" y="52" fill="#99f6e4">2</text>
+                <rect x="84" y="40" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="97" y="52" fill="#99f6e4">1</text>
+                <rect x="0" y="60" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="13" y="72" fill="#99f6e4">3</text>
+                <rect x="28" y="60" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="41" y="72" fill="#99f6e4">1</text>
+                <rect x="56" y="60" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="69" y="72" fill="#99f6e4">0</text>
+                <rect x="84" y="60" width="26" height="18" rx="3" fill="#0f292e" stroke="#14b8a6"/><text x="97" y="72" fill="#99f6e4">2</text>
+              </g>
+
+              <!-- + C Matrix (bottom-left) -->
+              <text x="68" y="246" fill="#a78bfa" font-size="11" font-weight="bold" text-anchor="middle">+ C (初始小計)</text>
+              <g transform="translate(36, 254)">
+                <rect x="0" y="0" width="64" height="44" rx="6" fill="#1e1b4b" stroke="#8b5cf6" stroke-dasharray="3,2"/>
+                <text x="32" y="26" fill="#ddd6fe" font-size="10" text-anchor="middle">4×4 矩陣 C</text>
+              </g>
+
+              <!-- Arrows into Tensor Core -->
+              <path d="M 126 180 L 154 180" stroke="#14b8a6" stroke-width="2"/>
+              <path d="M 105 276 L 154 245" stroke="#8b5cf6" stroke-width="1.5" stroke-dasharray="3,2"/>
+              <path d="M 275 102 L 275 122" stroke="#f97316" stroke-width="2"/>
+
+              <!-- Center 4x4 Tensor Core Array -->
+              <rect x="158" y="124" width="234" height="160" rx="10" fill="#0b1324" stroke="#84cc16" stroke-width="2"/>
+              <text x="275" y="140" fill="#bef264" font-size="10" font-weight="bold" text-anchor="middle">16 格平行計算：64 乘法器 + 16 棵加法樹</text>
+              <!-- 4x4 mini adder tree cells -->
+              <g transform="translate(168, 148)">
+                <rect x="0" y="0" width="48" height="28" rx="4" fill="#172554" stroke="#fbbf24" stroke-width="1.2"/>
+                <text x="24" y="13" fill="#fef08a" font-size="8" text-anchor="middle">× × × ×</text>
+                <text x="24" y="23" fill="#93c5fd" font-size="8" text-anchor="middle">└─+─┘</text>
+                <rect x="54" y="0" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/>
+                <text x="78" y="13" fill="#e2e8f0" font-size="8" text-anchor="middle">× × × ×</text>
+                <text x="78" y="23" fill="#94a3b8" font-size="8" text-anchor="middle">└─+─┘</text>
+                <rect x="108" y="0" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/>
+                <text x="132" y="13" fill="#e2e8f0" font-size="8" text-anchor="middle">× × × ×</text>
+                <text x="132" y="23" fill="#94a3b8" font-size="8" text-anchor="middle">└─+─┘</text>
+                <rect x="162" y="0" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/>
+                <text x="186" y="13" fill="#e2e8f0" font-size="8" text-anchor="middle">× × × ×</text>
+                <text x="186" y="23" fill="#94a3b8" font-size="8" text-anchor="middle">└─+─┘</text>
+
+                <rect x="0" y="33" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="24" y="51" fill="#94a3b8" font-size="8" text-anchor="middle">第 2 列…</text>
+                <rect x="54" y="33" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="78" y="51" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="108" y="33" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="132" y="51" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="162" y="33" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="186" y="51" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+
+                <rect x="0" y="66" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="24" y="84" fill="#94a3b8" font-size="8" text-anchor="middle">第 3 列…</text>
+                <rect x="54" y="66" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="78" y="84" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="108" y="66" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="132" y="84" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="162" y="66" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="186" y="84" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+
+                <rect x="0" y="99" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="24" y="117" fill="#94a3b8" font-size="8" text-anchor="middle">第 4 列…</text>
+                <rect x="54" y="99" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="78" y="117" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="108" y="99" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="132" y="117" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+                <rect x="162" y="99" width="48" height="28" rx="4" fill="#172554" stroke="#64748b"/><text x="186" y="117" fill="#94a3b8" font-size="8" text-anchor="middle">平行計算</text>
+              </g>
+
+              <!-- Arrow out to D -->
+              <path d="M 392 204 L 418 204" stroke="#eab308" stroke-width="2.5"/>
+
+              <!-- D Matrix (right) -->
+              <text x="486" y="148" fill="#facc15" font-size="12" font-weight="bold" text-anchor="middle">D (一拍完成)</text>
+              <g transform="translate(422, 158)" font-family="JetBrains Mono, monospace" font-size="9" text-anchor="middle">
+                <rect x="0" y="0" width="30" height="20" rx="3" fill="#422006" stroke="#facc15" stroke-width="1.5"/><text x="15" y="13" fill="#fef08a" font-weight="bold">10</text>
+                <rect x="32" y="0" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="47" y="13" fill="#fde047">14</text>
+                <rect x="64" y="0" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="79" y="13" fill="#fde047">7</text>
+                <rect x="96" y="0" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="111" y="13" fill="#fde047">11.5</text>
+                <rect x="0" y="22" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="15" y="35" fill="#fde047">4.75</text>
+                <rect x="32" y="22" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="47" y="35" fill="#fde047">9</text>
+                <rect x="64" y="22" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="79" y="35" fill="#fde047">8.5</text>
+                <rect x="96" y="22" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="111" y="35" fill="#fde047">4.5</text>
+                <rect x="0" y="44" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="15" y="57" fill="#fde047">5.25</text>
+                <rect x="32" y="44" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="47" y="57" fill="#fde047">6.5</text>
+                <rect x="64" y="44" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="79" y="57" fill="#fde047">3.5</text>
+                <rect x="96" y="44" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="111" y="57" fill="#fde047">4</text>
+                <rect x="0" y="66" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="15" y="79" fill="#fde047">5</text>
+                <rect x="32" y="66" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="47" y="79" fill="#fde047">8.5</text>
+                <rect x="64" y="66" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="79" y="79" fill="#fde047">7</text>
+                <rect x="96" y="66" width="30" height="20" rx="3" fill="#271c19" stroke="#ca8a04"/><text x="111" y="79" fill="#fde047">5</text>
+              </g>
+              <text x="486" y="272" fill="#94a3b8" font-size="10" text-anchor="middle">其餘 15 格同一拍一起算完</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- SVG B: Single Cell Adder Tree D[0,0] (1000098411) -->
+        <div class="bg-slate-900 rounded-2xl p-4 text-white border border-slate-800 space-y-2">
+          <div class="text-sm font-bold text-amber-300">圖解 1B：單格 $D_{0,0}$ 的乘法器＋加法樹資料流</div>
+          <p class="text-xs text-slate-400">中間結果沿著線直接流進加法樹，不寫回暫存器、不再讀出來</p>
+          <div class="bg-slate-950 rounded-xl p-2 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 560 320" class="w-full min-w-[460px] h-auto">
+              <!-- Top Warning Badge -->
+              <rect x="320" y="10" width="225" height="28" rx="6" fill="#450a0a" stroke="#ef4444" stroke-dasharray="4,3"/>
+              <text x="432" y="28" fill="#fca5a5" font-size="11" font-weight="bold" text-anchor="middle">不寫回暫存器、不再讀出來</text>
+
+              <text x="45" y="24" fill="#2dd4bf" font-size="10" font-weight="bold" text-anchor="middle">A 第 1 排</text>
+              <text x="100" y="24" fill="#fb923c" font-size="10" font-weight="bold" text-anchor="middle">B 第 1 列</text>
+
+              <!-- Row 1..4 Inputs & Multipliers -->
+              <g font-family="JetBrains Mono, monospace" font-size="12" text-anchor="middle">
+                <!-- Pair 1 -->
+                <rect x="26" y="42" width="36" height="28" rx="5" fill="#0f292e" stroke="#14b8a6"/><text x="44" y="60" fill="#99f6e4">1</text>
+                <rect x="78" y="42" width="44" height="28" rx="5" fill="#271c19" stroke="#f97316"/><text x="100" y="60" fill="#fed7aa">0.5</text>
+                <line x1="122" y1="56" x2="152" y2="56" stroke="#94a3b8" stroke-width="1.5"/>
+                <circle cx="164" cy="56" r="11" fill="#475569" stroke="#cbd5e1"/><text x="164" y="60" fill="#fff">×</text>
+                <line x1="175" y1="56" x2="206" y2="56" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect x="206" y="42" width="44" height="28" rx="5" fill="#1e293b" stroke="#64748b"/><text x="228" y="60" fill="#fff">0.5</text>
+
+                <!-- Pair 2 -->
+                <rect x="26" y="96" width="36" height="28" rx="5" fill="#0f292e" stroke="#14b8a6"/><text x="44" y="114" fill="#99f6e4">2</text>
+                <rect x="78" y="96" width="44" height="28" rx="5" fill="#271c19" stroke="#f97316"/><text x="100" y="114" fill="#fed7aa">1</text>
+                <line x1="122" y1="110" x2="152" y2="110" stroke="#94a3b8" stroke-width="1.5"/>
+                <circle cx="164" cy="110" r="11" fill="#475569" stroke="#cbd5e1"/><text x="164" y="114" fill="#fff">×</text>
+                <line x1="175" y1="110" x2="206" y2="110" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect x="206" y="96" width="44" height="28" rx="5" fill="#1e293b" stroke="#64748b"/><text x="228" y="114" fill="#fff">2</text>
+
+                <!-- Pair 3 -->
+                <rect x="26" y="156" width="36" height="28" rx="5" fill="#0f292e" stroke="#14b8a6"/><text x="44" y="174" fill="#99f6e4">3</text>
+                <rect x="78" y="156" width="44" height="28" rx="5" fill="#271c19" stroke="#f97316"/><text x="100" y="174" fill="#fed7aa">2</text>
+                <line x1="122" y1="170" x2="152" y2="170" stroke="#94a3b8" stroke-width="1.5"/>
+                <circle cx="164" cy="170" r="11" fill="#475569" stroke="#cbd5e1"/><text x="164" y="174" fill="#fff">×</text>
+                <line x1="175" y1="170" x2="206" y2="170" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect x="206" y="156" width="44" height="28" rx="5" fill="#1e293b" stroke="#64748b"/><text x="228" y="174" fill="#fff">6</text>
+
+                <!-- Pair 4 -->
+                <rect x="26" y="210" width="36" height="28" rx="5" fill="#0f292e" stroke="#14b8a6"/><text x="44" y="228" fill="#99f6e4">4</text>
+                <rect x="78" y="210" width="44" height="28" rx="5" fill="#271c19" stroke="#f97316"/><text x="100" y="228" fill="#fed7aa">0.25</text>
+                <line x1="122" y1="224" x2="152" y2="224" stroke="#94a3b8" stroke-width="1.5"/>
+                <circle cx="164" cy="224" r="11" fill="#475569" stroke="#cbd5e1"/><text x="164" y="228" fill="#fff">×</text>
+                <line x1="175" y1="224" x2="206" y2="224" stroke="#94a3b8" stroke-width="1.5"/>
+                <rect x="206" y="210" width="44" height="28" rx="5" fill="#1e293b" stroke="#64748b"/><text x="228" y="228" fill="#fff">1</text>
+
+                <!-- Adder Tree Stage 1 -->
+                <line x1="250" y1="56" x2="285" y2="83" stroke="#cbd5e1" stroke-width="1.5"/>
+                <line x1="250" y1="110" x2="285" y2="83" stroke="#cbd5e1" stroke-width="1.5"/>
+                <circle cx="292" cy="83" r="11" fill="#475569" stroke="#cbd5e1"/><text x="292" y="87" fill="#fff">+</text>
+                <rect x="310" y="69" width="42" height="28" rx="5" fill="#1e293b" stroke="#94a3b8"/><text x="331" y="87" fill="#fff">2.5</text>
+
+                <line x1="250" y1="170" x2="285" y2="197" stroke="#cbd5e1" stroke-width="1.5"/>
+                <line x1="250" y1="224" x2="285" y2="197" stroke="#cbd5e1" stroke-width="1.5"/>
+                <circle cx="292" cy="197" r="11" fill="#475569" stroke="#cbd5e1"/><text x="292" y="201" fill="#fff">+</text>
+                <rect x="310" y="183" width="42" height="28" rx="5" fill="#1e293b" stroke="#94a3b8"/><text x="331" y="201" fill="#fff">7</text>
+
+                <!-- Adder Tree Stage 2 -->
+                <line x1="352" y1="83" x2="386" y2="140" stroke="#cbd5e1" stroke-width="1.5"/>
+                <line x1="352" y1="197" x2="386" y2="140" stroke="#cbd5e1" stroke-width="1.5"/>
+                <circle cx="394" cy="140" r="11" fill="#475569" stroke="#cbd5e1"/><text x="394" y="144" fill="#fff">+</text>
+                <rect x="412" y="126" width="40" height="28" rx="5" fill="#1e293b" stroke="#94a3b8"/><text x="432" y="144" fill="#fff">9.5</text>
+
+                <!-- + C[0,0] -->
+                <rect x="454" y="218" width="44" height="28" rx="5" fill="#1e1b4b" stroke="#8b5cf6"/><text x="476" y="236" fill="#ddd6fe">0.5</text>
+                <text x="476" y="264" fill="#a78bfa" font-size="10" font-family="Noto Sans TC, sans-serif">C 的左上角</text>
+                <line x1="476" y1="218" x2="476" y2="152" stroke="#8b5cf6" stroke-width="1.5"/>
+                <line x1="452" y1="140" x2="465" y2="140" stroke="#cbd5e1" stroke-width="1.5"/>
+                <circle cx="476" cy="140" r="11" fill="#6d28d9" stroke="#a78bfa"/><text x="476" y="144" fill="#fff">+</text>
+
+                <!-- Final D[0,0] = 10 -->
+                <line x1="487" y1="140" x2="504" y2="140" stroke="#facc15" stroke-width="2"/>
+                <rect x="506" y="122" width="42" height="36" rx="7" fill="#422006" stroke="#facc15" stroke-width="2"/>
+                <text x="527" y="146" fill="#fef08a" font-size="16" font-weight="bold">10</text>
+                <text x="524" y="176" fill="#facc15" font-size="10" font-family="Noto Sans TC, sans-serif">D 的左上角</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Redrawn Video SVG 1C: GPU SM CUDA Core x64 vs Tensor Core x8 (1000098415) -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white border border-slate-800 space-y-3">
+        <div class="text-sm font-bold text-lime-300">圖解 1C：Volta (2017) 單一 SM 算力帳本——個數只有 1/8，算力卻是 8 倍</div>
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg viewBox="0 0 740 230" class="w-full min-w-[580px] h-auto">
+            <!-- Left SM Box -->
+            <rect x="12" y="10" width="430" height="210" rx="12" fill="#0b1324" stroke="#65a30d" stroke-width="2"/>
+            <text x="28" y="32" fill="#bef264" font-size="13" font-weight="bold">GPU 裡的一個 SM (Streaming Multiprocessor)</text>
+
+            <text x="28" y="54" fill="#94a3b8" font-size="11" font-weight="bold">CUDA Core × 64</text>
+            <g transform="translate(28, 62)" fill="#14261c" stroke="#365314" stroke-width="1">
+              <!-- 8x6 stylized grid representing 64 cores -->
+              <rect x="0" y="0" width="16" height="16" rx="2"/><rect x="20" y="0" width="16" height="16" rx="2"/><rect x="40" y="0" width="16" height="16" rx="2"/><rect x="60" y="0" width="16" height="16" rx="2"/><rect x="80" y="0" width="16" height="16" rx="2"/><rect x="100" y="0" width="16" height="16" rx="2"/><rect x="120" y="0" width="16" height="16" rx="2"/><rect x="140" y="0" width="16" height="16" rx="2"/>
+              <rect x="0" y="20" width="16" height="16" rx="2"/><rect x="20" y="20" width="16" height="16" rx="2"/><rect x="40" y="20" width="16" height="16" rx="2"/><rect x="60" y="20" width="16" height="16" rx="2"/><rect x="80" y="20" width="16" height="16" rx="2"/><rect x="100" y="20" width="16" height="16" rx="2"/><rect x="120" y="20" width="16" height="16" rx="2"/><rect x="140" y="20" width="16" height="16" rx="2"/>
+              <rect x="0" y="40" width="16" height="16" rx="2"/><rect x="20" y="40" width="16" height="16" rx="2"/><rect x="40" y="40" width="16" height="16" rx="2"/><rect x="60" y="40" width="16" height="16" rx="2"/><rect x="80" y="40" width="16" height="16" rx="2"/><rect x="100" y="40" width="16" height="16" rx="2"/><rect x="120" y="40" width="16" height="16" rx="2"/><rect x="140" y="40" width="16" height="16" rx="2"/>
+              <rect x="0" y="60" width="16" height="16" rx="2"/><rect x="20" y="60" width="16" height="16" rx="2"/><rect x="40" y="60" width="16" height="16" rx="2"/><rect x="60" y="60" width="16" height="16" rx="2"/><rect x="80" y="60" width="16" height="16" rx="2"/><rect x="100" y="60" width="16" height="16" rx="2"/><rect x="120" y="60" width="16" height="16" rx="2"/><rect x="140" y="60" width="16" height="16" rx="2"/>
+              <rect x="0" y="80" width="16" height="16" rx="2"/><rect x="20" y="80" width="16" height="16" rx="2"/><rect x="40" y="80" width="16" height="16" rx="2"/><rect x="60" y="80" width="16" height="16" rx="2"/><rect x="80" y="80" width="16" height="16" rx="2"/><rect x="100" y="80" width="16" height="16" rx="2"/><rect x="120" y="80" width="16" height="16" rx="2"/><rect x="140" y="80" width="16" height="16" rx="2"/>
+              <rect x="0" y="100" width="16" height="16" rx="2"/><rect x="20" y="100" width="16" height="16" rx="2"/><rect x="40" y="100" width="16" height="16" rx="2"/><rect x="60" y="100" width="16" height="16" rx="2"/><rect x="80" y="100" width="16" height="16" rx="2"/><rect x="100" y="100" width="16" height="16" rx="2"/><rect x="120" y="100" width="16" height="16" rx="2"/><rect x="140" y="100" width="16" height="16" rx="2"/>
+            </g>
+
+            <text x="218" y="54" fill="#bef264" font-size="11" font-weight="bold">Tensor Core × 8</text>
+            <rect x="214" y="60" width="210" height="118" rx="8" fill="none" stroke="#eab308" stroke-dasharray="4,3"/>
+            <g transform="translate(222, 66)">
+              <rect x="0" y="0" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="46" y="15" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="100" y="0" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="146" y="15" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="0" y="27" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="46" y="42" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="100" y="27" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="146" y="42" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="0" y="54" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="46" y="69" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="100" y="54" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="146" y="69" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="0" y="81" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="46" y="96" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+              <rect x="100" y="81" width="92" height="23" rx="4" fill="#3f6212" stroke="#84cc16"/><text x="146" y="96" fill="#ecfccb" font-size="9" font-weight="bold" text-anchor="middle">⊞ 4×4 (64 次)</text>
+            </g>
+
+            <rect x="28" y="186" width="396" height="24" rx="5" fill="#1e293b" stroke="#475569"/>
+            <text x="226" y="202" fill="#94a3b8" font-size="10" text-anchor="middle">Shared Memory：SM 裡面的小記憶體 (96 KB)</text>
+
+            <!-- Right Scorecard -->
+            <rect x="460" y="10" width="268" height="210" rx="12" fill="#0f172a" stroke="#334155"/>
+            <text x="480" y="34" fill="#cbd5e1" font-size="11" font-weight="bold">第一代：一個 SM，一拍做幾次乘加</text>
+            <text x="480" y="60" fill="#e2e8f0" font-size="12">64 個 CUDA Core</text>
+            <text x="480" y="86" fill="#ffffff" font-size="24" font-weight="900">64 <tspan font-size="12" font-weight="normal" fill="#94a3b8">次 / 拍</tspan></text>
+
+            <text x="480" y="118" fill="#bef264" font-size="12" font-weight="bold">8 個 Tensor Core（每個 64 次）</text>
+            <text x="480" y="148" fill="#a3e635" font-size="28" font-weight="900">512 <tspan font-size="12" font-weight="normal" fill="#cbd5e1">次 / 拍</tspan></text>
+
+            <!-- Bars -->
+            <rect x="480" y="166" width="28" height="8" rx="3" fill="#4d7c0f"/>
+            <rect x="480" y="180" width="224" height="10" rx="3" fill="#84cc16"/>
+            <text x="480" y="206" fill="#94a3b8" font-size="11">單元個數只有 <tspan fill="#bef264" font-weight="bold">1/8</tspan>，做的事是 <tspan fill="#bef264" font-weight="bold">8 倍</tspan></text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Interactive SVG 1: CUDA Core vs Tensor Core -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-lg text-emerald-300">互動電路示意：CUDA Core 迴圈 vs. Tensor Core 矩陣電路</h3>
+            <p class="text-xs text-slate-400">點擊下方按鈕切換運算架構，觀察 $4 \times 4$ 矩陣 $D = A \times B + C$ 的資料流差異</p>
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-cuda" onclick="setArchMode('cuda')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition">
+              CUDA Core（通用迴圈）
+            </button>
+            <button id="btn-tensor" onclick="setArchMode('tensor')" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600 transition">
+              Tensor Core（矩陣接線）
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg id="svg-arch" viewBox="0 0 760 260" class="w-full min-w-[600px] h-auto">
+            <!-- CUDA Mode Group -->
+            <g id="arch-cuda-group">
+              <rect x="20" y="30" width="130" height="60" rx="10" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+              <text x="85" y="55" fill="#93c5fd" font-size="13" font-weight="bold" text-anchor="middle">1. 取指令 (Fetch)</text>
+              <text x="85" y="75" fill="#cbd5e1" font-size="11" text-anchor="middle">解碼乘加指令</text>
+
+              <path d="M 150 60 L 200 60" stroke="#60a5fa" stroke-width="2" marker-end="url(#arrow-blue)"/>
+
+              <rect x="205" y="30" width="140" height="60" rx="10" fill="#1e293b" stroke="#3b82f6" stroke-width="2"/>
+              <text x="275" y="55" fill="#93c5fd" font-size="13" font-weight="bold" text-anchor="middle">2. 讀暫存器</text>
+              <text x="275" y="75" fill="#cbd5e1" font-size="11" text-anchor="middle">讀出 a, b 與小計</text>
+
+              <path d="M 345 60 L 395 60" stroke="#60a5fa" stroke-width="2"/>
+
+              <rect x="400" y="30" width="140" height="60" rx="10" fill="#0f766e" stroke="#2dd4bf" stroke-width="2"/>
+              <text x="470" y="55" fill="#99f6e4" font-size="13" font-weight="bold" text-anchor="middle">3. 真正計算 (FMA)</text>
+              <text x="470" y="75" fill="#ccfbf1" font-size="11" text-anchor="middle">a × b + 小計</text>
+
+              <path d="M 540 60 L 590 60" stroke="#60a5fa" stroke-width="2"/>
+
+              <rect x="595" y="30" width="140" height="60" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+              <text x="665" y="55" fill="#fcd34d" font-size="13" font-weight="bold" text-anchor="middle">4. 寫回暫存器</text>
+              <text x="665" y="75" fill="#cbd5e1" font-size="11" text-anchor="middle">小計還沒出門又重讀</text>
+
+              <!-- Loopback arrow -->
+              <path d="M 665 95 L 665 145 L 85 145 L 85 95" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4"/>
+              <rect x="260" y="130" width="240" height="28" rx="6" fill="#78350f" stroke="#f59e0b"/>
+              <text x="380" y="149" fill="#fef3c7" font-size="12" font-weight="bold" text-anchor="middle">算 4×4 矩陣要繞這一圈 64 趟！</text>
+
+              <text x="380" y="210" fill="#94a3b8" font-size="13" text-anchor="middle">
+                痛點：真正做乘法與加法的電路只佔一小段，大半力氣花在控制與暫存器讀寫。
+              </text>
+            </g>
+
+            <!-- Tensor Mode Group (Hidden initially) -->
+            <g id="arch-tensor-group" style="display:none;">
+              <rect x="20" y="30" width="140" height="150" rx="10" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+              <text x="90" y="58" fill="#6ee7b7" font-size="13" font-weight="bold" text-anchor="middle">輸入區塊 A &amp; B</text>
+              <text x="90" y="82" fill="#cbd5e1" font-size="11" text-anchor="middle">A (4×4 = 16 數字)</text>
+              <text x="90" y="102" fill="#cbd5e1" font-size="11" text-anchor="middle">B (4×4 = 16 數字)</text>
+              <text x="90" y="135" fill="#94a3b8" font-size="10" text-anchor="middle">由 Warp (32 執行緒)</text>
+              <text x="90" y="150" fill="#94a3b8" font-size="10" text-anchor="middle">合力一次遞進來</text>
+
+              <path d="M 160 105 L 210 105" stroke="#10b981" stroke-width="3"/>
+
+              <rect x="215" y="25" width="180" height="160" rx="10" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+              <text x="305" y="52" fill="#6ee7b7" font-size="13" font-weight="bold" text-anchor="middle">64 個乘法器同時相乘</text>
+              <text x="305" y="75" fill="#d1fae5" font-size="11" text-anchor="middle">A 第 1 排 × B 第 1 列</text>
+              <text x="305" y="95" fill="#d1fae5" font-size="11" text-anchor="middle">4 對乘積同時產生</text>
+              <text x="305" y="115" fill="#d1fae5" font-size="11" text-anchor="middle">其餘 15 格同一拍發生</text>
+              <rect x="240" y="130" width="130" height="36" rx="6" fill="#047857"/>
+              <text x="305" y="152" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">不寫回暫存器！</text>
+
+              <path d="M 395 105 L 445 105" stroke="#10b981" stroke-width="3"/>
+
+              <rect x="450" y="35" width="150" height="140" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+              <text x="525" y="65" fill="#6ee7b7" font-size="13" font-weight="bold" text-anchor="middle">加法樹 + 加上 C</text>
+              <text x="525" y="90" fill="#cbd5e1" font-size="11" text-anchor="middle">4 個乘積順著線</text>
+              <text x="525" y="108" fill="#cbd5e1" font-size="11" text-anchor="middle">兩兩相加再加 C</text>
+              <text x="525" y="135" fill="#34d399" font-size="11" font-weight="bold" text-anchor="middle">硬線直連 (Hardwired)</text>
+
+              <path d="M 600 105 L 640 105" stroke="#10b981" stroke-width="3"/>
+
+              <rect x="645" y="55" width="95" height="100" rx="10" fill="#0f766e" stroke="#5eead4" stroke-width="2"/>
+              <text x="692" y="95" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">輸出 D</text>
+              <text x="692" y="118" fill="#ccfbf1" font-size="11" text-anchor="middle">4×4 矩陣</text>
+              <text x="692" y="135" fill="#ccfbf1" font-size="11" text-anchor="middle">一拍完成</text>
+
+              <text x="380" y="220" fill="#6ee7b7" font-size="13" font-weight="bold" text-anchor="middle">
+                關鍵：把矩陣乘法的形狀直接做死在晶片電路上，省掉所有中間寫回與取指令白工！
+              </text>
+            </g>
+          </svg>
+        </div>
+        <div id="arch-desc" class="text-sm text-slate-300 bg-slate-800/70 p-3.5 rounded-xl border border-slate-700">
+          目前顯示：<strong>CUDA Core 通用模式</strong> — 因為加減乘除什麼都要會，算一次 $4 \times 4$ 矩陣必須繞 64 趟迴圈，小計還沒走出暫存器又要被讀回來。
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 2: Bit Precision & Multiplier Area -->
+    <section id="module-2" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold">MODULE 02</span>
+        <h2 class="text-2xl font-black text-slate-900">第二刀：位元越砍越少——浮點數結構與乘法器面積</h2>
+      </div>
+
+      <p class="text-slate-700">
+        乘法器電路的面積大小，取決於<strong>有效數字（尾數 + 隱含的開頭 1）的位數平方</strong>！當我們把一個數字的位元數砍半，乘法器方格面積並不是縮小一半，而是呈現平方級縮小：
+      </p>
+
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">
+        $$\text{FP32}: 24 \times 24 = 576\text{ 格} \quad\longrightarrow\quad \text{FP16}: 11 \times 11 = 121\text{ 格} \;(\approx \tfrac{1}{5}\text{ 面積}) \quad\longrightarrow\quad \text{FP8 (E4M3)}: 4 \times 4 = 16\text{ 格} \quad\longrightarrow\quad \text{FP4}: 2 \times 2 = 4\text{ 格}$$
+      </div>
+
+
+      <!-- Redrawn Video SVG 2: FP32 24x24 vs FP16 11x11 Multiplier Grid (1000098417) -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white border border-slate-800 space-y-3">
+        <div class="text-sm font-bold text-sky-300">圖解 2：乘法器方格實戰——位元砍一半，方格面積剩下約 1/5（576 格 → 121 格）</div>
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg viewBox="0 0 720 210" class="w-full min-w-[560px] h-auto">
+            <!-- FP32 24x24 -->
+            <text x="130" y="20" fill="#38bdf8" font-size="13" font-weight="bold" text-anchor="middle">FP32：24 位 × 24 位</text>
+            <g transform="translate(46, 30)">
+              <rect x="0" y="0" width="78" height="78" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.5"/>
+              <rect x="84" y="0" width="78" height="78" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.5"/>
+              <rect x="0" y="84" width="78" height="78" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.5"/>
+              <rect x="84" y="84" width="78" height="78" fill="#1e1b4b" stroke="#f59e0b" stroke-width="1.5"/>
+              <!-- Stylized active bit-product highlights -->
+              <g fill="#eab308" opacity="0.85">
+                <rect x="6" y="6" width="12" height="12"/><rect x="24" y="6" width="12" height="12"/><rect x="54" y="6" width="12" height="12"/>
+                <rect x="6" y="24" width="12" height="12"/><rect x="24" y="24" width="12" height="12"/><rect x="54" y="24" width="12" height="12"/>
+                <rect x="90" y="6" width="12" height="12"/><rect x="114" y="6" width="12" height="12"/><rect x="138" y="6" width="12" height="12"/>
+                <rect x="6" y="90" width="12" height="12"/><rect x="24" y="90" width="12" height="12"/><rect x="90" y="90" width="12" height="12"/>
+              </g>
+              <text x="81" y="180" fill="#cbd5e1" font-size="11" font-weight="bold" text-anchor="middle">24 × 24 = 576 格</text>
+            </g>
+
+            <!-- Arrow -->
+            <path d="M 245 110 L 305 110" stroke="#38bdf8" stroke-width="3"/>
+            <text x="275" y="98" fill="#7dd3fc" font-size="11" font-weight="bold" text-anchor="middle">位元砍半</text>
+
+            <!-- FP16 11x11 -->
+            <text x="415" y="20" fill="#fbbf24" font-size="13" font-weight="bold" text-anchor="middle">FP16（半精度）：16 個位元</text>
+            <text x="415" y="38" fill="#38bdf8" font-size="11" text-anchor="middle">尾數（含隱含 1）11 位 × 11 位</text>
+            <g transform="translate(362, 48)">
+              <rect x="0" y="0" width="74" height="74" fill="#1e1b4b" stroke="#fbbf24" stroke-width="2"/>
+              <g fill="#eab308" opacity="0.9">
+                <rect x="6" y="6" width="10" height="10"/><rect x="22" y="6" width="10" height="10"/><rect x="46" y="6" width="10" height="10"/>
+                <rect x="6" y="22" width="10" height="10"/><rect x="22" y="22" width="10" height="10"/><rect x="46" y="22" width="10" height="10"/>
+                <rect x="6" y="46" width="10" height="10"/><rect x="22" y="46" width="10" height="10"/>
+              </g>
+            </g>
+
+            <text x="460" y="80" fill="#94a3b8" font-size="16" font-weight="bold">11 × 11 =</text>
+            <text x="460" y="114" fill="#fbbf24" font-size="30" font-weight="900">121 格</text>
+
+            <rect x="362" y="142" width="330" height="54" rx="8" fill="#172554" stroke="#f59e0b"/>
+            <text x="380" y="164" fill="#fef3c7" font-size="12" font-weight="bold">同樣的晶片面積，原本放 1 個 FP32 乘法器</text>
+            <text x="380" y="184" fill="#fde047" font-size="12" font-weight="bold">現在可以塞下將近 5 個 FP16 乘法器！（576 → 121）</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Interactive Format Explorer -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-lg text-emerald-300">互動浮點數實驗室：點擊切換格式，比較 $\pi$ 與 $70,000$ 儲存結果</h3>
+            <p class="text-xs text-slate-400">觀察正負號（Sign）、指數（Exponent 決定範圍）、尾數（Mantissa 決定精細度）如何取捨</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="selectFmt('fp32')" id="fmt-btn-fp32" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white">FP32 (32-bit)</button>
+          <button onclick="selectFmt('fp16')" id="fmt-btn-fp16" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">FP16 (16-bit)</button>
+          <button onclick="selectFmt('bf16')" id="fmt-btn-bf16" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">BF16 (16-bit)</button>
+          <button onclick="selectFmt('fp8_e4m3')" id="fmt-btn-fp8_e4m3" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">FP8 E4M3 (精細)</button>
+          <button onclick="selectFmt('fp8_e5m2')" id="fmt-btn-fp8_e5m2" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">FP8 E5M2 (大範圍)</button>
+          <button onclick="selectFmt('fp4')" id="fmt-btn-fp4" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600">FP4 (4-bit)</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-950 p-4 rounded-xl border border-slate-800">
+          <!-- Left: Bit breakdown & stats -->
+          <div class="md:col-span-7 space-y-4">
+            <div class="flex items-center justify-between">
+              <span id="fmt-title" class="text-lg font-black text-white">FP32（單精度浮點數）</span>
+              <span id="fmt-gen" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">基準格式</span>
+            </div>
+
+            <!-- Visual Bit Bar -->
+            <div>
+              <div class="text-xs text-slate-400 mb-1.5">位元分配比例（總共 <span id="fmt-bits">32</span> bits）</div>
+              <div id="fmt-bar" class="h-8 rounded-lg overflow-hidden flex text-xs font-bold text-center leading-8"></div>
+              <div class="flex gap-4 text-[11px] text-slate-400 mt-1.5">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span> 正負號 Sign</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> 指數 Exponent (範圍)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span> 尾數 Mantissa (精細度)</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="text-xs text-slate-400">存 $\pi$ ($3.14159265...$) 讀回</div>
+                <div id="fmt-pi" class="text-lg font-mono font-bold text-emerald-400 mt-0.5">3.1415927</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="text-xs text-slate-400">存 $70,000$ 結果</div>
+                <div id="fmt-70k" class="text-lg font-mono font-bold text-amber-400 mt-0.5">70,000（精確）</div>
+              </div>
+            </div>
+            <p id="fmt-note" class="text-xs text-slate-300 leading-relaxed"></p>
+          </div>
+
+          <!-- Right: Multiplier Grid SVG -->
+          <div class="md:col-span-5 flex flex-col items-center justify-center p-3 bg-slate-900 rounded-xl border border-slate-800">
+            <div class="text-xs font-bold text-slate-300 mb-2">乘法器方格面積（含隱含位元 1）</div>
+            <svg id="svg-mult-grid" viewBox="0 0 160 160" class="w-40 h-40">
+              <rect x="8" y="8" width="144" height="144" fill="#1e293b" stroke="#475569" stroke-width="1.5" rx="4"/>
+              <rect id="mult-box" x="8" y="8" width="144" height="144" fill="#0ea5e9" fill-opacity="0.35" stroke="#38bdf8" stroke-width="2" rx="4"/>
+              <text id="mult-label" x="80" y="85" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">24 × 24 = 576 格</text>
+            </svg>
+            <div id="mult-sub" class="text-xs text-sky-300 mt-2 font-mono">面積比例：100%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="callout-red p-4 rounded-xl">
+          <div class="font-bold text-red-900 mb-1">⚠️ 常見誤區：FP16 溢位危機與 BF16 的誕生</div>
+          <p class="text-sm text-slate-700">
+            FP16 只有 5 位指數，最大值僅約 <strong>65,504</strong>，存入 $70,000$ 會直接變成無限大（$\infty$），太小的數字則歸零。<strong>BF16</strong> 決定「寧可粗一點，也不要掉出範圍」：保留與 FP32 相同的 <strong>8 位指數</strong>，尾數砍到 7 位，存 $70,000$ 會變成 $70,144$ 但不會爆掉！
+          </p>
+        </div>
+        <div class="callout-green p-4 rounded-xl">
+          <div class="font-bold text-emerald-900 mb-1">🚀 Blackwell / Rubin 的 FP4 解法：共用倍率</div>
+          <p class="text-sm text-slate-700">
+            FP4（1 正負 + 2 指數 + 1 尾數）不看正負只分得出 8 種大小、最大只有 6，存 $\pi$ 會變成 $3$。NVIDIA 的做法是<strong>每 16 個數字共用一個 8-bit 倍率（Scale Factor）</strong>——數字本身很粗，由倍率負責對準範圍！
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: Mixed Precision & Accumulation -->
+    <section id="module-3" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-bold">MODULE 03</span>
+        <h2 class="text-2xl font-black text-slate-900">乘法可以省，加總不能省：混合精度與大數吃小數</h2>
+      </div>
+
+      <p class="text-slate-700">
+        既然位元砍越多、乘法器越小，為什麼不能把加總也交給 FP16？因為矩陣每一個答案是幾千個乘積一路累加出來的，FP16 會在半路撞上<strong>「大數吃小數」</strong>的牆！
+      </p>
+
+      <!-- Interactive FP16 Precision Wall Simulator -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-lg text-amber-300">互動實測：FP16 累加陷阱（2,048 撞牆實驗）</h3>
+            <p class="text-xs text-slate-400">體驗片中「從 2,048 開始每次 +1」時，FP16 與 FP32 累加器會發生什麼事</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="stepAccum(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white transition">加 1 (+1)</button>
+            <button onclick="stepAccum(14)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition">加 14 (+14)</button>
+            <button onclick="resetAccum()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-slate-200 transition">重置為 2048</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950 p-4 rounded-xl border border-slate-800 text-center">
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="text-xs text-slate-400">數學真實總和</div>
+            <div id="acc-true" class="text-2xl font-mono font-black text-white mt-1">2048</div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 border border-rose-500/40">
+            <div class="text-xs text-rose-300">全程 FP16 累加（11 位有效數）</div>
+            <div id="acc-fp16" class="text-2xl font-mono font-black text-rose-400 mt-1">2048</div>
+            <div id="acc-fp16-note" class="text-[11px] text-rose-300/80 mt-1">在 2048 處步長變成 2，+1 被吃掉！</div>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 border border-emerald-500/40">
+            <div class="text-xs text-emerald-300">混合精度（FP16 乘 + FP32 累加）</div>
+            <div id="acc-fp32" class="text-2xl font-mono font-black text-emerald-400 mt-1">2048</div>
+            <div class="text-[11px] text-emerald-300/80 mt-1">牆遠在 1,677 萬，誤差縮小 8,000+ 倍</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="callout-blue p-4 rounded-xl">
+          <div class="font-bold text-blue-900 mb-1">📐 4,096 對數字累加 vs. Mac 矩陣誤差實測</div>
+          <ul class="text-sm text-slate-700 space-y-1">
+            <li>• <strong>4,096 對數字</strong>：全程 FP16 累加平均誤差 <code>0.46</code>；改用 FP32 累加誤差縮小 <strong>8,000 多倍</strong>。</li>
+            <li>• <strong>Mac 4096×4096 矩陣</strong>：相對均方根誤差 FP32 約 $10^{-6}$（百萬分之一），FP16 約 $4 \times 10^{-4}$（萬分之四）；單格正確值 <code>-2.2530</code>，FP16 算出 <code>-2.2656</code>，且 99.7% 格子與高精度捨入結果一致。</li>
+          </ul>
+        </div>
+        <div class="callout-green p-4 rounded-xl">
+          <div class="font-bold text-emerald-900 mb-1">⚙️ Hopper / Blackwell / Rubin：Transformer Engine</div>
+          <p class="text-sm text-slate-700">
+            不是每一層都能砍到 FP8 或 FP4。從 Hopper 開始引入的 <strong>Transformer Engine（軟硬體協同）</strong>會一邊算一邊統計每層數值分布，動態挑選 8 位或 16 位並縮放數值範圍，確保精度不崩壞。
+          </p>
+        </div>
+      </div>
+
+      <!-- Redrawn Video SVG 3: Transformer Engine & 2017-2026 Precision Timeline (1000098421) -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white border border-slate-800 space-y-3">
+        <div class="text-sm font-bold text-amber-300">圖解 3：位元怎麼省——晶片與軟體一起設計（Transformer Engine 與五代演進）</div>
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg viewBox="0 0 740 270" class="w-full min-w-[580px] h-auto">
+            <!-- Left: Layer Histograms -->
+            <g transform="translate(15, 14)" font-size="11">
+              <rect x="0" y="0" width="370" height="24" rx="6" fill="#1e293b" stroke="#f59e0b"/><text x="14" y="16" fill="#fde68a">第 1 層（範圍窄）</text><text x="356" y="16" fill="#fbbf24" font-weight="bold" text-anchor="end">8 位元</text>
+              <rect x="170" y="6" width="8" height="12" fill="#fbbf24"/><rect x="180" y="4" width="8" height="14" fill="#fbbf24"/><rect x="190" y="8" width="8" height="10" fill="#fbbf24"/>
+
+              <rect x="0" y="28" width="370" height="24" rx="6" fill="#1e293b" stroke="#f59e0b"/><text x="14" y="44" fill="#fde68a">第 2 層（範圍窄）</text><text x="356" y="44" fill="#fbbf24" font-weight="bold" text-anchor="end">8 位元</text>
+              <rect x="170" y="34" width="8" height="12" fill="#fbbf24"/><rect x="180" y="32" width="8" height="14" fill="#fbbf24"/><rect x="190" y="36" width="8" height="10" fill="#fbbf24"/>
+
+              <rect x="0" y="56" width="370" height="24" rx="6" fill="#0f172a" stroke="#3b82f6"/><text x="14" y="72" fill="#93c5fd">第 3 層（數值跨度大）</text><text x="356" y="72" fill="#60a5fa" font-weight="bold" text-anchor="end">16 位元</text>
+              <rect x="140" y="64" width="12" height="10" fill="#3b82f6"/><rect x="156" y="60" width="12" height="14" fill="#3b82f6"/><rect x="172" y="59" width="12" height="15" fill="#3b82f6"/><rect x="188" y="61" width="12" height="13" fill="#3b82f6"/><rect x="204" y="65" width="12" height="9" fill="#3b82f6"/>
+
+              <rect x="0" y="84" width="370" height="24" rx="6" fill="#1e293b" stroke="#f59e0b"/><text x="14" y="100" fill="#fde68a">第 4 層（範圍窄）</text><text x="356" y="100" fill="#fbbf24" font-weight="bold" text-anchor="end">8 位元</text>
+              <rect x="170" y="90" width="8" height="12" fill="#fbbf24"/><rect x="180" y="88" width="8" height="14" fill="#fbbf24"/><rect x="190" y="92" width="8" height="10" fill="#fbbf24"/>
+
+              <rect x="0" y="112" width="370" height="24" rx="6" fill="#1e293b" stroke="#f59e0b"/><text x="14" y="128" fill="#fde68a">第 5 層（範圍窄）</text><text x="356" y="128" fill="#fbbf24" font-weight="bold" text-anchor="end">8 位元</text>
+              <rect x="170" y="118" width="8" height="12" fill="#fbbf24"/><rect x="180" y="116" width="8" height="14" fill="#fbbf24"/><rect x="190" y="120" width="8" height="10" fill="#fbbf24"/>
+
+              <rect x="0" y="140" width="370" height="24" rx="6" fill="#0f172a" stroke="#3b82f6"/><text x="14" y="156" fill="#93c5fd">第 6 層（數值跨度大）</text><text x="356" y="156" fill="#60a5fa" font-weight="bold" text-anchor="end">16 位元</text>
+              <rect x="140" y="148" width="12" height="10" fill="#3b82f6"/><rect x="156" y="144" width="12" height="14" fill="#3b82f6"/><rect x="172" y="143" width="12" height="15" fill="#3b82f6"/><rect x="188" y="145" width="12" height="13" fill="#3b82f6"/><rect x="204" y="149" width="12" height="9" fill="#3b82f6"/>
+            </g>
+
+            <!-- Right: Transformer Engine Box -->
+            <rect x="405" y="14" width="320" height="164" rx="12" fill="#0f172a" stroke="#84cc16" stroke-width="2"/>
+            <text x="425" y="40" fill="#a3e635" font-size="16" font-weight="bold">Transformer Engine</text>
+            <text x="425" y="60" fill="#cbd5e1" font-size="11">軟體 + 硬體協同（NVIDIA Hopper 世代起）</text>
+            <text x="425" y="92" fill="#f8fafc" font-size="12">① 一邊算，一邊統計每一層的數值範圍</text>
+            <text x="425" y="120" fill="#f8fafc" font-size="12">② 動態替這一層挑選 8 位或 16 位元</text>
+            <text x="425" y="148" fill="#f8fafc" font-size="12">③ 把數字縮放到格式裝得下的範圍</text>
+
+            <!-- Bottom: Evolution Timeline -->
+            <line x1="65" y1="212" x2="675" y2="212" stroke="#84cc16" stroke-width="2.5"/>
+            <g text-anchor="middle" font-size="11">
+              <circle cx="70" cy="212" r="6" fill="#a3e635"/>
+              <text x="70" y="198" fill="#cbd5e1">2017</text>
+              <text x="70" y="232" fill="#bef264" font-weight="bold">Volta</text>
+              <text x="70" y="248" fill="#fbbf24">FP16</text>
+
+              <circle cx="220" cy="212" r="6" fill="#a3e635"/>
+              <text x="220" y="198" fill="#cbd5e1">2020</text>
+              <text x="220" y="232" fill="#bef264" font-weight="bold">Ampere</text>
+              <text x="220" y="248" fill="#fbbf24">+ BF16</text>
+
+              <circle cx="370" cy="212" r="6" fill="#a3e635"/>
+              <text x="370" y="198" fill="#cbd5e1">2022</text>
+              <text x="370" y="232" fill="#bef264" font-weight="bold">Hopper</text>
+              <text x="370" y="248" fill="#fbbf24">+ FP8 (TE 第1代)</text>
+
+              <circle cx="520" cy="212" r="6" fill="#a3e635"/>
+              <text x="520" y="198" fill="#cbd5e1">2024–25</text>
+              <text x="520" y="232" fill="#bef264" font-weight="bold">Blackwell</text>
+              <text x="520" y="248" fill="#fbbf24">+ FP4 (TE 第2代)</text>
+
+              <circle cx="670" cy="212" r="6" fill="#a3e635"/>
+              <text x="670" y="198" fill="#cbd5e1">2026 公布</text>
+              <text x="670" y="232" fill="#bef264" font-weight="bold">Rubin</text>
+              <text x="670" y="248" fill="#fbbf24">吞吐×2 (TE 第3代)</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- MODULE 4: Memory Wall -->
+    <section id="module-4" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-purple-600 text-white text-xs font-bold">MODULE 04</span>
+        <h2 class="text-2xl font-black text-slate-900">第三刀：算得太快之後的記憶體牆（Shared Memory &amp; HBM）</h2>
+      </div>
+
+      <p class="text-slate-700">
+        算數單元快了幾百倍，新的瓶頸立刻出現在資料搬運。以 2020 年的 <strong>NVIDIA A100</strong> 為例：
+      </p>
+
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">
+        $$\text{若不重用資料：} 156\text{ 兆次/秒} \times 4\text{ Bytes (兩個 FP16)} = \mathbf{624\text{ TB/s 需求}} \quad\text{vs.}\quad \text{HBM 實際頻寬 } \approx \mathbf{1.55\text{ TB/s}}$$
+        <p class="text-xs text-slate-600 mt-2">
+          兩者相差 <strong>400 倍</strong>！這代表每一個從記憶體送進來的 Byte，平均必須被重複使用 <strong>400 次</strong>（V100 約 280 次、H100 高達 600 次），Tensor Core 才不會閒著等資料。
+        </p>
+      </div>
+
+
+      <!-- Redrawn Video SVGs 4A & 4B: Tiling (Shared Memory) & HBM Stacking (1000098423 & 1000098427) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- 4A: 辦法一：切小塊 -->
+        <div class="bg-slate-900 rounded-2xl p-4 text-white border border-slate-800 space-y-2">
+          <div class="text-sm font-bold text-sky-300">圖解 4A：辦法一「切小塊」——搬進 SM Shared Memory 反覆重用</div>
+          <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 540 220" class="w-full min-w-[440px] h-auto">
+              <!-- SM Frame -->
+              <rect x="10" y="14" width="310" height="192" rx="10" fill="#0b1324" stroke="#65a30d" stroke-width="2"/>
+              <text x="22" y="34" fill="#bef264" font-size="11" font-weight="bold">GPU 裡的一個 SM</text>
+              <rect x="22" y="44" width="120" height="96" rx="6" fill="#14261c" stroke="#365314"/>
+              <text x="82" y="96" fill="#94a3b8" font-size="10" text-anchor="middle">CUDA Core × 64</text>
+              <rect x="152" y="44" width="154" height="96" rx="6" fill="#1e293b" stroke="#84cc16"/>
+              <text x="229" y="96" fill="#bef264" font-size="11" font-weight="bold" text-anchor="middle">Tensor Core × 8</text>
+
+              <!-- Shared Memory 96 KB -->
+              <rect x="22" y="150" width="284" height="44" rx="7" fill="#422006" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="34" y="176" fill="#fde68a" font-size="10" font-weight="bold">Shared Memory：每個 SM 96 KB</text>
+              <rect x="234" y="158" width="26" height="28" rx="3" fill="#06b6d4" stroke="#cffafe"/><text x="247" y="176" fill="#083344" font-size="9" font-weight="bold" text-anchor="middle">A塊</text>
+              <rect x="266" y="158" width="26" height="28" rx="3" fill="#f97316" stroke="#ffedd5"/><text x="279" y="176" fill="#431407" font-size="9" font-weight="bold" text-anchor="middle">B塊</text>
+
+              <!-- Channel -->
+              <rect x="320" y="104" width="84" height="10" fill="#38bdf8" opacity="0.7"/>
+              <text x="362" y="96" fill="#7dd3fc" font-size="10" font-weight="bold" text-anchor="middle">記憶體通道</text>
+
+              <!-- HBM -->
+              <text x="466" y="34" fill="#fed7aa" font-size="11" font-weight="bold" text-anchor="middle">記憶體 (HBM)</text>
+              <g transform="translate(408, 44)" fill="#271c19" stroke="#f97316">
+                <rect x="0" y="0" width="116" height="18" rx="3"/>
+                <rect x="0" y="21" width="116" height="18" rx="3"/>
+                <rect x="0" y="42" width="116" height="18" rx="3"/>
+                <rect x="0" y="63" width="116" height="18" rx="3"/>
+                <rect x="0" y="84" width="116" height="18" rx="3"/>
+                <rect x="0" y="105" width="116" height="18" rx="3"/>
+              </g>
+              <text x="466" y="192" fill="#e2e8f0" font-size="10" text-anchor="middle">A、B 各一小塊搬進 SM</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 4B: 辦法二：HBM 堆疊加粗通路 -->
+        <div class="bg-slate-900 rounded-2xl p-4 text-white border border-slate-800 space-y-2">
+          <div class="text-sm font-bold text-purple-300">圖解 4B：辦法二「把路加粗」——HBM 垂直堆疊＋同一封裝基板</div>
+          <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 540 220" class="w-full min-w-[440px] h-auto">
+              <text x="115" y="26" fill="#fed7aa" font-size="11" font-weight="bold" text-anchor="middle">記憶體晶片，一層一層疊 (TSV 垂直通道)</text>
+              <!-- 8-high HBM stack with vertical lines -->
+              <g transform="translate(40, 38)">
+                <rect x="0" y="0" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="19" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="38" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="57" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="76" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="95" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="114" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <rect x="0" y="133" width="150" height="16" rx="3" fill="#431407" stroke="#fb923c"/>
+                <!-- Vertical TSV lines -->
+                <g stroke="#fed7aa" stroke-width="1" opacity="0.6">
+                  <line x1="20" y1="0" x2="20" y2="152"/><line x1="40" y1="0" x2="40" y2="152"/><line x1="60" y1="0" x2="60" y2="152"/>
+                  <line x1="80" y1="0" x2="80" y2="152"/><line x1="100" y1="0" x2="100" y2="152"/><line x1="120" y1="0" x2="120" y2="152"/>
+                  <line x1="138" y1="0" x2="138" y2="152"/>
+                </g>
+              </g>
+
+              <!-- Wide Interposer Bus -->
+              <g transform="translate(190, 152)">
+                <rect x="0" y="0" width="145" height="34" fill="#1e1b4b" stroke="#38bdf8" stroke-width="1"/>
+                <line x1="0" y1="6" x2="145" y2="6" stroke="#22d3ee" stroke-width="1.5"/>
+                <line x1="0" y1="12" x2="145" y2="12" stroke="#38bdf8" stroke-width="1.5"/>
+                <line x1="0" y1="18" x2="145" y2="18" stroke="#818cf8" stroke-width="1.5"/>
+                <line x1="0" y1="24" x2="145" y2="24" stroke="#a78bfa" stroke-width="1.5"/>
+                <line x1="0" y1="30" x2="145" y2="30" stroke="#c084fc" stroke-width="1.5"/>
+              </g>
+              <text x="262" y="206" fill="#94a3b8" font-size="10" text-anchor="middle">同一塊封裝基板（H100 達 5,120 條資料線）</text>
+
+              <!-- HBM Title + GPU -->
+              <text x="425" y="48" fill="#fbbf24" font-size="20" font-weight="900" text-anchor="middle">HBM <tspan font-size="13" font-weight="bold" fill="#fde68a">高頻寬記憶體</tspan></text>
+              <rect x="338" y="132" width="174" height="56" rx="10" fill="#14261c" stroke="#84cc16" stroke-width="2"/>
+              <text x="425" y="166" fill="#bef264" font-size="18" font-weight="900" text-anchor="middle">GPU</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG: Memory Hierarchy & Two Solutions -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white space-y-4">
+        <h3 class="font-bold text-lg text-purple-300">圖解少搬資料兩大解法：片上 Shared Memory ＋ 高頻寬 HBM</h3>
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+          <svg viewBox="0 0 760 220" class="w-full min-w-[600px] h-auto">
+            <!-- HBM -->
+            <rect x="20" y="30" width="180" height="150" rx="12" fill="#3b0764" stroke="#a855f7" stroke-width="2"/>
+            <text x="110" y="58" fill="#e9d5ff" font-size="14" font-weight="bold" text-anchor="middle">1. HBM 高頻寬記憶體</text>
+            <rect x="45" y="75" width="130" height="18" rx="3" fill="#7e22ce"/>
+            <rect x="45" y="97" width="130" height="18" rx="3" fill="#9333ea"/>
+            <rect x="45" y="119" width="130" height="18" rx="3" fill="#a855f7"/>
+            <text x="110" y="158" fill="#f3e8ff" font-size="11" text-anchor="middle">3D 垂直堆疊 + 超寬匯流排</text>
+            <text x="110" y="172" fill="#d8b4fe" font-size="10" text-anchor="middle">H100: 5120線 (~3 TB/s)</text>
+
+            <!-- Bus -->
+            <path d="M 200 95 L 270 95" stroke="#c084fc" stroke-width="4"/>
+            <path d="M 200 115 L 270 115" stroke="#c084fc" stroke-width="4"/>
+            <text x="235" y="82" fill="#d8b4fe" font-size="10" font-weight="bold" text-anchor="middle">位元砍半</text>
+            <text x="235" y="135" fill="#d8b4fe" font-size="10" text-anchor="middle">同條路送2倍</text>
+
+            <!-- Shared Memory -->
+            <rect x="275" y="35" width="210" height="140" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+            <text x="380" y="62" fill="#7dd3fc" font-size="14" font-weight="bold" text-anchor="middle">2. SM 共享記憶體 (Tiling)</text>
+            <text x="380" y="85" fill="#cbd5e1" font-size="11" text-anchor="middle">Volta 每個 SM 有 96 KB</text>
+            <rect x="305" y="100" width="150" height="44" rx="6" fill="#0369a1"/>
+            <text x="380" y="120" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">切一小塊 A 與 B 搬進來</text>
+            <text x="380" y="136" fill="#bae6fd" font-size="10" text-anchor="middle">同 Block 執行緒反覆重用</text>
+            <text x="380" y="164" fill="#38bdf8" font-size="11" text-anchor="middle">重用 280~600 次才換下一塊</text>
+
+            <!-- To Tensor Core -->
+            <path d="M 485 105 L 555 105" stroke="#34d399" stroke-width="4"/>
+            <text x="520" y="95" fill="#6ee7b7" font-size="10" font-weight="bold" text-anchor="middle">高速餵料</text>
+
+            <!-- Tensor Core -->
+            <rect x="560" y="45" width="175" height="120" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="2"/>
+            <text x="647" y="85" fill="#6ee7b7" font-size="15" font-weight="bold" text-anchor="middle">Tensor Core</text>
+            <text x="647" y="110" fill="#d1fae5" font-size="11" text-anchor="middle">全速執行矩陣乘加</text>
+            <text x="647" y="132" fill="#a7f3d0" font-size="11" text-anchor="middle">不用乾等記憶體！</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="callout-red p-4 rounded-xl">
+        <div class="font-bold text-red-900 mb-1">⚠️ 為什麼 LLM 吐字還是受限於記憶體？</div>
+        <p class="text-sm text-slate-700">
+          NVIDIA 官方技術文件也指出：語言模型「一個字一個字往外吐（Decode 階段）」時，算術單元其實很閒，真正的瓶頸是 <strong>Memory-bound（被記憶體頻寬綁住）</strong>——這也是為什麼 H100 (~3 TB/s) 一路演進到 Rubin 世代採用 HBM4（最高標示達 <strong>22 TB/s</strong>）。
+        </p>
+      </div>
+    </section>
+
+    <!-- MODULE 5: Generational Comparison -->
+    <section id="module-5" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold">MODULE 05</span>
+        <h2 class="text-2xl font-black text-slate-900">回到開頭的問題：決定 AI 晶片速度的三個維度</h2>
+      </div>
+
+      <p class="text-slate-700">
+        只數核心數一定會誤判晶片實力。比較兩顆 GPU 時，必須同時看：<strong>① 每個單元一拍吞下多大一塊（單拍乘加次數）</strong>、<strong>② 每個數字用幾個位元（精度格式）</strong>、<strong>③ 記憶體一秒送得進多少（HBM 頻寬與重用率）</strong>。
+      </p>
+
+
+      <!-- Redrawn Video SVGs 5A & 5B: Three Cuts Summary & 3-Gen Comparison (1000098429 & 1000098431) -->
+      <div class="bg-slate-900 rounded-2xl p-5 text-white border border-slate-800 space-y-5">
+        <div>
+          <div class="text-sm font-bold text-lime-300 mb-2">圖解 5A：所以，Tensor Core 到底是什麼？——三刀疊加</div>
+          <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 740 190" class="w-full min-w-[580px] h-auto">
+              <text x="370" y="24" fill="#bef264" font-size="16" font-weight="bold" text-anchor="middle">把矩陣乘加直接做成電路的單元（D = A × B + C）</text>
+
+              <!-- Card 1 -->
+              <rect x="15" y="42" width="225" height="132" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="32" y="64" fill="#94a3b8" font-size="11">第一刀</text>
+              <text x="32" y="92" fill="#fbbf24" font-size="20" font-weight="900">少做白工</text>
+              <text x="32" y="114" fill="#cbd5e1" font-size="11">繞圈的控制與寫回全部拿掉</text>
+              <rect x="32" y="130" width="32" height="24" rx="4" fill="#450a0a" stroke="#ef4444"/><line x1="32" y1="154" x2="64" y2="130" stroke="#ef4444" stroke-width="2"/>
+              <rect x="68" y="130" width="32" height="24" rx="4" fill="#450a0a" stroke="#ef4444"/><line x1="68" y1="154" x2="100" y2="130" stroke="#ef4444" stroke-width="2"/>
+              <rect x="104" y="130" width="32" height="24" rx="4" fill="#4d7c0f" stroke="#a3e635"/>
+              <rect x="140" y="130" width="32" height="24" rx="4" fill="#4d7c0f" stroke="#a3e635"/>
+              <rect x="176" y="130" width="32" height="24" rx="4" fill="#450a0a" stroke="#ef4444"/><line x1="176" y1="154" x2="208" y2="130" stroke="#ef4444" stroke-width="2"/>
+
+              <!-- Card 2 -->
+              <rect x="257" y="42" width="225" height="132" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="274" y="64" fill="#94a3b8" font-size="11">第二刀</text>
+              <text x="274" y="92" fill="#fbbf24" font-size="20" font-weight="900">少算位元</text>
+              <text x="274" y="114" fill="#cbd5e1" font-size="11">32 → 16 → 8 → 4 個位元</text>
+              <circle cx="282" cy="142" r="5" fill="none" stroke="#a855f7" stroke-width="2"/>
+              <circle cx="298" cy="142" r="5" fill="#f59e0b"/><circle cx="312" cy="142" r="5" fill="none" stroke="#f59e0b"/><circle cx="326" cy="142" r="5" fill="none" stroke="#f59e0b"/>
+              <circle cx="344" cy="142" r="5" fill="#3b82f6"/><circle cx="358" cy="142" r="5" fill="#3b82f6"/><circle cx="372" cy="142" r="5" fill="#3b82f6"/><circle cx="386" cy="142" r="5" fill="none" stroke="#3b82f6"/>
+              <text x="415" y="146" fill="#94a3b8" font-size="11">→ 僅 4 位</text>
+
+              <!-- Card 3 -->
+              <rect x="499" y="42" width="225" height="132" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+              <text x="516" y="64" fill="#94a3b8" font-size="11">第三刀</text>
+              <text x="516" y="92" fill="#fbbf24" font-size="20" font-weight="900">少搬資料</text>
+              <text x="516" y="114" fill="#cbd5e1" font-size="11">一塊資料，反覆用很多次</text>
+              <rect x="516" y="130" width="52" height="24" rx="4" fill="#431407" stroke="#f97316"/>
+              <path d="M 572 142 L 606 142" stroke="#fbbf24" stroke-width="2"/>
+              <rect x="610" y="130" width="76" height="24" rx="5" fill="#3f6212" stroke="#84cc16"/>
+              <text x="648" y="146" fill="#ecfccb" font-size="11" font-weight="bold" text-anchor="middle">× 很多次</text>
+            </svg>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-sm font-bold text-indigo-300 mb-2">圖解 5B：為什麼不能只數核心？（V100 vs. A100 vs. Blackwell Ultra 實戰對照）</div>
+          <div class="bg-slate-950 rounded-xl p-4 border border-slate-800 overflow-x-auto">
+            <svg viewBox="0 0 740 245" class="w-full min-w-[580px] h-auto">
+              <!-- V100 Card -->
+              <rect x="16" y="12" width="224" height="114" rx="10" fill="#0f172a" stroke="#84cc16" stroke-width="1.5"/>
+              <text x="30" y="34" fill="#bef264" font-size="16" font-weight="900">V100</text>
+              <text x="224" y="34" fill="#94a3b8" font-size="11" text-anchor="end">2017</text>
+              <text x="30" y="62" fill="#cbd5e1" font-size="11">Tensor Core</text>
+              <text x="224" y="66" fill="#ffffff" font-size="20" font-weight="900" text-anchor="end">640 個</text>
+              <text x="30" y="92" fill="#cbd5e1" font-size="11">峰值</text>
+              <text x="224" y="94" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="end">125 TFLOPS</text>
+              <rect x="30" y="106" width="3" height="8" rx="1" fill="#84cc16"/>
+
+              <!-- A100 Card -->
+              <rect x="258" y="12" width="224" height="114" rx="10" fill="#0f172a" stroke="#84cc16" stroke-width="1.5"/>
+              <text x="272" y="34" fill="#bef264" font-size="16" font-weight="900">A100</text>
+              <text x="466" y="34" fill="#94a3b8" font-size="11" text-anchor="end">2020</text>
+              <text x="272" y="62" fill="#cbd5e1" font-size="11">Tensor Core</text>
+              <text x="466" y="66" fill="#fb923c" font-size="20" font-weight="900" text-anchor="end">432 個</text>
+              <text x="272" y="92" fill="#cbd5e1" font-size="11">峰值</text>
+              <text x="466" y="94" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="end">312 TFLOPS</text>
+              <rect x="272" y="106" width="6" height="8" rx="1" fill="#84cc16"/>
+
+              <!-- Blackwell Ultra Card -->
+              <rect x="500" y="12" width="224" height="114" rx="10" fill="#0f172a" stroke="#84cc16" stroke-width="1.5"/>
+              <text x="514" y="34" fill="#bef264" font-size="15" font-weight="900">Blackwell Ultra</text>
+              <text x="710" y="34" fill="#94a3b8" font-size="10" text-anchor="end">2025 文件</text>
+              <text x="514" y="62" fill="#cbd5e1" font-size="11">Tensor Core</text>
+              <text x="710" y="66" fill="#ffffff" font-size="20" font-weight="900" text-anchor="end">640 個</text>
+              <text x="514" y="92" fill="#cbd5e1" font-size="11">峰值</text>
+              <text x="710" y="94" fill="#fbbf24" font-size="14" font-weight="900" text-anchor="end">15,000 TFLOPS</text>
+              <rect x="514" y="106" width="196" height="8" rx="2" fill="#eab308"/>
+
+              <!-- Bottom 3 Comparison Rows -->
+              <rect x="16" y="136" width="708" height="24" rx="4" fill="#1e293b"/>
+              <text x="30" y="152" fill="#fbbf24" font-size="11" font-weight="bold">每個一拍吞下多大一塊</text>
+              <text x="224" y="152" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">64 次</text>
+              <text x="466" y="152" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">256 次</text>
+              <text x="710" y="152" fill="#94a3b8" font-size="12" text-anchor="end">—</text>
+
+              <rect x="16" y="164" width="708" height="24" rx="4" fill="#0f172a"/>
+              <text x="30" y="180" fill="#fbbf24" font-size="11" font-weight="bold">每個數字用幾個位元</text>
+              <text x="224" y="180" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">FP16</text>
+              <text x="466" y="180" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">FP16、BF16</text>
+              <text x="710" y="180" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">到 FP4</text>
+
+              <rect x="16" y="192" width="708" height="24" rx="4" fill="#1e293b"/>
+              <text x="30" y="208" fill="#fbbf24" font-size="11" font-weight="bold">記憶體一秒送多少 Byte</text>
+              <text x="224" y="208" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">0.9 兆</text>
+              <text x="466" y="208" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">1.555 兆</text>
+              <text x="710" y="208" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="end">8 兆</text>
+
+              <text x="370" y="234" fill="#94a3b8" font-size="10" text-anchor="middle">※ NVIDIA 官方文件標示的峰值；V100 (FP16) 與 Blackwell Ultra (FP4) 兩邊格式不同，相差 120 倍</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-900 text-white text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">世代架構</th>
+              <th class="px-4 py-3">年份</th>
+              <th class="px-4 py-3">Tensor Core 數量</th>
+              <th class="px-4 py-3">核心精度與技術突破</th>
+              <th class="px-4 py-3">算力 / 頻寬關鍵特徵</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 bg-white">
+            <tr>
+              <td class="px-4 py-3 font-bold text-slate-900">Volta (V100)</td>
+              <td class="px-4 py-3 font-mono">2017</td>
+              <td class="px-4 py-3 font-mono">640 個</td>
+              <td class="px-4 py-3">首代 Tensor Core，FP16 乘 + FP32 累加</td>
+              <td class="px-4 py-3">每個一拍 64 次乘加；每 Byte 重用 ~280 次</td>
+            </tr>
+            <tr class="bg-slate-50">
+              <td class="px-4 py-3 font-bold text-slate-900">Ampere (A100)</td>
+              <td class="px-4 py-3 font-mono">2020</td>
+              <td class="px-4 py-3 font-mono text-amber-700 font-bold">432 個（更少！）</td>
+              <td class="px-4 py-3">加入 BF16、TF32 等多元格式</td>
+              <td class="px-4 py-3">每個一拍 <strong>256 次乘加</strong>（4 倍！）；HBM ~1.5 TB/s，重用 ~400 次</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-bold text-slate-900">Hopper (H100)</td>
+              <td class="px-4 py-3 font-mono">2022</td>
+              <td class="px-4 py-3 font-mono">528 個</td>
+              <td class="px-4 py-3">加入 <strong>FP8</strong> + <strong>Transformer Engine</strong></td>
+              <td class="px-4 py-3">5,120 條資料線 (~3 TB/s)；每 Byte 重用 ~600 次</td>
+            </tr>
+            <tr class="bg-emerald-50/60">
+              <td class="px-4 py-3 font-bold text-emerald-900">Blackwell / Ultra</td>
+              <td class="px-4 py-3 font-mono">2024–25</td>
+              <td class="px-4 py-3 font-mono text-emerald-700 font-bold">640 個（同 V100）</td>
+              <td class="px-4 py-3">加入 <strong>FP4</strong>（16 數共用 8-bit 倍率）+ 第 2 代 TE</td>
+              <td class="px-4 py-3">官方峰值算力與 V100 相差高達 <strong>120 倍</strong>！</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-bold text-indigo-900">Rubin</td>
+              <td class="px-4 py-3 font-mono">2026 公布</td>
+              <td class="px-4 py-3 font-mono">—</td>
+              <td class="px-4 py-3">第 3 代 Transformer Engine</td>
+              <td class="px-4 py-3">單拍吞吐再翻倍；<strong>HBM4</strong> 頻寬最高標示達 <strong>22 TB/s</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- STEP 3: Timeline-Based Transcript Section -->
+    <section id="timeline-transcript" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-bold">TIMELINE TRANSCRIPT</span>
+          <h2 class="text-2xl font-black text-slate-900 mt-2">全片時間軸深度逐字稿</h2>
+          <p class="text-sm text-slate-600">依影片 9 大章節時間軸整理，點擊時間戳可直接跳轉 YouTube 原片對應秒數</p>
+        </div>
+        <div class="w-full sm:w-64">
+          <input id="tl-search" type="text" oninput="filterTimeline()" placeholder="搜尋逐字稿關鍵字（如 FP16, HBM...）"
+                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="setCat('all')" id="cat-all" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white">全部章節 (9)</button>
+        <button onclick="setCat('arch')" id="cat-arch" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">架構與電路</button>
+        <button onclick="setCat('prec')" id="cat-prec" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">位元與精度</button>
+        <button onclick="setCat('mem')" id="cat-mem" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">記憶體牆</button>
+        <button onclick="setCat('comp')" id="cat-comp" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">總結與對比</button>
+      </div>
+
+      <!-- Vertical Timeline -->
+      <div class="relative pl-10 space-y-6" id="timeline-container">
+        <div class="timeline-line"></div>
+
+        <!-- Chapter 1 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="comp">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-blue-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">01. 只數核心，會漏掉什麼</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=0s" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 font-mono text-xs font-bold hover:bg-blue-200">[00:00:00] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700 mb-3">
+            假設一個語言模型有 700 億（70B）個參數，每吐出一個字，每個參數大約要被拿來乘一次、加一次，也就是 700 億次乘加；一段 500 字的回答就需要 $3.5 \times 10^{13}$（35 兆次）乘加。直覺上我們會數 GPU 有幾個 CUDA Core，但在同一台 Mac GPU 上算同一個 $4096 \times 4096$ 矩陣乘法，核心一個都沒多，只把數字從 FP32 換成 FP16，時間就從 <strong>19.7 毫秒降到 5 毫秒</strong>，快了將近 4 倍。
+          </p>
+          <div class="callout-amber p-3 rounded-lg text-xs text-slate-700">
+            <strong>關鍵提問：</strong>硬體一模一樣，少掉的 14.7 毫秒原本花在哪一步？只數核心數量到底漏掉了什麼？
+          </div>
+        </article>
+
+        <!-- Chapter 2 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="arch">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-blue-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">02. AI 的工作，只有一個動作</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=51s" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 font-mono text-xs font-bold hover:bg-blue-200">[00:00:51] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700">
+            AI 拆到最底層幾乎只剩一個動作：$A \times B + C$（一排數字對上一列數字一對一相乘再累加，排在一起就是矩陣乘法）。如果交給通用的 <strong>CUDA Core</strong>（加減乘除比大小什麼都會），它必須聽指令做事：取一條指令 → 從暫存器讀出兩個數字與目前小計 → 乘加 → 再把新小計寫回暫存器。算一小塊 $4 \times 4$ 矩陣需要 64 次乘與 64 次加，同一圈要走 64 趟——小計還沒走出暫存器，下一趟又要被讀出來，真正計算的電路只佔這一圈的一小段。
+          </p>
+        </article>
+
+        <!-- Chapter 3 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="arch">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-emerald-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">03. 把電路接成矩陣的形狀</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=115s" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold hover:bg-emerald-200">[00:01:55] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700 mb-3">
+            既然工作永遠是同一種，NVIDIA 在 2017 年 <strong>Volta</strong> 世代放進了專用單元 <strong>Tensor Core</strong>（Tensor 即張量，一塊排好的數字）。電路內部放入 64 個乘法器直接連向加法樹，一小塊 $A$（16 個數字）與 $B$（16 個數字）同時送入，64 對數字同時相乘，每 4 個乘積直接流進加法樹並加上原本的 $C$，中間結果沿著線往前走，不必寫回暫存器再重讀。
+          </p>
+          <div class="callout-blue p-3 rounded-lg text-xs text-slate-700">
+            <strong>Volta SM 帳本：</strong>由 32 條執行緒組成的 Warp 合力把矩陣搬到 Tensor Core 前。每個 SM 有 64 個 CUDA Core（一拍 64 次乘加），旁邊只有 8 個 Tensor Core，但每個一拍 64 次，合計 <strong>512 次乘加</strong>——個數只有 $1/8$，算力卻是 8 倍（第一刀：少做白工）。
+          </div>
+        </article>
+
+        <!-- Chapter 4 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="prec">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-emerald-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">04. 一個數字，要用幾個位元</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=210s" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold hover:bg-emerald-200">[00:03:30] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700">
+            第二刀動在數字本身。常見的 <strong>FP32</strong> 由 1 位正負號、8 位指數（決定小數點移幾位）、23 位尾數（有效數字）組成；存進 $\pi$ 時指數為 1、尾數為 $1.5708$，讀回 $3.1415927$（準到小數點後第 6 位）。連同開頭隱含的 <code>1</code>，FP32 乘法器要處理 $24 \times 24 = 576$ 個方格。換成 16 位元的 <strong>FP16</strong>，有效位數剩 11 位（$11 \times 11 = 121$ 格），面積只剩約 $1/5$，同樣面積可塞進將近 5 個乘法器，代價是 $\pi$ 存回來變成 $3.1406$（準到小數點後第 2 位）。
+          </p>
+        </article>
+
+        <!-- Chapter 5 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="prec">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-amber-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">05. 乘法可以省，加總不能省</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=291s" target="_blank" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-mono text-xs font-bold hover:bg-amber-200">[00:04:51] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700 mb-3">
+            讓 FP16 從 0 開始每次加 1，一路正常加到 <strong>2,048</strong>，再加 1 還是 2,048，再加 14 也還是 2,048——因為 11 位尾數到這裡用完了，2,049 存不下來（FP32 的牆則遠在 1,600 多萬）。拿 4,096 對數字實測累加，全程用 16 位元平均誤差 <code>0.46</code>，只把加總換成 32 位元誤差縮小 <strong>8,000 多倍</strong>！因此第一代 Tensor Core 採用<strong>混合精度</strong>：16 位元相乘、32 位元累加。
+          </p>
+          <div class="callout-green p-3 rounded-lg text-xs text-slate-700">
+            <strong>回到 Mac 實驗：</strong>兩個 $4096 \times 4096$ 矩陣（約 687 億次乘加），FP32 佔 64 MB/矩陣、耗時 19.7 ms、誤差約百萬分之一；FP16 佔 32 MB/矩陣、耗時 5 ms、誤差約萬分之四（例：<code>-2.2530</code> vs. <code>-2.2656</code>），且 99.7% 格子與高精度累加後捨入完全相同。
+          </div>
+        </article>
+
+        <!-- Chapter 6 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="arch">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-amber-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">06. 它沒有把乘法變快</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=416s" target="_blank" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-mono text-xs font-bold hover:bg-amber-200">[00:06:56] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700">
+            Tensor Core 並沒有把單次乘法變快，而是把乘法以外的事（取指令、暫存器讀寫）全部拿掉，再把每個數字砍到剩一半位元。所以只數核心數一定會漏掉它：第一代 V100 有 5,120 個 CUDA Core 與 640 個 Tensor Core，照官方標示的峰值，後面這 640 個 Tensor Core 的算力是前面全部 CUDA Core 的 <strong>8 倍</strong>。
+          </p>
+        </article>
+
+        <!-- Chapter 7 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="prec">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-emerald-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">07. 位元越砍越少（BF16 → FP8 → FP4）</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=446s" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-mono text-xs font-bold hover:bg-emerald-200">[00:07:26] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700">
+            FP16 指數只有 5 位，最大只存到 65,500 多，存入 $70,000$ 會變無限大；於是出現 <strong>BF16</strong>（8 位指數照 FP32，尾數 7 位），存入 $70,000$ 變成 $70,144$ 但不會溢位。2020 年 Ampere 與 2022 年 Hopper 進一步引入 <strong>FP8</strong>（E4M3 較細，$\pi$ 存成 $3.25$，乘法器僅 $4 \times 4 = 16$ 格；E5M2 範圍較大）。2024–2025 <strong>Blackwell</strong> 再砍一半到 <strong>FP4</strong>（乘法器僅 4 格，最大表示 6，$\pi$ 變成 3），解法是每 16 個數字共用一個 8-bit 倍率。並由 Hopper 起導入的 <strong>Transformer Engine</strong>（軟硬體協同，至 Rubin 已是第 3 代）動態決定每層使用 8 位或 16 位並進行縮放。
+          </p>
+        </article>
+
+        <!-- Chapter 8 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="mem">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-purple-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">08. 算得太快之後（記憶體牆與第三刀）</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=580s" target="_blank" class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 font-mono text-xs font-bold hover:bg-purple-200">[00:09:40] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700 mb-3">
+            A100 每秒最多做 156 兆次乘加，每次吃 4 Bytes，若現拿現用需要 624 TB/s，但記憶體每秒只送得出 1.5 兆多 Bytes——差了 <strong>400 倍</strong>！因此每個 Byte 必須重用 400 次（V100 約 280 次、H100 約 600 次）。
+          </p>
+          <div class="callout-blue p-3 rounded-lg text-xs text-slate-700">
+            <strong>兩大解法：</strong>① <strong>切小塊放進 SM Shared Memory</strong>（V100 每個 SM 有 96 KB，同 Block 執行緒共用，反覆重用後才換下一塊——第三刀：少搬資料，位元砍半也幫了一半）；② <strong>HBM 高頻寬記憶體</strong>（垂直堆疊晶片 + TSV 貫穿通道，H100 達 5,120 條資料線 / ~3 TB/s，Rubin 採 HBM4 最高標示達 22 TB/s）。LLM 逐字生成階段根本上仍是被記憶體綁住。
+          </div>
+        </article>
+
+        <!-- Chapter 9 -->
+        <article class="tl-item relative bg-slate-50 border border-slate-200 rounded-xl p-5" data-cat="comp">
+          <div class="absolute -left-8 top-5 w-5 h-5 rounded-full bg-indigo-600 border-4 border-white shadow"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 class="font-bold text-lg text-slate-900">09. 回到開頭的問題</h3>
+            <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4&t=718s" target="_blank" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-mono text-xs font-bold hover:bg-indigo-200">[00:11:58] ↗</a>
+          </div>
+          <p class="text-sm text-slate-700">
+            Tensor Core 的快是三刀疊在一起：<strong>少做白工、少算位元、少搬資料</strong>。對比 2017 年 V100 與 Blackwell Ultra，官方寫的 Tensor Core 數量都是 <strong>640 個</strong>，峰值算力卻差了 <strong>120 倍</strong>；中間的 A100 甚至只有 432 個，但每個一拍做 256 次乘加（第一代的 4 倍）。一顆 AI 晶片的速度是由「每個一拍吞多大一塊、每個數字用幾個位元、記憶體一秒送得進多少」三樣一起決定的。
+          </p>
+        </article>
+
+      </div>
+    </section>
+
+
+    <!-- References Section -->
+    <section id="references" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 space-y-4">
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1 rounded-full bg-slate-800 text-white text-xs font-bold">REFERENCES</span>
+        <h2 class="text-xl font-black text-slate-900">參考資料與延伸閱讀</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+        <a href="https://www.youtube.com/watch?v=2K7XFyCzEe4" target="_blank" rel="noopener noreferrer"
+           class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 hover:border-red-400 hover:bg-red-50/40 transition">
+          <span class="px-2 py-0.5 rounded bg-red-600 text-white font-mono font-bold text-xs mt-0.5">YouTube</span>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900">世界之所以 | Human Highlight (EP76)</div>
+            <div class="text-xs text-slate-600 break-all mt-0.5">Tensor Core 到底是什麼？為什麼 NVIDIA 需要重新設計 GPU？</div>
+          </div>
+        </a>
+        <a href="https://developer.nvidia.com/blog/programming-tensor-cores-cuda-9/" target="_blank" rel="noopener noreferrer"
+           class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+          <span class="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono font-bold text-xs mt-0.5">NVIDIA</span>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900">Volta 的 Tensor Core 如何做矩陣乘加</div>
+            <div class="text-xs text-slate-500 break-all mt-0.5">developer.nvidia.com/blog/programming-tensor-cores-cuda-9/</div>
+          </div>
+        </a>
+        <a href="https://docs.nvidia.com/deeplearning/performance/mixed-precision-training/index.html" target="_blank" rel="noopener noreferrer"
+           class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+          <span class="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono font-bold text-xs mt-0.5">NVIDIA</span>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900">用不同精度做乘法和加總（混合精度訓練）</div>
+            <div class="text-xs text-slate-500 break-all mt-0.5">docs.nvidia.com/deeplearning/performance/mixed-precision-training/</div>
+          </div>
+        </a>
+        <a href="https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/" target="_blank" rel="noopener noreferrer"
+           class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+          <span class="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono font-bold text-xs mt-0.5">NVIDIA</span>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900">Ampere 架構與 Tensor Core 支援的數字格式</div>
+            <div class="text-xs text-slate-500 break-all mt-0.5">developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/</div>
+          </div>
+        </a>
+        <a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" target="_blank" rel="noopener noreferrer"
+           class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition">
+          <span class="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono font-bold text-xs mt-0.5">NVIDIA</span>
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900">Hopper、FP8 與 Transformer Engine</div>
+            <div class="text-xs text-slate-500 break-all mt-0.5">developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/</div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 py-6">
+      整理自 YouTube 頻道「世界之所以 | Human Highlight」EP76 • 互動式學習網頁
+    </footer>
+  </main>
+
+  <script>
+    // 1. Architecture SVG Switcher
+    function setArchMode(mode) {
+      const cudaGroup = document.getElementById('arch-cuda-group');
+      const tensorGroup = document.getElementById('arch-tensor-group');
+      const btnCuda = document.getElementById('btn-cuda');
+      const btnTensor = document.getElementById('btn-tensor');
+      const desc = document.getElementById('arch-desc');
+
+      if (mode === 'cuda') {
+        cudaGroup.style.display = 'inline';
+        tensorGroup.style.display = 'none';
+        btnCuda.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white shadow transition';
+        btnTensor.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600 transition';
+        desc.innerHTML = '目前顯示：<strong>CUDA Core 通用模式</strong> — 因為加減乘除什麼都要會，算一次 $4 \\times 4$ 矩陣必須繞 64 趟迴圈，小計還沒走出暫存器又要被讀回來。';
+      } else {
+        cudaGroup.style.display = 'none';
+        tensorGroup.style.display = 'inline';
+        btnTensor.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition';
+        btnCuda.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600 transition';
+        desc.innerHTML = '目前顯示：<strong>Tensor Core 矩陣模式</strong> — 64 個乘法器直接接上加法樹，一拍吞下整個 $4 \\times 4$ 矩陣乘加，中間結果順著線往前流，完全不寫回暫存器！';
+      }
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(desc, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg']
+        });
+      }
+    }
+
+    // 2. Floating Point Format Explorer
+    const fmts = {
+      fp32: {
+        title: 'FP32（單精度浮點數）',
+        gen: '傳統 GPU 基準',
+        bits: 32, s: 1, e: 8, m: 23,
+        pi: '3.1415927',
+        v70k: '70,000（精確）',
+        gridSide: 24,
+        gridCount: 576,
+        boxPx: 144,
+        pct: '100% (基準面積)',
+        note: '1 位正負號 + 8 位指數 + 23 位尾數。連同隱含位元 1 共 24 位，乘法器需 24×24 = 576 格，精度高但體積大、耗頻寬。'
+      },
+      fp16: {
+        title: 'FP16（半精度浮點數）',
+        gen: 'Volta V100 主力',
+        bits: 16, s: 1, e: 5, m: 10,
+        pi: '3.1406',
+        v70k: '∞（超出 65,504 上限！）',
+        gridSide: 11,
+        gridCount: 121,
+        boxPx: 66,
+        pct: '約 21%（僅 1/5 面積）',
+        note: '尾數砍至 10 位（含隱含共 11 位），乘法器縮為 11×11 = 121 格。但指數只有 5 位，訓練時數值容易溢位或變零。'
+      },
+      bf16: {
+        title: 'BF16（Brain Float 16）',
+        gen: 'Ampere A100 普及',
+        bits: 16, s: 1, e: 8, m: 7,
+        pi: '3.1406',
+        v70k: '70,144（不溢位！）',
+        gridSide: 8,
+        gridCount: 64,
+        boxPx: 48,
+        pct: '約 11%（面積更小）',
+        note: '保留與 FP32 相同的 8 位指數，寧可尾數粗一點（7 位），也絕不讓數值掉出表示範圍，非常適合深度學習。'
+      },
+      fp8_e4m3: {
+        title: 'FP8 E4M3（偏重精細度）',
+        gen: 'Hopper H100 引入',
+        bits: 8, s: 1, e: 4, m: 3,
+        pi: '3.25',
+        v70k: '∞（最大 448，需縮放）',
+        gridSide: 4,
+        gridCount: 16,
+        boxPx: 24,
+        pct: '約 2.8%（16 格）',
+        note: '4 位指數 + 3 位尾數（含隱含共 4 位），乘法器僅 4×4 = 16 格！適合前向推論或權重等需要較細顆粒度的場合。'
+      },
+      fp8_e5m2: {
+        title: 'FP8 E5M2（偏重大範圍）',
+        gen: 'Hopper H100 引入',
+        bits: 8, s: 1, e: 5, m: 2,
+        pi: '3.0',
+        v70k: '∞（需配合 TE 縮放）',
+        gridSide: 3,
+        gridCount: 9,
+        boxPx: 18,
+        pct: '約 1.6%（9 格）',
+        note: '5 位指數（與 FP16 同範圍）+ 2 位尾數（含隱含共 3 位），乘法器僅 3×3 = 9 格，適合動態範圍較大的梯度計算。'
+      },
+      fp4: {
+        title: 'FP4（4 位元極致壓縮）',
+        gen: 'Blackwell / Rubin',
+        bits: 4, s: 1, e: 2, m: 1,
+        pi: '3',
+        v70k: '需每 16 數共用 8-bit 倍率',
+        gridSide: 2,
+        gridCount: 4,
+        boxPx: 12,
+        pct: '約 0.7%（僅 4 格！）',
+        note: '不看正負號只分得出 8 種大小、最大是 6。NVIDIA 讓每 16 個數字共用一個 8-bit 倍率，讓粗數字也能對準正確範圍。'
+      }
+    };
+
+    function selectFmt(key) {
+      const d = fmts[key];
+      Object.keys(fmts).forEach(k => {
+        const b = document.getElementById('fmt-btn-' + k);
+        b.className = k === key
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-200 hover:bg-slate-600';
+      });
+      document.getElementById('fmt-title').textContent = d.title;
+      document.getElementById('fmt-gen').textContent = d.gen;
+      document.getElementById('fmt-bits').textContent = d.bits;
+      document.getElementById('fmt-pi').textContent = d.pi;
+      document.getElementById('fmt-70k').textContent = d.v70k;
+      document.getElementById('fmt-note').textContent = d.note;
+
+      const sW = (d.s / d.bits) * 100;
+      const eW = (d.e / d.bits) * 100;
+      const mW = (d.m / d.bits) * 100;
+      document.getElementById('fmt-bar').innerHTML =
+        `<div style="width:${sW}%" class="bg-rose-500 text-white" title="Sign ${d.s}b">${d.s}</div>` +
+        `<div style="width:${eW}%" class="bg-amber-500 text-slate-950" title="Exponent ${d.e}b">${d.e}b 指數</div>` +
+        `<div style="width:${mW}%" class="bg-sky-500 text-slate-950" title="Mantissa ${d.m}b">${d.m}b 尾數</div>`;
+
+      const box = document.getElementById('mult-box');
+      box.setAttribute('width', d.boxPx);
+      box.setAttribute('height', d.boxPx);
+      document.getElementById('mult-label').textContent = `${d.gridSide}×${d.gridSide} = ${d.gridCount} 格`;
+      document.getElementById('mult-sub').textContent = `面積比例：${d.pct}`;
+    }
+    selectFmt('fp32');
+
+    // 3. FP16 Accumulation Wall Simulator
+    let trueVal = 2048;
+    let fp16Val = 2048;
+    let fp32Val = 2048;
+
+    function toFP16Sim(val) {
+      // At [2048, 4096), FP16 (10-bit mantissa -> 11-bit significand) has ULP = 2.0 (round-to-nearest-even)
+      if (val >= 2048 && val < 4096) {
+        const rem = val % 2;
+        if (rem < 1) return Math.floor(val / 2) * 2;
+        if (rem > 1) return Math.ceil(val / 2) * 2;
+        // exact .5 ULP (odd integer): round to even multiple of 2
+        const lower = Math.floor(val / 2) * 2;
+        return (lower / 2) % 2 === 0 ? lower : lower + 2;
+      }
+      return val;
+    }
+
+    function stepAccum(delta) {
+      trueVal += delta;
+      fp16Val = toFP16Sim(fp16Val + delta);
+      fp32Val += delta;
+      renderAccum();
+    }
+
+    function resetAccum() {
+      trueVal = 2048;
+      fp16Val = 2048;
+      fp32Val = 2048;
+      renderAccum();
+    }
+
+    function renderAccum() {
+      document.getElementById('acc-true').textContent = trueVal.toLocaleString();
+      document.getElementById('acc-fp16').textContent = fp16Val.toLocaleString();
+      document.getElementById('acc-fp32').textContent = fp32Val.toLocaleString();
+      const diff = trueVal - fp16Val;
+      document.getElementById('acc-fp16-note').textContent = diff === 0
+        ? '在 2048 處步長變成 2，+1 會被吃掉！'
+        : `已經遺失了 ${diff}！因為小數被大數吃掉了`;
+    }
+
+    // 4. Timeline Filter & Search
+    let activeCat = 'all';
+    function setCat(cat) {
+      activeCat = cat;
+      ['all', 'arch', 'prec', 'mem', 'comp'].forEach(c => {
+        const btn = document.getElementById('cat-' + c);
+        btn.className = c === cat
+          ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white'
+          : 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      filterTimeline();
+    }
+
+    function filterTimeline() {
+      const q = document.getElementById('tl-search').value.trim().toLowerCase();
+      document.querySelectorAll('.tl-item').forEach(el => {
+        const catMatch = activeCat === 'all' || el.dataset.cat === activeCat;
+        const textMatch = !q || el.textContent.toLowerCase().includes(q);
+        el.style.display = (catMatch && textMatch) ? 'block' : 'none';
+      });
+    }
+
+    // 5. KaTeX Auto-Render
+    function initKaTeX() {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\(', right: '\\)', display: false },
+            { left: '\\[', right: '\\]', display: true }
+          ],
+          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg'],
+          throwOnError: false
+        });
+      }
+    }
+    document.addEventListener('DOMContentLoaded', initKaTeX);
+    window.addEventListener('load', initKaTeX);
+  </script>
+</body>
+</html>
