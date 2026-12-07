@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 與網頁 3D 建模完整指南：從 Text-to-3D、Blender 到 Three.js 程序化建模</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a',
+            },
+            accent: {
+              500: '#f97316',
+              600: '#ea580c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 互動流程圖節點效果 */
+    .workflow-node {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    .workflow-node:hover {
+      transform: translateY(-4px);
+    }
+    .workflow-node.active {
+      ring: 2px;
+      box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.2);
+    }
+    /* 滑桿自訂樣式 */
+    input[type="range"].robot-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].robot-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f97316;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].robot-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* Toast 提示動畫 */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+
+  <!-- Three.js Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- 頂部固定導覽列 -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-2.5">
+          <a href="../index.html" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold border border-blue-200 transition shrink-0">
+            <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            返回首頁
+          </a>
+          <!-- Logo / 標題 -->
+          <a href="#" class="flex items-center gap-2.5 group">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <i class="fa-solid fa-cube text-lg"></i>
+            </div>
+            <div>
+              <span class="font-bold text-slate-900 text-base sm:text-lg tracking-tight block leading-none">AI × Web 3D 建模指南</span>
+              <span class="text-[11px] text-slate-500 font-medium">Antigravity · Text-to-3D · Blender · Three.js</span>
+            </div>
+          </a>
+        </div>
+
+        <!-- 桌面版導覽連結 -->
+        <nav class="hidden md:flex items-center gap-1 lg:gap-2 text-sm font-medium text-slate-600">
+          <a href="#section-1" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-blue-600 transition-colors">1. AI 生成途徑</a>
+          <a href="#section-2" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-blue-600 transition-colors">2. 核心架構工作流</a>
+          <a href="#section-3" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-blue-600 transition-colors">3. 匯出最佳化規範</a>
+          <a href="#section-4" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-blue-600 transition-colors">4. HTML 與 .glb</a>
+          <a href="#section-6" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-indigo-600 transition-colors">6. Gemini 流程與產出</a>
+          <a href="#section-7" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-rose-600 transition-colors">7. 機丙二題彩色解析</a>
+          <a href="#section-8" class="px-3 py-2 rounded-lg hover:bg-slate-100 hover:text-cyan-600 transition-colors">8. C# 數位雙生串接</a>
+          <a href="#section-5" class="ml-2 px-4 py-2 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600 shadow-sm transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-industry"></i> 機丙第二題 3D 實作
+          </a>
+        </nav>
+
+        <!-- 手機版選單按鈕 -->
+        <button id="mobile-menu-btn" class="md:hidden p-2.5 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none" aria-label="開啟選單">
+          <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 手機版下拉導覽 -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-slate-200 px-4 pt-2 pb-4 space-y-1">
+      <a href="#section-1" class="block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">1. AI 開發工具產生 3D 的三種途徑</a>
+      <a href="#section-2" class="block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">2. 核心架構比較與互動工作流</a>
+      <a href="#section-3" class="block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">3. Text-to-3D 工具與匯出規範</a>
+      <a href="#section-4" class="block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">4. HTML 與 .glb 檔案關係解析</a>
+      <a href="#section-5" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-orange-600 bg-orange-50">5. 實戰示範：機電整合丙級第二題 3D 氣壓機構模擬器</a>
+      <a href="#section-6" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-indigo-600 bg-indigo-50/70">6. Gemini 生成 Three.js：流程與產出物解析</a>
+      <a href="#section-7" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-rose-600 bg-rose-50/70">7. mechatronics-level-c-q2.html 彩色架構解析</a>
+      <a href="#section-8" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-cyan-700 bg-cyan-50/70">8. C# 數位雙生（Digital Twin）如何呼叫 Three.js</a>
+    </div>
+  </header>
+
+  <!-- Hero 學習目標總覽區塊 -->
+  <section class="relative bg-white border-b border-slate-200 overflow-hidden">
+    <!-- 細微幾何網格背景裝飾 -->
+    <div class="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] opacity-40 pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 relative">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold mb-5">
+          <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+          完整技術教學手冊 · 含即時互動 3D 模擬器
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight mb-5">
+          AI 與網頁 3D 建模完整指南：<br class="hidden sm:inline" />
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-orange-500">
+            從 Text-to-3D、Blender 到 Three.js 程序化建模
+          </span>
+        </h1>
+        <p class="text-base sm:text-lg text-slate-600 leading-relaxed mb-8">
+          在 AI 輔助開發工具（如 <strong>Antigravity</strong> 與 <strong>Gemini</strong>）中，雖然沒有傳統的視覺化拉點介面，但透過 AI 代理人撰寫程式碼、串接外部工具協議（MCP）或整合生成式 AI 資產，你可以打造出極具互動性的網頁 3D 應用。本指南將帶你徹底掌握從概念生成、模型最佳化到瀏覽器渲染的完整技術棧。
+        </p>
+
+        <!-- 學習目標卡片列 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-blue-600 font-bold text-sm mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-compass"></i> 釐清技術定位
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">掌握 Text-to-3D、Blender 與 Three.js 在生產管線中的分工與選型策略。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-emerald-600 font-bold text-sm mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-gauge-high"></i> 網頁效能最佳化
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">學會 .glb 格式規範、面數控制、WebP 貼圖與 Draco 壓縮實戰指令。</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="text-orange-600 font-bold text-sm mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-code-branch"></i> 動手寫出 3D 機構
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">透過純 Three.js 數學幾何與順向運動學，打造免外部檔案的機丙第二題雙臂機構。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
+
+    <!-- =========================================================
+         章節 1：Antigravity 等 AI 開發工具產生 3D 模型的三種途徑
+         ========================================================= -->
+    <section id="section-1" class="scroll-mt-24">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Chapter 01 · AI 3D Generation Pathways</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">AI 開發工具產生 3D 模型的三種途徑</h2>
+        </div>
+        <p class="text-sm text-slate-500 max-w-md">
+          在 Antigravity 等 AI 開發環境中，主要透過「AI 代理人撰寫程式碼」或「呼叫外部工具（MCP）」來產出 3D 場景與模型。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 途徑 1 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-globe"></i>
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">最推薦 · 最直覺</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">1. 網頁前端 3D 引擎直接渲染</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-4">
+              直接請 AI 撰寫網頁程式碼，利用瀏覽器 WebGL 即時算圖。適合需要互動展示、旋轉縮放或數據視覺化的 3D 場景。
+            </p>
+            <div class="space-y-2 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-100 mb-4">
+              <div><strong class="text-slate-800">代表框架：</strong>Three.js、React Three Fiber (R3F)、Babylon.js</div>
+              <div><strong class="text-slate-800">核心優勢：</strong>AI 可直接建立專案並在內建瀏覽器預覽（Preview）即時微調。</div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase block mb-1">Prompt 範例</span>
+            <p class="text-xs text-slate-700 italic bg-blue-50/50 p-2.5 rounded-lg border border-blue-100">
+              「請用 Three.js 建立帶有光影效果的現代建築 3D 場景，並加上 OrbitControls 滑鼠旋轉控制。」
+            </p>
+          </div>
+        </div>
+
+        <!-- 途徑 2 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-cubes"></i>
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold">可匯出標準檔案</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">2. 連接 Blender MCP 專業建模</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-4">
+              透過 <strong>MCP（Model Context Protocol）</strong> 讓 AI 代理人直接控制本機開啟的 Blender，自動執行建模、材質與打光指令。
+            </p>
+            <div class="space-y-2 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-100 mb-4">
+              <div><strong class="text-slate-800">輸出格式：</strong>.glb、.fbx、.obj、.blend</div>
+              <div><strong class="text-slate-800">核心優勢：</strong>生成的模型可直接在 Blender 手動精修，或匯出給 Unity / Unreal 遊戲引擎使用。</div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase block mb-1">運作流程</span>
+            <p class="text-xs text-slate-700 bg-orange-50/50 p-2.5 rounded-lg border border-orange-100">
+              Blender 啟用 <code class="font-mono text-orange-700">Blender-MCP</code> 插件 ➡️ 設定 AI MCP 連線 ➡️ 下達建模與打光指令。
+            </p>
+          </div>
+        </div>
+
+        <!-- 途徑 3 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-ruler-combined"></i>
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">適合 3D 列印 / 機構</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">3. 參數化 CAD 程式建模</h3>
+            <p class="text-sm text-slate-600 leading-relaxed mb-4">
+              針對需要精準公差、螺絲孔位或特定壁厚的工業零件，請 AI 撰寫純程式碼定義的 CAD 幾何腳本。
+            </p>
+            <div class="space-y-2 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-100 mb-4">
+              <div><strong class="text-slate-800">代表語言：</strong>OpenSCAD (.scad)、CadQuery (Python)</div>
+              <div><strong class="text-slate-800">核心優勢：</strong>尺寸絕對精準，編譯後可直接匯出 <code class="font-mono">.stl</code> 檔案送交 3D 列印機製作。</div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase block mb-1">Prompt 範例</span>
+            <p class="text-xs text-slate-700 italic bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100">
+              「寫一段 OpenSCAD 程式碼，生成長 10cm、寬 5cm、壁厚 2mm 且帶卡扣的圓角收納盒。」
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 2：核心架構比較表與互動工作流圖解
+         ========================================================= -->
+    <section id="section-2" class="scroll-mt-24">
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Chapter 02 · Architecture & Pipeline</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Text-to-3D、Blender 與 Three.js 核心關係</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">
+          在現代 3D 開發管線中，這三者並非互相取代，而是扮演著<strong>「原物料供應商 ➡️ 工廠加工廠 ➡️ 實體展示間」</strong>的接力合作關係。點擊下方流程圖節點查看各階段細節：
+        </p>
+      </div>
+
+      <!-- 互動式 SVG 工作流圖解卡片 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mb-8">
+        <div class="w-full overflow-x-auto pb-2">
+          <svg viewBox="0 0 960 230" class="w-full min-w-[680px] h-auto select-none" role="img" aria-label="Text-to-3D 到 Blender 再到 Three.js 的工作流程圖">
+            <defs>
+              <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3b82f6" />
+              </marker>
+              <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+              </marker>
+              <linearGradient id="grad-step1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#eff6ff" />
+                <stop offset="100%" stop-color="#dbeafe" />
+              </linearGradient>
+              <linearGradient id="grad-step2" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff7ed" />
+                <stop offset="100%" stop-color="#ffedd5" />
+              </linearGradient>
+              <linearGradient id="grad-step3" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ecfdf5" />
+                <stop offset="100%" stop-color="#d1fae5" />
+              </linearGradient>
+            </defs>
+
+            <!-- 背景連接虛線（跳過 Blender 直接進 Three.js 的快速路徑） -->
+            <path d="M 160 35 Q 480 -10 800 35" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,6" marker-end="url(#arrow-blue)" />
+            <rect x="365" y="4" width="230" height="24" rx="12" fill="#f1f5f9" stroke="#cbd5e1" />
+            <text x="480" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">快速路徑：直接載入輕量 .glb</text>
+
+            <!-- 階段 1：Text-to-3D -->
+            <g class="workflow-node" data-step="1" onclick="selectWorkflowStep(1)">
+              <rect id="node-rect-1" x="20" y="50" width="260" height="155" rx="16" fill="url(#grad-step1)" stroke="#2563eb" stroke-width="2.5" />
+              <rect x="38" y="66" width="84" height="24" rx="12" fill="#2563eb" />
+              <text x="80" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">STEP 1 · 生成</text>
+              <text x="38" y="114" font-size="18" font-weight="800" fill="#0f172a">Text-to-3D AI</text>
+              <text x="38" y="136" font-size="13" font-weight="700" fill="#1d4ed8">角色定位：原物料供應商</text>
+              <text x="38" y="160" font-size="12" fill="#334155">• 輸入文字或單張圖片生成初稿</text>
+              <text x="38" y="180" font-size="12" fill="#334155">• 產出原始網格 (.glb / .fbx)</text>
+            </g>
+
+            <!-- 箭頭 1 -> 2 -->
+            <line x1="286" y1="127" x2="342" y2="127" stroke="#3b82f6" stroke-width="3" marker-end="url(#arrow-blue)" />
+            <text x="314" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#2563eb">.glb</text>
+
+            <!-- 階段 2：Blender -->
+            <g class="workflow-node" data-step="2" onclick="selectWorkflowStep(2)">
+              <rect id="node-rect-2" x="350" y="50" width="260" height="155" rx="16" fill="url(#grad-step2)" stroke="#ea580c" stroke-width="2" />
+              <rect x="368" y="66" width="84" height="24" rx="12" fill="#ea580c" />
+              <text x="410" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">STEP 2 · 加工</text>
+              <text x="368" y="114" font-size="18" font-weight="800" fill="#0f172a">Blender / MCP</text>
+              <text x="368" y="136" font-size="13" font-weight="700" fill="#c2410c">角色定位：全能加工廠</text>
+              <text x="368" y="160" font-size="12" fill="#334155">• 拓撲減面、修正軸心與材質</text>
+              <text x="368" y="180" font-size="12" fill="#334155">• 綁定骨架動畫或 MCP 建模</text>
+            </g>
+
+            <!-- 箭頭 2 -> 3 -->
+            <line x1="616" y1="127" x2="672" y2="127" stroke="#f97316" stroke-width="3" marker-end="url(#arrow-orange)" />
+            <text x="644" y="116" text-anchor="middle" font-size="11" font-weight="700" fill="#ea580c">壓縮檔</text>
+
+            <!-- 階段 3：Three.js -->
+            <g class="workflow-node" data-step="3" onclick="selectWorkflowStep(3)">
+              <rect id="node-rect-3" x="680" y="50" width="260" height="155" rx="16" fill="url(#grad-step3)" stroke="#059669" stroke-width="2" />
+              <rect x="698" y="66" width="84" height="24" rx="12" fill="#059669" />
+              <text x="740" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">STEP 3 · 展示</text>
+              <text x="698" y="114" font-size="18" font-weight="800" fill="#0f172a">Three.js 網頁引擎</text>
+              <text x="698" y="136" font-size="13" font-weight="700" fill="#047857">角色定位：線上互動展示間</text>
+              <text x="698" y="160" font-size="12" fill="#334155">• 瀏覽器即時 WebGL 渲染</text>
+              <text x="698" y="180" font-size="12" fill="#334155">• 點擊拆解、數據連動與滑鼠操控</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 互動節點詳細說明面板 -->
+        <div id="workflow-detail-box" class="mt-4 p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 transition-all">
+          <div class="flex items-start gap-3">
+            <div id="wf-icon" class="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+              <h4 id="wf-title" class="font-bold text-slate-900 text-base">STEP 1：Text-to-3D AI（負責快速產出初稿）</h4>
+              <p id="wf-desc" class="text-sm text-slate-600 mt-1 leading-relaxed">
+                透過 AI 模型，只需輸入一段文字（例如：「一隻穿著太空衣的柯基犬」）或單張參考圖，幾十秒內即可生成立體網格。優勢是速度極快、無需美術功底即可產生有機曲面；缺點是原始面數往往過高、拓撲凌亂，建議進入下一階段最佳化後再放入網頁。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 維度對照表 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+            <i class="fa-solid fa-table-columns text-blue-600"></i> 三大核心工具維度對照表
+          </h3>
+          <span class="text-xs text-slate-500">左右滑動檢視完整欄位</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[640px]">
+            <thead>
+              <tr class="bg-slate-50/70 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <th class="py-3.5 px-6 w-1/6">比較維度</th>
+                <th class="py-3.5 px-6 w-1/4 text-blue-700">Text-to-3D (AI 工具)</th>
+                <th class="py-3.5 px-6 w-1/4 text-orange-700">Blender</th>
+                <th class="py-3.5 px-6 w-1/3 text-emerald-700">Three.js</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 text-sm">
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-4 px-6 font-semibold text-slate-900">核心功能</td>
+                <td class="py-4 px-6 text-slate-600">AI 自動生成 3D 資產與貼圖</td>
+                <td class="py-4 px-6 text-slate-600">專業 3D 建模、減面、材質、動畫製作</td>
+                <td class="py-4 px-6 text-slate-600">網頁端即時 3D 渲染與程式互動控制</td>
+              </tr>
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-4 px-6 font-semibold text-slate-900">工具本質</td>
+                <td class="py-4 px-6 text-slate-600">雲端 AI 生成平台 / 開源模型</td>
+                <td class="py-4 px-6 text-slate-600">桌面端開源 3D 創作軟體</td>
+                <td class="py-4 px-6 text-slate-600">前端 JavaScript WebGL 函式庫</td>
+              </tr>
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-4 px-6 font-semibold text-slate-900">主要產出物</td>
+                <td class="py-4 px-6 font-mono text-xs text-slate-700">.glb、.obj、.fbx 原始模型檔</td>
+                <td class="py-4 px-6 font-mono text-xs text-slate-700">.blend 專案檔 / 最佳化後 .glb</td>
+                <td class="py-4 px-6 font-mono text-xs text-slate-700">互動式網頁 (HTML / JS / Canvas)</td>
+              </tr>
+              <tr class="hover:bg-slate-50/60">
+                <td class="py-4 px-6 font-semibold text-slate-900">與 Antigravity 結合</td>
+                <td class="py-4 px-6 text-slate-600">下載模型檔放入網頁專案資源夾</td>
+                <td class="py-4 px-6 text-slate-600">透過 <strong>Blender MCP</strong> 讓 AI 自動化建模</td>
+                <td class="py-4 px-6 text-slate-600">直接由 AI 寫出完整網頁與幾何組裝程式</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 3：Text-to-3D 工具推薦與網頁匯出 5 大黃金規範
+         ========================================================= -->
+    <section id="section-3" class="scroll-mt-24">
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Chapter 03 · Tools & Web Optimization</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">Text-to-3D 工具選型與網頁匯出最佳化規範</h2>
+      </div>
+
+      <!-- 5 大主流 Text-to-3D 工具卡片 -->
+      <div class="mb-10">
+        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-toolbox text-blue-600"></i> 主流 Text-to-3D AI 工具推薦
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">Tripo AI</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">速度最快</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              10～30 秒極速生成，支援文字與單圖轉 3D。內建 <strong>Smart Mesh</strong> 可產出乾淨四邊形拓撲，極適合網頁與 Blender 微調。
+            </p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">Meshy AI</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-700">工作流最全</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              支援完整 PBR 材質貼圖、自動綁定骨架（Auto-Rigging）與預設動作庫。若網頁需要會走路、跳舞的角色首選此工具。
+            </p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">Hyper3D / Rodin</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700">寫實細節王</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              以高解析度幾何細節與逼真金屬/表面質感著稱，特別適合生成工業設備、硬表面（Hard-surface）機械與產品展示模型。
+            </p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">Hunyuan3D / TRELLIS</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">開源本地部署</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              騰訊混元 3D 與微軟開源 TRELLIS 是開源界頂尖模型，可整合進 ComfyUI 在本機顯卡免費批次產出資產。
+            </p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-slate-900">Sloyd</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">參數化道具</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              專攻遊戲與網頁低多邊形硬表面物件（建築、家具、機械零件），提供滑桿即時調整零件比例且拓撲極度乾淨。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 網頁匯出 5 大黃金規範 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+          <div>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-shield-halved text-emerald-600"></i> 匯出給網頁（Three.js）的 5 大黃金規範
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">AI 生成的原始模型動輒 30MB+，直接載入會導致手機瀏覽器閃退，務必遵守以下指標：</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold shrink-0">
+            目標單檔體積 &lt; 3 MB
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- 規範 1 -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">01</span>
+              <h4 class="font-bold text-slate-900 text-sm">檔案格式首選：.glb</h4>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              選擇二進位單一封裝的 <code class="font-mono bg-white px-1 py-0.5 rounded border border-slate-200 text-blue-700">.glb</code>，而非分離式的 .gltf 或 .obj。所有幾何網格、PBR 貼圖與動畫全包在單一檔案中，杜絕網頁部署時貼圖路徑遺失。
+            </p>
+          </div>
+
+          <!-- 規範 2 -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">02</span>
+              <h4 class="font-bold text-slate-900 text-sm">多邊形面數控制</h4>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              單一展示模型的三角面（Triangles）建議控制在 <strong>10,000 ～ 50,000 面</strong>之間（整個網頁場景總面數建議不超過 15 萬面），確保手機與筆電維持 60 FPS 流暢度。
+            </p>
+          </div>
+
+          <!-- 規範 3 -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">03</span>
+              <h4 class="font-bold text-slate-900 text-sm">貼圖解析度與格式</h4>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              將 4K 貼圖降至 <strong>1024×1024</strong>（次要物件用 512×512），可減少 75% 顯卡記憶體佔用；格式轉為 <strong>WebP</strong> 或 <strong>KTX2</strong> 以大幅縮減下載體積。
+            </p>
+          </div>
+
+          <!-- 規範 4 -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2.5 mb-2">
+              <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">04</span>
+              <h4 class="font-bold text-slate-900 text-sm">座標軸原點與單位基準</h4>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              確認模型原點（Pivot）位於<strong>底部中心（Y = 0）</strong>，避免載入後懸浮或沉入地面；單位採用標準<strong>公尺（Meters）</strong>，模型尺寸維持在 1～3 單位內。
+            </p>
+          </div>
+
+          <!-- 規範 5：佔兩欄寬度放置 CLI 壓縮指令 -->
+          <div class="p-4 rounded-xl bg-slate-900 text-slate-100 md:col-span-2 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs flex items-center justify-center">05</span>
+                  <h4 class="font-bold text-white text-sm">Draco / Meshopt 幾何壓縮指令（glTF-Transform）</h4>
+                </div>
+                <button onclick="copyText('npx @gltf-transform/cli optimize input.glb output.glb --compress draco --texture-compress webp', '已複製 glTF-Transform 壓縮指令！')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 transition-colors flex items-center gap-1.5">
+                  <i class="fa-regular fa-copy"></i> 複製指令
+                </button>
+              </div>
+              <p class="text-xs text-slate-400 mb-2.5">
+                靜態複雜模型用 <strong>Draco</strong>（壓縮率 70%~90%），含骨骼動畫模型用 <strong>Meshopt</strong>。無需開啟 Blender，直接在終端機執行：
+              </p>
+            </div>
+            <pre class="bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-400 overflow-x-auto">npx @gltf-transform/cli optimize input.glb output.glb --compress draco --texture-compress webp</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 4：HTML 與 .glb 檔案的關係解析（三種部署模式）
+         ========================================================= -->
+    <section id="section-4" class="scroll-mt-24">
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Chapter 04 · Deployment & Architecture</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">HTML 檔案裡面包含 .glb 嗎？三種部署模式解析</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">
+          <code class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded">.glb</code> 是二進位 3D 模型檔，而 <code class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded">.html</code> 是純文字網頁檔。兩者的關係就像「網頁」與「圖片」，共有三種整合方式：
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 模式 A：外部引用 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center gap-2 text-blue-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-folder-open"></i> 模式 A · 業界標準作法
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">分開存放（外部引用）</h3>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-xs text-slate-700 mb-4">
+            <div>📁 project/</div>
+            <div class="pl-4">├── 📄 index.html <span class="text-slate-400">(網頁程式)</span></div>
+            <div class="pl-4">└── 📦 model.glb  <span class="text-slate-400">(獨立模型)</span></div>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed mb-3">
+            透過 <code class="font-mono text-blue-700">GLTFLoader</code> 讀取同目錄下的模型路徑。瀏覽器可快取模型、檔案大小不受限。
+          </p>
+          <div class="text-xs bg-amber-50 text-amber-800 p-2.5 rounded-lg border border-amber-200/70">
+            <strong>注意：</strong>受瀏覽器 CORS 安全限制，無法直接雙擊 HTML 開啟，需透過 VS Code Live Server 或靜態網站伺服器執行。
+          </div>
+        </div>
+
+        <!-- 模式 B：Base64 內嵌 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center gap-2 text-purple-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-file-zipper"></i> 模式 B · 單一檔案攜帶
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Base64 轉碼內嵌 HTML</h3>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-xs text-slate-700 mb-4">
+            <div>📄 single-file.html</div>
+            <div class="pl-4 text-purple-700 truncate">const glb = "data:model/gltf-binary;base64,..."</div>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed mb-3">
+            將二進位 <code class="font-mono">.glb</code> 轉成 Base64 純文字字串寫入 JS 變數。傳送給客戶或學生時，對方<strong>滑鼠雙擊即可離線預覽</strong>。
+          </p>
+          <div class="text-xs bg-slate-100 text-slate-700 p-2.5 rounded-lg">
+            <strong>限制：</strong>文字編碼會使檔案體積膨脹約 <strong>33%</strong>，建議僅用於壓縮後 <strong>2MB 以內</strong> 的輕量模型。
+          </div>
+        </div>
+
+        <!-- 模式 C：純程序化建模 -->
+        <div class="bg-white rounded-2xl border-2 border-orange-400/80 p-6 shadow-sm relative">
+          <span class="absolute -top-3 right-5 px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[11px] font-bold shadow-sm">
+            下方實作採用此模式
+          </span>
+          <div class="flex items-center gap-2 text-orange-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-code"></i> 模式 C · Procedural Modeling
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">純程式碼程序化建模（無 .glb）</h3>
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-xs text-slate-700 mb-4">
+            <div>📄 mechatronics-level-c-q2.html <span class="text-emerald-600">(僅 ~22 KB)</span></div>
+            <div class="pl-4 text-orange-700">new THREE.TubeGeometry(curve, ...)</div>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed mb-3">
+            檔案內<strong>完全沒有 .glb</strong>，而是像「樂高組裝說明書」一樣，用數學公式組合基本幾何體與氣壓軟管，打開瞬間由顯卡即時算圖。
+          </p>
+          <div class="text-xs bg-emerald-50 text-emerald-800 p-2.5 rounded-lg border border-emerald-200/70">
+            <strong>最大優勢：</strong>檔案極小、雙擊即開，且每個氣壓缸滑台都是獨立程式變數，最適合製作<strong>機電整合檢定數位雙生機構</strong>！
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 5：實戰示範：機電整合丙級第二題 3D 氣壓機構模擬器
+         ========================================================= -->
+    <section id="section-5" class="scroll-mt-24">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between mb-6 gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-orange-600">Chapter 05 · Mechatronics Level C Question 2 Live Lab</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">5. 實戰示範：機電整合丙級第二題 3D 氣壓機構模擬器</h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-1.5 leading-relaxed">
+            本模擬器完全採用純 Three.js 程序化建模（無任何外部模型檔），精準還原<strong>機電整合丙級第二題</strong>之鋁擠型溝槽底板、左側垂直氣缸＋平行夾爪站、右側垂直滑台＋水平真空吸盤站、中央檢測組裝滑槽站、電磁閥組、操作按鈕盒與備料杯。
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button onclick="downloadStandaloneHTML()" class="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2">
+            <i class="fa-solid fa-download"></i> 下載獨立 HTML
+          </button>
+          <button onclick="copyFullSourceCode()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2">
+            <i class="fa-regular fa-copy"></i> 複製完整原始碼
+          </button>
+        </div>
+      </div>
+
+      <!-- 互動 3D 模擬器主容器 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden mb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <!-- 左側/上方：Three.js 3D 畫布區域 (佔 8 欄) -->
+          <div class="lg:col-span-8 relative bg-slate-900 min-h-[440px] sm:min-h-[560px]" id="robot-canvas-wrapper">
+            <div id="robot-canvas-container" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+
+            <!-- 左上角狀態標籤 -->
+            <div class="absolute top-4 left-4 flex flex-wrap items-center gap-2 pointer-events-none">
+              <span class="px-3 py-1 rounded-full bg-slate-900/85 backdrop-blur-md border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 機丙第二題 · 數位雙生模擬
+              </span>
+              <span id="sim-status-badge" class="px-3 py-1 rounded-full bg-amber-500/90 text-slate-950 text-xs font-bold shadow-sm">
+                真空吸盤：吸附黃色工件中
+              </span>
+            </div>
+
+            <!-- 左下角操作提示 -->
+            <div class="absolute bottom-4 left-4 right-4 sm:right-auto bg-slate-900/85 backdrop-blur-md border border-white/10 px-3.5 py-2 rounded-xl text-xs text-slate-300 pointer-events-none flex items-center gap-3">
+              <span><i class="fa-solid fa-computer-mouse text-orange-400 mr-1"></i>左鍵/單指：旋轉</span>
+              <span><i class="fa-solid fa-magnifying-glass text-blue-400 mr-1"></i>滾輪/雙指：縮放</span>
+              <span class="hidden sm:inline"><i class="fa-solid fa-arrows-up-down-left-right text-emerald-400 mr-1"></i>右鍵：平移</span>
+            </div>
+          </div>
+
+          <!-- 右側/下方：機電整合氣壓與真空控制面板 (佔 4 欄) -->
+          <div class="lg:col-span-4 bg-white p-5 sm:p-6 border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                <div>
+                  <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-orange-500"></i> 氣壓缸與真空吸盤控制盤
+                  </h3>
+                  <p class="text-xs text-slate-500 mt-0.5">手動微調各軸行程，或啟動自動組立循環</p>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                <!-- 左臂升降 -->
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span class="text-slate-700">左臂升降 (Left Z-Lift)</span>
+                    <span class="font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded" id="val-left-z">48%</span>
+                  </div>
+                  <input type="range" id="slider-left-z" class="w-full robot-slider" min="0" max="100" value="48" />
+                </div>
+
+                <!-- 左臂夾爪開合 -->
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span class="text-slate-700">左臂夾爪開合 (Left Gripper)</span>
+                    <span class="font-mono text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded" id="val-left-grip">65%</span>
+                  </div>
+                  <input type="range" id="slider-left-grip" class="w-full robot-slider" min="0" max="100" value="65" />
+                </div>
+
+                <!-- 右臂升降 -->
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span class="text-slate-700">右臂升降 (Right Z-Lift)</span>
+                    <span class="font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded" id="val-right-z">68%</span>
+                  </div>
+                  <input type="range" id="slider-right-z" class="w-full robot-slider" min="0" max="100" value="68" />
+                </div>
+
+                <!-- 右臂水平伸出 -->
+                <div>
+                  <div class="flex justify-between text-xs font-semibold mb-1.5">
+                    <span class="text-slate-700">右臂水平伸出 (Right X-Extend)</span>
+                    <span class="font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded" id="val-right-x">78%</span>
+                  </div>
+                  <input type="range" id="slider-right-x" class="w-full robot-slider" min="0" max="100" value="78" />
+                </div>
+
+                <!-- 真空吸盤開關 -->
+                <div class="pt-1">
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div>
+                      <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-magnet text-amber-500"></i> 真空吸盤 (Vacuum Suction)
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5" id="vac-subtext">目前狀態：ON（已吸附黃色方塊）</div>
+                    </div>
+                    <button id="btn-vacuum" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors">
+                      吸附中 (ON)
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 循環階段指示 -->
+                <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-200/70 text-xs">
+                  <div class="font-bold text-orange-900 mb-0.5 flex items-center gap-1.5">
+                    <i class="fa-solid fa-list-check"></i> 動作步驟監控：
+                  </div>
+                  <div id="cycle-step-text" class="text-slate-700 font-medium">待機定位：右臂真空吸盤正懸停於中央組裝柱上方</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 操作按鈕列 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-slate-100">
+              <button id="btn-reset" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-rotate-left"></i> 復位歸零
+              </button>
+              <button id="btn-demo" class="py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-play"></i> 機丙第二題自動循環演示
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 機構幾何拆解與完整原始碼檢視器 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 左側：機丙第二題 3D 場景結構拆解 (5 欄) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-sitemap text-blue-600"></i> 機丙第二題 3D 機構組件拆解
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            本場景完全依據機電整合丙級檢定實體機台比例，透過 6 大幾何子系統精準組裝而成：
+          </p>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <strong class="text-slate-900 block mb-0.5">1. 鋁擠型溝槽底板 (Aluminum T-Slot Baseboard)</strong>
+              <span class="text-slate-600">銀灰鋁合金底板搭配 12 條深色橫向 T 型溝槽與金屬包邊，支撐全機站點。</span>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-100">
+              <strong class="text-rose-900 block mb-0.5">2. 左側垂直氣缸＋平行夾爪站 (Left Gripper Station)</strong>
+              <span class="text-slate-700">垂直鋁柱、黑色導桿、上下極限感測器、暗紅色安裝板、氣壓擺動/伸縮缸與雙指平行夾爪，後方配置藍色 5/2 電磁閥組與藍色氣壓軟管。</span>
+            </div>
+            <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-100">
+              <strong class="text-orange-900 block mb-0.5">3. 右側垂直滑台＋真空吸盤站 (Right Vacuum Gantry)</strong>
+              <span class="text-slate-700">深灰立柱與亮銀導軌、暗紅色水平無桿/筆型氣缸伸出臂、真空吸盤頭與白色弧形真空負壓管。</span>
+            </div>
+            <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-100">
+              <strong class="text-blue-900 block mb-0.5">4. 中央檢測組裝站、操作盒與備料區</strong>
+              <span class="text-slate-700">中央組裝芯軸與斜向出料滑槽、後方檢測環座、左前斜頂操作按鈕盒（含黃底紅蘑菇頭急停鈕與選擇開關），以及右前 1 紅 2 黑備料杯。</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：可一鍵複製的完整獨立原始碼檢視器 (7 欄) -->
+        <div class="lg:col-span-7 bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-3 h-3 rounded-full bg-rose-500 shrink-0"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-400 shrink-0"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+              <span class="ml-1.5 text-xs font-mono text-slate-300 truncate">mechatronics-level-c-q2.html（彩色語法高亮檢視器）</span>
+              <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-bold text-indigo-300">
+                <i class="fa-solid fa-highlighter"></i> 彩色高亮
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="downloadStandaloneHTML()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors flex items-center gap-1">
+                <i class="fa-solid fa-download"></i> 下載
+              </button>
+              <button onclick="copyFullSourceCode()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors flex items-center gap-1.5">
+                <i class="fa-regular fa-copy"></i> 複製全部程式碼
+              </button>
+            </div>
+          </div>
+          <!-- 彩色模組圖例列 -->
+          <div class="px-4 py-2 bg-slate-900/95 border-b border-slate-800/80 flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            <span class="text-slate-400">語法配色：</span>
+            <span class="text-rose-400">&lt;HTML 標籤&gt;</span>
+            <span class="text-amber-300">屬性="字串"</span>
+            <span class="text-sky-400">JS 關鍵字</span>
+            <span class="text-emerald-400">Three.js 類別/數值</span>
+            <span class="text-slate-500 italic">// 註解</span>
+          </div>
+          <div class="p-4 overflow-x-auto max-h-[450px] overflow-y-auto bg-[#0d1117]">
+            <pre id="source-code-display" class="text-xs font-mono text-slate-200 leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 6：Gemini 生成 Three.js：完整開發流程與產出物解析
+         ========================================================= -->
+    <section id="section-6" class="scroll-mt-24">
+      <!-- 章節標題與導言 -->
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Chapter 06 · Gemini Three.js Workflow & Output</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">6. Gemini 生成 Three.js：完整開發流程與產出物解析</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed max-w-4xl">
+          透過 <strong>Gemini（搭配 Canvas 即時預覽視窗、Google AI Studio Build 或一般對話框）</strong>，即使沒有安裝任何 3D 建模軟體或前端打包工具，也能直接從零產出可互動的 Three.js 3D 網頁。本節將完整拆解 4 步驟開發流程，並釐清 Gemini 實際生成的產出物本質。
+        </p>
+      </div>
+
+      <!-- 1. Gemini 生成 Three.js 完整 4 步驟工作流程 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+          <h3 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-wand-sparkles text-indigo-600"></i> Gemini 生成 Three.js 完整 4 步驟工作流程
+          </h3>
+          <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">點擊下方步驟卡片檢視實戰細節</span>
+        </div>
+
+        <!-- 互動式 4 步驟卡片網格 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <!-- Step 1 -->
+          <div onclick="selectGeminiStep(1)" id="gemini-step-card-1" class="cursor-pointer p-5 rounded-xl border-2 border-indigo-600 bg-indigo-50/40 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-bold">STEP 01</span>
+              <i class="fa-solid fa-window-maximize text-indigo-600"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">環境選擇與架構鎖定</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              開啟 <strong>Gemini Canvas</strong> 或 AI Studio Build，鎖定「單一 HTML + CDN ES Module <code class="font-mono text-indigo-700">importmap</code>」免建置架構。
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div onclick="selectGeminiStep(2)" id="gemini-step-card-2" class="cursor-pointer p-5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold" id="gemini-step-badge-2">STEP 02</span>
+              <i class="fa-solid fa-terminal text-slate-500" id="gemini-step-icon-2"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">結構化提示詞設計</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              明確拆解零件階層、指定 PBR 金屬/粗糙度材質、環境光影陰影，並要求加入 <code class="font-mono">OrbitControls</code> 與控制滑桿。
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div onclick="selectGeminiStep(3)" id="gemini-step-card-3" class="cursor-pointer p-5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold" id="gemini-step-badge-3">STEP 03</span>
+              <i class="fa-solid fa-arrows-rotate text-slate-500" id="gemini-step-icon-3"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">即時渲染與迭代微調</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              在右側預覽視窗檢視比例與光影，透過自然語言指令（如「底座加寬兩倍、夾爪改為自動開合」）進行多輪精修。
+            </p>
+          </div>
+
+          <!-- Step 4 -->
+          <div onclick="selectGeminiStep(4)" id="gemini-step-card-4" class="cursor-pointer p-5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold" id="gemini-step-badge-4">STEP 04</span>
+              <i class="fa-solid fa-file-export text-slate-500" id="gemini-step-icon-4"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">匯出與跨平台應用</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              直接下載為獨立 <code class="font-mono">.html</code> 教學網頁，或請 Gemini 加上 <code class="font-mono">GLTFExporter</code> 按鈕匯出 <code class="font-mono">.glb</code> 給 Blender / Unity。
+            </p>
+          </div>
+        </div>
+
+        <!-- 步驟動態詳解提示條 -->
+        <div id="gemini-step-detail" class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 mb-8 flex items-start gap-3">
+          <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-lightbulb"></i>
+          </div>
+          <div>
+            <h5 id="gemini-step-detail-title" class="font-bold text-slate-900 text-sm">STEP 01 實戰重點：為什麼要鎖定「單一 HTML + importmap」？</h5>
+            <p id="gemini-step-detail-desc" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+              預設情況下 AI 可能會產出需要 <code class="font-mono text-xs bg-white px-1 py-0.5 rounded border border-slate-200">npm install</code> 與 Vite 打包的多檔案專案，導致新手無法直接開啟。只要在提示詞開頭鎖定「單一 HTML 檔案，透過 CDN importmap 載入 Three.js」，就能在 Gemini Canvas 即時預覽，下載後雙擊即可在任何瀏覽器運行。
+            </p>
+          </div>
+        </div>
+
+        <!-- 2 組可一鍵複製的高品質 Gemini Prompt 範本 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-copy text-indigo-600"></i> 可一鍵複製的高品質 Gemini Prompt 範本
+          </h4>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Prompt 範本 1：純程式幾何建模 -->
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="text-xs font-bold text-indigo-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-cubes"></i> 範本 A：純程式幾何建模（無需外部模型檔）
+                  </span>
+                  <button onclick="copyPromptTemplate('A')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors flex items-center gap-1 shrink-0">
+                    <i class="fa-regular fa-copy"></i> 複製範本
+                  </button>
+                </div>
+                <pre id="prompt-template-a" class="text-xs font-mono text-slate-200 whitespace-pre-wrap leading-relaxed bg-slate-950/80 p-3 rounded-lg border border-slate-800">請用 Three.js 建立一個包含在「單一 HTML 檔案」中的機電整合丙級第二題 3D 氣壓機構模擬器（使用 CDN ES Module importmap 載入，不依賴外部打包工具）。
+1. 結構設計：建立鋁擠型溝槽底板、左側垂直氣缸＋平行夾爪站、右側垂直滑台＋水平真空吸盤站、中央組裝滑槽座、左前操作按鈕盒與右前備料杯，並用 TubeGeometry 繪製氣壓軟管。
+2. 材質與光影：賦予工業銀灰、暗紅陽極處理與霧面黑 PBR 金屬材質，加入網格地板、環境光與 DirectionalLight 投射陰影。
+3. 互動控制：加入 OrbitControls 滑鼠旋轉縮放，並在右上角建立氣壓缸行程滑桿、真空吸盤開關與自動循環演示按鈕。</pre>
+              </div>
+            </div>
+
+            <!-- Prompt 範本 2：外部 .glb 載入器 -->
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-import"></i> 範本 B：外部 .glb 模型展示與載入器
+                  </span>
+                  <button onclick="copyPromptTemplate('B')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors flex items-center gap-1 shrink-0">
+                    <i class="fa-regular fa-copy"></i> 複製範本
+                  </button>
+                </div>
+                <pre id="prompt-template-b" class="text-xs font-mono text-slate-200 whitespace-pre-wrap leading-relaxed bg-slate-950/80 p-3 rounded-lg border border-slate-800">請寫一段包含在「單一 HTML 檔案」中的 Three.js 產品展示網頁（使用 CDN importmap）。
+1. 模型載入：使用 GLTFLoader 與 DRACOLoader 載入同資料夾下的 './model.glb'，並透過 Box3 自動計算包圍盒將模型置中於地面 (Y=0) 且縮放至合適視角。
+2. 舞台打光：設定柔和的三點打光、圓形展示底座與接觸陰影。
+3. 互動功能：加入阻尼 OrbitControls、自動旋轉切換開關，以及點擊視角重置按鈕。</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Gemini 生成的東西究竟是什麼？（雙軌產出物深度解析） -->
+      <div class="mb-6">
+        <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2 flex items-center gap-2">
+          <i class="fa-solid fa-magnifying-glass-chart text-indigo-600"></i> Gemini 生成的東西究竟是什麼？（雙軌產出物深度解析）
+        </h3>
+        <p class="text-sm text-slate-600 mb-6">
+          許多初學者會誤以為 Gemini 會像 Midjourney 吐出圖片那樣直接「吐出一個 <code class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded">.glb</code> 3D 檔案」。事實上，Gemini 生成的是<strong>「純文字程式碼」</strong>，依據開發情境可分為以下兩種核心產出形式：
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          <!-- 形式 A：程序化建模純文字程式碼 -->
+          <div class="bg-white rounded-2xl border-2 border-indigo-200 p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">產出形式 A · 純程式生成</span>
+                <span class="font-mono text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">體積僅 10 ~ 30 KB</span>
+              </div>
+              <h4 class="text-lg font-bold text-slate-900 mb-2">程序化建模（Procedural Modeling）純文字程式碼</h4>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                它的本質是一份<strong>「3D 數學幾何組裝說明書」（HTML + CSS + Three.js JS）</strong>，裡面<strong>完全沒有任何 <code class="font-mono text-xs">.glb</code> 實體檔案</strong>。當你在瀏覽器打開網頁的那一瞬間，顯示卡（WebGL）才會依照程式碼裡的數學公式即時把幾何體「算」出來。
+              </p>
+
+              <!-- 內部結構拆解框 -->
+              <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2.5 text-xs mb-4">
+                <div class="font-bold text-slate-800">程式碼裡面實際寫了什麼？</div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-indigo-600 font-bold shrink-0">幾何公式：</span>
+                  <span><code class="font-mono">BoxGeometry</code>（方塊）、<code class="font-mono">CylinderGeometry</code>（圓柱）、<code class="font-mono">SphereGeometry</code>（球體）</span>
+                </div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-indigo-600 font-bold shrink-0">材質參數：</span>
+                  <span><code class="font-mono">MeshStandardMaterial</code>（顏色、金屬度 metalness、粗糙度 roughness）</span>
+                </div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-indigo-600 font-bold shrink-0">階層組裝：</span>
+                  <span>透過 <code class="font-mono">THREE.Group</code> 設定座標偏移，像樂高積木一樣把零件拼成連動機構</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950">
+              <strong>最適合應用：</strong>工業機械手臂、建築幾何結構、數學/物理教學模擬器、3D 數據圖表與粒子視覺特效。
+            </div>
+          </div>
+
+          <!-- 形式 B：3D 場景載入器與互動外殼 -->
+          <div class="bg-white rounded-2xl border-2 border-emerald-200 p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">產出形式 B · 搭配外部模型</span>
+                <span class="font-mono text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">HTML 外殼 + 外部 .glb</span>
+              </div>
+              <h4 class="text-lg font-bold text-slate-900 mb-2">3D 場景載入器與互動外殼（Viewer & Controller Shell）</h4>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                當你需要展示複雜曲面（例如人物角色、寫實動物或跑車）時，模型本體是由 Tripo AI 或 Blender 產出的 <code class="font-mono text-xs">.glb</code> 檔案；此時 Gemini 生成的則是<strong>「虛擬攝影棚舞台、燈光系統與 UI 互動控制邏輯」</strong>。
+              </p>
+
+              <!-- 內部結構拆解框 -->
+              <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80 space-y-2.5 text-xs mb-4">
+                <div class="font-bold text-slate-800">程式碼裡面實際寫了什麼？</div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-emerald-700 font-bold shrink-0">資產載入：</span>
+                  <span><code class="font-mono">GLTFLoader</code> 與 <code class="font-mono">DRACOLoader</code> 負責讀取並解壓縮外部 <code class="font-mono">.glb</code> 網格與貼圖</span>
+                </div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-emerald-700 font-bold shrink-0">自動校準：</span>
+                  <span>利用 <code class="font-mono">THREE.Box3</code> 自動量測模型長寬高，將模型置中對齊地面並調整鏡頭距離</span>
+                </div>
+                <div class="flex items-start gap-2 text-slate-600">
+                  <span class="font-mono text-emerald-700 font-bold shrink-0">互動邏輯：</span>
+                  <span>射線點擊偵測（Raycaster）、零件爆炸拆解動畫、鏡頭視角切換與即時數據儀表板</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-950">
+              <strong>最適合應用：</strong>電商 3D 產品展示間、數位孿生（Digital Twin）工廠監控介面、遊戲角色檢視器。
+            </div>
+          </div>
+        </div>
+
+        <!-- 進階橋接技巧橫幅：GLTFExporter -->
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-sm border border-indigo-800/60">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div class="space-y-2 max-w-3xl">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-bold">
+                <i class="fa-solid fa-bridge"></i> 進階橋接技巧：把程式碼變成真正的 3D 檔案
+              </div>
+              <h4 class="text-lg font-bold text-white">如何請 Gemini 把「形式 A 純程式碼」匯出成實體 <code class="font-mono text-amber-400">.glb</code> 模型檔？</h4>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                如果你很滿意 Gemini 用程式碼拼出來的機電整合機構模型，想把它匯入 Blender 繼續渲染，或放進 Unity 遊戲引擎，只要對 Gemini 追加一句指令：<strong>「請引入 Three.js 的 <code class="font-mono text-amber-300">GLTFExporter</code>，並在右上角新增一顆『匯出 .glb 模型』按鈕，點擊後將整個 <code class="font-mono text-amber-300">stationRoot</code> 群組打包下載為二進位 <code class="font-mono text-amber-300">.glb</code> 檔案」</strong>，瀏覽器就能直接把程式碼產生的 3D 機台存成標準 3D 檔案！
+              </p>
+            </div>
+            <button onclick="copyText('請引入 Three.js 的 GLTFExporter (three/addons/exporters/GLTFExporter.js)，並在畫面右上角新增一顆「匯出 .glb 模型」按鈕，點擊後將整個 stationRoot 3D 機構群組以 { binary: true } 選項匯出並自動觸發下載成 mechatronics-q2.glb 檔案。', '已複製 GLTFExporter 擴充指令！')" class="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors shrink-0 flex items-center justify-center gap-2 shadow-md">
+              <i class="fa-solid fa-download"></i> 複製 GLTFExporter 擴充指令
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 7：mechatronics-level-c-q2.html 彩色架構解析：5 大模組與順向運動學
+         ========================================================= -->
+    <section id="section-7" class="scroll-mt-24">
+      <!-- 章節標題與導言 -->
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Chapter 07 · Color-Coded Architecture Breakdown</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">7. mechatronics-level-c-q2.html 彩色架構解析：5 大模組與雙臂機構樹</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed max-w-4xl">
+          為了讓初學者與機電整合檢定師生能快速讀懂單一 HTML 數位雙生程式，我們將第五章的 <code class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded">mechatronics-level-c-q2.html</code> 拆解為 <strong>5 個顏色功能模組</strong>，並透過互動式雙臂機構樹狀圖與關鍵程式碼標註，剖析線性滑台與真空吸附的程式邏輯。
+        </p>
+      </div>
+
+      <!-- 1. 5 大顏色模組架構地圖 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+          <h3 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-palette text-rose-600"></i> 整體架構顏色地圖（5 大模組分工）
+          </h3>
+          <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">點擊任一色塊查看該模組在機丙第二題中的職責</span>
+        </div>
+
+        <!-- 5 色模組卡片網格 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+          <!-- 🟦 藍色模組 -->
+          <div onclick="selectColorModule('blue')" id="mod-card-blue" class="cursor-pointer rounded-xl border-2 border-blue-500 bg-blue-50/40 p-4 transition-all hover:-translate-y-1 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[11px] font-bold">🟦 藍色區塊</span>
+              <span class="font-mono text-[11px] text-blue-700 font-semibold">HTML / CSS</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">控制盒 UI 與氣壓狀態面板</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              打造全螢幕深色視窗、懸浮毛玻璃滑桿面板、真空吸盤切換鈕與步驟狀態列。
+            </p>
+          </div>
+
+          <!-- 🟪 紫色模組 -->
+          <div onclick="selectColorModule('purple')" id="mod-card-purple" class="cursor-pointer rounded-xl border border-purple-200 bg-white hover:border-purple-400 p-4 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-[11px] font-bold">🟪 紫色區塊</span>
+              <span class="font-mono text-[11px] text-purple-700 font-semibold">Import Map</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">Three.js 與 OrbitControls 引入</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              透過 CDN 載入 Three.js 核心庫與滑鼠視角控制器，單一 HTML 雙擊即開。
+            </p>
+          </div>
+
+          <!-- 🟩 綠色模組 -->
+          <div onclick="selectColorModule('green')" id="mod-card-green" class="cursor-pointer rounded-xl border border-emerald-200 bg-white hover:border-emerald-400 p-4 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">🟩 綠色區塊</span>
+              <span class="font-mono text-[11px] text-emerald-700 font-semibold">Scene &amp; Base</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">鋁擠型溝槽底板、照明與陰影</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              建置 12 條 T 型溝槽底板、PBR 陽極暗紅/銀灰材質、三點工業照明與陰影貼圖。
+            </p>
+          </div>
+
+          <!-- 🟧 橘色模組 -->
+          <div onclick="selectColorModule('orange')" id="mod-card-orange" class="cursor-pointer rounded-xl border border-orange-200 bg-white hover:border-orange-400 p-4 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[11px] font-bold">🟧 橘色區塊</span>
+              <span class="font-mono text-[11px] text-orange-700 font-semibold">Kinematics</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">雙臂機構階層樹、氣壓管線與操作盒</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              組裝左右滑台群組、用 <code class="font-mono">TubeGeometry</code> 彎曲氣壓軟管，以及斜頂按鈕操作盒。
+            </p>
+          </div>
+
+          <!-- 🟥 紅色模組 -->
+          <div onclick="selectColorModule('red')" id="mod-card-red" class="cursor-pointer rounded-xl border border-rose-200 bg-white hover:border-rose-400 p-4 transition-all hover:-translate-y-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">🟥 紅色區塊</span>
+              <span class="font-mono text-[11px] text-rose-700 font-semibold">PLC Loop</span>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">順向運動學滑台連動、吸盤吸附與循環</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              映射氣缸行程百分比至 3D 座標，用 <code class="font-mono">attach()</code> 切換工件父節點並驅動自動循環狀態機。
+            </p>
+          </div>
+        </div>
+
+        <!-- 互動色塊細節檢視面板 -->
+        <div id="color-module-detail" class="p-5 rounded-xl bg-blue-50/60 border border-blue-200 transition-all">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-2">
+            <div class="flex items-center gap-2.5">
+              <span id="cmd-badge" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">🟦 藍色區塊 · HTML / CSS</span>
+              <h4 id="cmd-title" class="font-bold text-slate-900 text-base">控制盒 UI 與氣壓/真空狀態面板</h4>
+            </div>
+            <span id="cmd-tag" class="font-mono text-xs text-blue-700 bg-white px-2.5 py-1 rounded border border-blue-200 w-fit">#control-panel &amp; #sim-status-badge</span>
+          </div>
+          <p id="cmd-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            模擬真實機電整合檢定的人機監控介面：除了將 3D 畫布設為全螢幕（100vw × 100vh）外，右上角面板整合了左臂升降、左臂夾爪、右臂升降、右臂伸出 4 組氣壓缸行程滑桿，以及真空吸盤電磁閥（ON/OFF）狀態按鈕，讓學員能直覺測試單步動作與全自動循環。
+          </p>
+        </div>
+      </div>
+
+      <!-- 2. 機丙第二題雙臂機構樹狀架構圖 (Interactive Kinematic Tree SVG) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+          <div>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-diagram-project text-orange-500"></i> 🟧 橘色核心解密：機丙第二題雙臂機構階層樹狀圖
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              點擊樹狀圖中的任一機構節點，檢視它的 <strong>Three.js 座標軸方向</strong>、<strong>幾何組成</strong>與 <strong>PLC 氣壓缸對應</strong>：
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold shrink-0">
+            Dual-Arm Kinematic Tree
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <!-- 左側互動式 SVG 雙臂樹狀圖 (7 欄) -->
+          <div class="lg:col-span-7 overflow-x-auto bg-slate-50/80 rounded-xl border border-slate-200/80 p-4">
+            <svg viewBox="0 0 660 460" class="w-full min-w-[540px] h-auto select-none" role="img" aria-label="機電整合丙級第二題雙臂機構階層樹狀圖">
+              <defs>
+                <marker id="fk-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+                </marker>
+              </defs>
+
+              <!-- 根節點到三大分支連線 -->
+              <path d="M 55 44 L 55 76 L 85 76" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#fk-arrow)" />
+              <path d="M 55 44 L 55 136 L 85 136" fill="none" stroke="#e11d48" stroke-width="2" marker-end="url(#fk-arrow)" />
+              <path d="M 55 44 L 55 276 L 85 276" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#fk-arrow)" />
+
+              <!-- 左臂分支子連線 -->
+              <path d="M 115 160 L 115 190 L 145 190" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#fk-arrow)" />
+              <path d="M 175 212 L 175 238 L 205 238" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#fk-arrow)" />
+
+              <!-- 右臂分支子連線 -->
+              <path d="M 115 300 L 115 328 L 145 328" fill="none" stroke="#ea580c" stroke-width="1.8" marker-end="url(#fk-arrow)" />
+              <path d="M 175 350 L 175 376 L 205 376" fill="none" stroke="#ea580c" stroke-width="1.8" marker-end="url(#fk-arrow)" />
+              <path d="M 235 398 L 235 426 L 265 426" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#fk-arrow)" />
+
+              <!-- Root: stationRoot -->
+              <g class="cursor-pointer" onclick="selectFkNode('root')">
+                <rect id="fk-rect-root" x="20" y="10" width="360" height="34" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="2.5" />
+                <text x="34" y="31" font-family="monospace" font-size="13" font-weight="700" fill="#ffffff">stationRoot</text>
+                <text x="135" y="31" font-size="12" fill="#cbd5e1">機丙第二題檢定機台總成 (Y = 0)</text>
+              </g>
+
+              <!-- Branch 1: baseboardAndPanel -->
+              <g class="cursor-pointer" onclick="selectFkNode('base')">
+                <rect id="fk-rect-base" x="90" y="58" width="540" height="36" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.8" />
+                <rect x="100" y="65" width="132" height="22" rx="5" fill="#475569" />
+                <text x="166" y="80" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">baseboardAndPanel</text>
+                <text x="242" y="80" font-size="11.5" font-weight="600" fill="#1e293b">鋁擠型底板、操作盒、電磁閥組、中央滑槽與備料杯</text>
+              </g>
+
+              <!-- Branch 2: leftStationGroup -->
+              <g class="cursor-pointer" onclick="selectFkNode('leftStation')">
+                <rect id="fk-rect-leftStation" x="90" y="116" width="510" height="42" rx="9" fill="#fff1f2" stroke="#e11d48" stroke-width="2" />
+                <rect x="100" y="125" width="128" height="24" rx="6" fill="#e11d48" />
+                <text x="164" y="141" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="#ffffff">leftStationGroup</text>
+                <text x="238" y="135" font-size="12" font-weight="700" fill="#881337">左側垂直氣缸＋平行夾爪站</text>
+                <text x="238" y="150" font-family="monospace" font-size="10.5" fill="#be123c">固定立柱、黑導桿、極限開關與藍色氣管</text>
+              </g>
+
+              <!-- Left Child 1: leftLiftGroup -->
+              <g class="cursor-pointer" onclick="selectFkNode('leftLift')">
+                <rect id="fk-rect-leftLift" x="150" y="172" width="450" height="38" rx="8" fill="#ffffff" stroke="#fb7185" stroke-width="1.8" />
+                <rect x="160" y="180" width="106" height="22" rx="5" fill="#f43f5e" />
+                <text x="213" y="195" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">leftLiftGroup</text>
+                <text x="276" y="195" font-size="11.5" font-weight="700" fill="#0f172a">左臂垂直滑台 (position.y 上下升降)</text>
+              </g>
+
+              <!-- Left Child 2: leftGripperGroup -> Fingers -->
+              <g class="cursor-pointer" onclick="selectFkNode('leftGrip')">
+                <rect id="fk-rect-leftGrip" x="210" y="220" width="390" height="36" rx="8" fill="#ffffff" stroke="#fb7185" stroke-width="1.8" />
+                <rect x="220" y="227" width="126" height="22" rx="5" fill="#9f1239" />
+                <text x="283" y="242" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">leftGripperGroup</text>
+                <text x="355" y="242" font-size="11.5" font-weight="700" fill="#0f172a">leftFingerA / B (Z軸對稱夾持)</text>
+              </g>
+
+              <!-- Branch 3: rightStationGroup -->
+              <g class="cursor-pointer" onclick="selectFkNode('rightStation')">
+                <rect id="fk-rect-rightStation" x="90" y="266" width="510" height="34" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2" />
+                <rect x="100" y="272" width="134" height="22" rx="5" fill="#ea580c" />
+                <text x="167" y="287" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">rightStationGroup</text>
+                <text x="244" y="287" font-size="12" font-weight="700" fill="#7c2d12">右側垂直滑台＋水平真空吸盤站</text>
+              </g>
+
+              <!-- Right Child 1: rightLiftGroup -->
+              <g class="cursor-pointer" onclick="selectFkNode('rightLift')">
+                <rect id="fk-rect-rightLift" x="150" y="310" width="450" height="36" rx="8" fill="#ffffff" stroke="#fb923c" stroke-width="1.8" />
+                <rect x="160" y="317" width="112" height="22" rx="5" fill="#f97316" />
+                <text x="216" y="332" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">rightLiftGroup</text>
+                <text x="282" y="332" font-size="11.5" font-weight="700" fill="#0f172a">右臂垂直 Z 軸滑座 (position.y 升降)</text>
+              </g>
+
+              <!-- Right Child 2: rightExtendGroup -->
+              <g class="cursor-pointer" onclick="selectFkNode('rightExtend')">
+                <rect id="fk-rect-rightExtend" x="210" y="358" width="390" height="36" rx="8" fill="#ffffff" stroke="#fb923c" stroke-width="1.8" />
+                <rect x="220" y="365" width="128" height="22" rx="5" fill="#c2410c" />
+                <text x="284" y="380" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">rightExtendGroup</text>
+                <text x="358" y="380" font-size="11.5" font-weight="700" fill="#0f172a">水平氣缸伸出臂 + 白色真空軟管</text>
+              </g>
+
+              <!-- Right Child 3: suctionHead -> workpieceBlock -->
+              <g class="cursor-pointer" onclick="selectFkNode('suction')">
+                <rect id="fk-rect-suction" x="270" y="408" width="330" height="36" rx="8" fill="#fefce8" stroke="#eab308" stroke-width="2" />
+                <rect x="280" y="415" width="96" height="22" rx="5" fill="#ca8a04" />
+                <text x="328" y="430" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#ffffff">suctionHead</text>
+                <text x="386" y="430" font-size="11.5" font-weight="700" fill="#713f12">workpieceBlock (真空吸附工件)</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 右側節點動態解析卡片 (5 欄) -->
+          <div class="lg:col-span-5 bg-slate-50 rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span id="fk-detail-badge" class="px-3 py-1 rounded-full bg-orange-500 text-white text-xs font-bold">節點解析 · rightExtendGroup</span>
+              <span id="fk-detail-axis" class="font-mono text-xs font-bold text-orange-700 bg-orange-100 px-2.5 py-1 rounded">position.x</span>
+            </div>
+            <h4 id="fk-detail-title" class="text-lg font-bold text-slate-900">右臂水平伸出滑台與真空軟管</h4>
+            <p id="fk-detail-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              掛載於 <code class="font-mono bg-white px-1 py-0.5 rounded border border-slate-200">rightLiftGroup</code> 之下，沿著負 X 軸向機台中央組裝站伸出（<code class="font-mono">position.x</code>）。當右臂升降滑台移動時，水平伸出臂與頂部的白色弧形真空軟管（<code class="font-mono">TubeGeometry</code>）會自動跟著上下連動。
+            </p>
+            <div class="p-3.5 rounded-lg bg-white border border-slate-200 text-xs space-y-1.5">
+              <div class="font-bold text-slate-800">Three.js 行程映射公式：</div>
+              <div id="fk-detail-math" class="font-mono text-slate-700 leading-relaxed">
+                // 0% 縮回(-0.6) ~ 100% 伸出(-2.35)<br/>
+                rightExtendGroup.position.x = -0.6 - (rx / 100) * 1.75;
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 關鍵程式碼彩色標註解析區塊 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <!-- 程式碼解析 A：橘色區塊氣壓軟管與動態吸附 -->
+        <div class="bg-white rounded-2xl border-l-4 border-l-orange-500 border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-md bg-orange-50 text-orange-700 text-xs font-bold">🟧 橘色區塊關鍵技巧</span>
+              <span class="font-mono text-xs text-slate-400">TubeGeometry &amp; attach()</span>
+            </div>
+            <h4 class="text-base font-bold text-slate-900 mb-2">技巧一：3D 弧形氣壓軟管與真空吸盤動態吸附</h4>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+              使用 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">CatmullRomCurve3</code> 搭配 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">TubeGeometry</code> 即可畫出懸垂的藍/白氣壓管；而當真空吸盤開啟時，呼叫 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">suctionHead.attach(workpiece)</code> 能無縫切換工件父節點，保持世界座標不跳動！
+            </p>
+          </div>
+          <pre class="bg-slate-900 text-slate-100 rounded-xl p-4 text-xs font-mono overflow-x-auto leading-relaxed"><span class="text-slate-400">// 🟧 1. 建立白色弧形真空負壓軟管</span>
+<span class="text-sky-400">const</span> vacCurve = <span class="text-sky-400">new</span> THREE.CatmullRomCurve3([
+  <span class="text-sky-400">new</span> THREE.Vector3(<span class="text-amber-300">-0.35</span>, <span class="text-amber-300">0.22</span>, <span class="text-amber-300">0</span>),
+  <span class="text-sky-400">new</span> THREE.Vector3(<span class="text-amber-300">0.05</span>, <span class="text-amber-300">0.78</span>, <span class="text-amber-300">-0.15</span>),
+  <span class="text-sky-400">new</span> THREE.Vector3(<span class="text-amber-300">0.65</span>, <span class="text-amber-300">0.35</span>, <span class="text-amber-300">-0.25</span>)
+]);
+<span class="text-sky-400">const</span> vacTube = <span class="text-sky-400">new</span> THREE.Mesh(<span class="text-sky-400">new</span> THREE.TubeGeometry(vacCurve, <span class="text-amber-300">24</span>, <span class="text-amber-300">0.032</span>, <span class="text-amber-300">12</span>, <span class="text-rose-400">false</span>), matWhiteTube);
+
+<span class="text-slate-400">// 🟥 2. 真空吸盤吸附 / 釋放工件 (保留世界座標切換父節點)</span>
+<span class="text-sky-400">if</span> (vacuumOn) suctionHead.<span class="text-emerald-400 font-bold">attach</span>(yellowBlock);
+<span class="text-sky-400">else</span> stationRoot.<span class="text-emerald-400 font-bold">attach</span>(yellowBlock);</pre>
+        </div>
+
+        <!-- 程式碼解析 B：紅色區塊 PLC 順序控制狀態機 -->
+        <div class="bg-white rounded-2xl border-l-4 border-l-rose-600 border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 text-xs font-bold">🟥 紅色區塊 PLC 順序控制</span>
+              <span class="font-mono text-xs text-slate-400">Sequential Cycle State Machine</span>
+            </div>
+            <h4 class="text-base font-bold text-slate-900 mb-2">技巧二：氣缸行程百分比映射與自動循環時序</h4>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+              在機電整合控制中，每個氣壓缸都有「縮回（0%）」與「伸出（100%）」兩個極限位置。自動循環演示透過分段時間插值（<code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">lerp</code>），依序執行<strong>「右臂伸出下降 ➡️ 真空釋放/吸附 ➡️ 左臂夾爪夾持定位 ➡️ 復位」</strong>的標準步進順序。
+            </p>
+          </div>
+          <pre class="bg-slate-900 text-slate-100 rounded-xl p-4 text-xs font-mono overflow-x-auto leading-relaxed"><span class="text-slate-400">// 🟥 1. 氣壓缸行程百分比 (0~100%) 轉 3D 公尺座標</span>
+leftLiftGroup.position.y  = <span class="text-amber-300">0.75</span> + (lz / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.85</span>;
+rightLiftGroup.position.y = <span class="text-amber-300">0.85</span> + (rz / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.95</span>;
+rightExtendGroup.position.x = <span class="text-amber-300">-0.55</span> - (rx / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.72</span>;
+
+<span class="text-slate-400">// 🟥 2. 左臂平行夾爪雙指對稱開合 (Z 軸偏移)</span>
+<span class="text-sky-400">const</span> fingerGap = <span class="text-amber-300">0.16</span> + (lg / <span class="text-amber-300">100</span>) * <span class="text-amber-300">0.24</span>;
+leftFingerFront.position.z =  fingerGap;
+leftFingerBack.position.z  = <span class="text-emerald-400 font-bold">-fingerGap</span>;</pre>
+        </div>
+      </div>
+
+      <!-- 4. 機電整合丙級檢定教學延伸擴充方向 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
+        <div class="mb-5">
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-rocket text-blue-600"></i> 機電整合丙級檢定教學延伸擴充方向
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            這套 3D 數位雙生架構可直接應用於高職與大專機電整合實習課程，進一步擴充以下教學功能：
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- 延伸 1 -->
+          <div class="p-5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="w-9 h-9 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-swatchbook"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">1. 工件材質與顏色自動分揀模擬</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              結合中央檢測座的光電/近接感測器，自動判斷右前備料區的<strong>紅色（非金屬）</strong>與<strong>黑色（金屬）</strong>工件，決定送入組裝座或推入斜向出料滑槽。
+            </p>
+          </div>
+
+          <!-- 延伸 2 -->
+          <div class="p-5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-lightbulb"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">2. 極限開關與電磁閥 LED 同步亮燈</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              當滑台到達 0% 或 100% 極限位置時，讓立柱上的磁簧開關與後方藍色 5/2 電磁閥線圈指示燈同步發出高亮綠光，幫助學生對照 PLC I/O 點位表。
+            </p>
+          </div>
+
+          <!-- 延伸 3 -->
+          <div class="p-5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-microchip"></i>
+            </div>
+            <h4 class="font-bold text-slate-900 text-sm mb-1.5">3. 串接三菱 / 西門子 PLC 實體訊號</h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              透過 Node-RED 讀取實體 PLC 的 Y 輸出點位並以 WebSocket 傳送至瀏覽器，讓學生在沒有氣壓源的電腦教室也能驗證自己撰寫的階梯圖程式。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         章節 8：C# 數位雙生（Digital Twin）如何呼叫與串接 Three.js
+         ========================================================= -->
+    <section id="section-8" class="scroll-mt-24">
+      <div class="mb-8">
+        <span class="text-xs font-bold uppercase tracking-wider text-cyan-600">Chapter 08 · C# Digital Twin × Three.js Integration</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">8. C# 數位雙生（Digital Twin）如何呼叫與串接 Three.js</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed max-w-4xl">
+          在工業自動化與工廠監控專案中，<strong>C#（WinForms / WPF / ASP.NET Core）</strong> 常負責透過 Modbus、OPC UA 或序列埠讀取 PLC 感測器數值，而 <strong>Three.js</strong> 則負責在前端高速渲染 3D 機台動作。兩者之間可透過以下<strong>「三大通訊橋接架構」</strong>進行雙向呼叫與即時連動：
+        </p>
+      </div>
+
+      <!-- 1. C# 與 Three.js 三大串接架構卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- 架構 1：WebView2 桌面端內嵌 (最推薦) -->
+        <div class="bg-white rounded-2xl border-2 border-cyan-500 p-6 shadow-sm flex flex-col justify-between relative">
+          <span class="absolute -top-3 right-5 px-2.5 py-0.5 rounded-full bg-cyan-600 text-white text-[11px] font-bold shadow-sm">
+            桌面端 WinForms / WPF 首選
+          </span>
+          <div>
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-window-restore"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">方案 A：WebView2 內嵌直接呼叫</h3>
+                <span class="text-xs text-cyan-700 font-mono">ExecuteScriptAsync() / PostWebMessageAsJson()</span>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+              在 C# 視窗程式（WinForms / WPF）中拖入微軟官方 <strong>WebView2 控制項</strong>載入 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">mechatronics-level-c-q2.html</code>。C# 可直接執行 JS 函式驅動 3D 氣壓缸，Three.js 點擊按鈕也能回傳事件給 C# 寫入 PLC。
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-cyan-50/70 border border-cyan-100 text-xs text-cyan-950">
+            <strong>優點：</strong>零網路延遲（微秒級）、無需架設外部伺服器、可直接打包成單一桌面執行檔（.exe）。
+          </div>
+        </div>
+
+        <!-- 架構 2：WebSocket / SignalR 即時推播 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-tower-broadcast"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">方案 B：SignalR / WebSocket 推播</h3>
+                <span class="text-xs text-indigo-700 font-mono">ASP.NET Core + WebSocket</span>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+              C# 後端服務在工廠伺服器上持續輪詢 PLC 暫存器，一旦資料變化便透過 <strong>SignalR 或 WebSocket</strong> 廣播 JSON 封包；多台手機、平板或戰情室瀏覽器開啟 Three.js 網頁即可同步觀看 3D 機台運作。
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950">
+            <strong>優點：</strong>支援跨平台多人同時監看戰情室（iPad / 筆電 / 電視牆），適合整廠數位雙生系統。
+          </div>
+        </div>
+
+        <!-- 架構 3：MQTT 物聯網代理器 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-network-wired"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">方案 C：MQTT Over WebSocket</h3>
+                <span class="text-xs text-emerald-700 font-mono">MQTTnet (C#) ↔ MQTT.js (Web)</span>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+              C# 使用 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">MQTTnet</code> 套件將機台狀態發布（Publish）至 Mosquitto / EMQX Broker；Three.js 網頁透過 <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">MQTT.js</code> 訂閱主題（Topic），實現前後端完全解耦。
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-950">
+            <strong>優點：</strong>符合工業 4.0 標準物聯網架構，輕鬆擴充上百台機台並支援歷史數據回放。
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 互動式資料流向圖解 (C# PLC <-> Three.js WebView2) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-arrows-left-right-to-line text-cyan-600"></i> C# WinForms/WPF × WebView2 雙向呼叫資料流
+          </h3>
+          <span class="text-xs font-mono text-cyan-700 bg-cyan-50 px-3 py-1 rounded-full">60Hz 雙向低延遲通訊</span>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <svg viewBox="0 0 920 190" class="w-full min-w-[640px] h-auto select-none" role="img" aria-label="C# 與 Three.js 雙向呼叫架構圖">
+            <defs>
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2" />
+              </marker>
+              <marker id="arrow-orange-cs" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c" />
+              </marker>
+            </defs>
+
+            <!-- 左側：實體 PLC / 感測器 -->
+            <rect x="15" y="30" width="210" height="130" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2" />
+            <text x="120" y="60" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">實體 PLC / 氣壓機台</text>
+            <text x="120" y="84" text-anchor="middle" font-size="11.5" fill="#475569">三菱 FX5U / 西門子 S7</text>
+            <rect x="35" y="102" width="170" height="42" rx="8" fill="#e2e8f0" />
+            <text x="120" y="120" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#1e293b">Modbus TCP / OPC UA</text>
+            <text x="120" y="136" text-anchor="middle" font-size="10.5" fill="#475569">讀取 Y0~Y5 氣缸電磁閥狀態</text>
+
+            <!-- 雙向箭頭 1 -->
+            <line x1="230" y1="75" x2="310" y2="75" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
+            <line x1="310" y1="115" x2="230" y2="115" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arrow-orange-cs)" />
+
+            <!-- 中間：C# 數位雙生主程式 -->
+            <rect x="315" y="20" width="270" height="150" rx="14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.5" />
+            <rect x="335" y="34" width="110" height="22" rx="6" fill="#0891b2" />
+            <text x="390" y="49" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">C# 主控端 (.NET)</text>
+            <text x="335" y="78" font-size="15" font-weight="800" fill="#0f172a">WinForms / WPF 應用程式</text>
+            <text x="335" y="102" font-size="11.5" fill="#155e75">• 解析 PLC 暫存器為氣缸百分比</text>
+            <text x="335" y="122" font-size="11.5" fill="#155e75">• 呼叫 WebView2.PostWebMessage()</text>
+            <text x="335" y="142" font-size="11.5" fill="#155e75">• 接收網頁緊急停止按鈕事件</text>
+
+            <!-- 雙向箭頭 2 -->
+            <line x1="590" y1="70" x2="670" y2="70" stroke="#0891b2" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
+            <text x="630" y="60" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#0891b2">JSON 狀態</text>
+
+            <line x1="670" y1="120" x2="590" y2="120" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arrow-orange-cs)" />
+            <text x="630" y="138" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#ea580c">網頁指令</text>
+
+            <!-- 右側：Three.js 3D 渲染引擎 -->
+            <rect x="675" y="20" width="230" height="150" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5" />
+            <rect x="692" y="34" width="118" height="22" rx="6" fill="#ea580c" />
+            <text x="751" y="49" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">Three.js 3D 畫面</text>
+            <text x="692" y="78" font-size="15" font-weight="800" fill="#0f172a">機丙第二題 3D 場景</text>
+            <text x="692" y="102" font-size="11.5" fill="#7c2d12">• 監聽 webview.addEventListener</text>
+            <text x="692" y="122" font-size="11.5" fill="#7c2d12">• 即時驅動左右滑台與真空吸盤</text>
+            <text x="692" y="142" font-size="11.5" fill="#7c2d12">• postMessage 回傳滑鼠點擊</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 3. 實戰程式碼對照：C# 端呼叫端 vs Three.js 網頁接收端 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- 左側：C# 端程式碼 (WebView2 呼叫 Three.js) -->
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-cyan-600 text-white text-[11px] font-bold">C# 端</span>
+                <span class="text-xs font-mono text-slate-300">DigitalTwinForm.cs (WebView2 傳送與接收)</span>
+              </div>
+              <button onclick="copyCSharpBridgeCode('cs')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors flex items-center gap-1">
+                <i class="fa-regular fa-copy"></i> 複製 C#
+              </button>
+            </div>
+            <pre id="code-csharp-side" class="p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed"><span class="text-sky-400">using</span> System.Text.Json;
+<span class="text-sky-400">using</span> Microsoft.Web.WebView2.Core;
+
+<span class="text-slate-400">// 1. 初始化 WebView2 載入本機 Three.js 3D 網頁並監聽回傳事件</span>
+<span class="text-sky-400">public async void</span> <span class="text-amber-300">InitDigitalTwin</span>()
+{
+    <span class="text-sky-400">await</span> webView21.<span class="text-emerald-400">EnsureCoreWebView2Async</span>();
+    webView21.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+    webView21.Source = <span class="text-sky-400">new</span> Uri(<span class="text-amber-300">@"C:\Twin\mechatronics-level-c-q2.html"</span>);
+}
+
+<span class="text-slate-400">// 2. C# 定時器 (60Hz) 讀取 PLC 數值並呼叫 Three.js 更新機構</span>
+<span class="text-sky-400">public void</span> <span class="text-amber-300">SendPlcDataToThreeJs</span>(<span class="text-sky-400">double</span> lz, <span class="text-sky-400">double</span> lg, <span class="text-sky-400">double</span> rz, <span class="text-sky-400">double</span> rx, <span class="text-sky-400">bool</span> vacOn)
+{
+    <span class="text-sky-400">var</span> payload = <span class="text-sky-400">new</span> { leftZ = lz, leftGrip = lg, rightZ = rz, rightX = rx, vacuum = vacOn };
+    <span class="text-sky-400">string</span> json = JsonSerializer.<span class="text-emerald-400">Serialize</span>(payload);
+
+    <span class="text-slate-400">// 方式一：高效能 JSON 訊息推播 (推薦)</span>
+    webView21.CoreWebView2.<span class="text-emerald-400 font-bold">PostWebMessageAsJson</span>(json);
+
+    <span class="text-slate-400">// 方式二：直接呼叫網頁內的全域 JS 函式</span>
+    <span class="text-slate-400">// await webView21.ExecuteScriptAsync($"updateFromCSharp({json})");</span>
+}
+
+<span class="text-slate-400">// 3. 接收 Three.js 網頁點擊 3D 緊急停止按鈕回傳給 C#</span>
+<span class="text-sky-400">private void</span> <span class="text-amber-300">OnWebMessageReceived</span>(<span class="text-sky-400">object</span>? sender, CoreWebView2WebMessageReceivedEventArgs e)
+{
+    <span class="text-sky-400">string</span> msgFromWeb = e.<span class="text-emerald-400">TryGetWebMessageAsString</span>();
+    <span class="text-sky-400">if</span> (msgFromWeb == <span class="text-amber-300">"EMERGENCY_STOP"</span>)
+    {
+        <span class="text-slate-400">// 寫入 PLC M0 緊急停止繼電器</span>
+        plcClient.<span class="text-emerald-400">WriteCoil</span>(<span class="text-amber-300">"M0"</span>, <span class="text-sky-400">true</span>);
+    }
+}</pre>
+          </div>
+        </div>
+
+        <!-- 右側：Three.js 網頁端程式碼 (接收 C# 數據並回傳) -->
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-orange-500 text-white text-[11px] font-bold">Three.js 端</span>
+                <span class="text-xs font-mono text-slate-300">mechatronics-level-c-q2.html (接收 C# 與回傳點擊)</span>
+              </div>
+              <button onclick="copyCSharpBridgeCode('js')" class="px-2.5 py-1 rounded bg-orange-500 hover:bg-orange-400 text-white text-xs font-semibold transition-colors flex items-center gap-1">
+                <i class="fa-regular fa-copy"></i> 複製 JS
+              </button>
+            </div>
+            <pre id="code-js-side" class="p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed"><span class="text-slate-400">// 1. 監聽來自 C# WebView2 的 PostWebMessageAsJson 資料</span>
+<span class="text-sky-400">if</span> (window.chrome &amp;&amp; window.chrome.webview) {
+  window.chrome.webview.<span class="text-emerald-400 font-bold">addEventListener</span>(<span class="text-amber-300">'message'</span>, (event) =&gt; {
+    <span class="text-sky-400">const</span> plc = event.data; <span class="text-slate-400">// C# 傳來的 JSON 物件</span>
+
+    <span class="text-slate-400">// 直接驅動機丙第二題 3D 氣壓缸與真空吸盤</span>
+    leftLiftGroup.position.y  = <span class="text-amber-300">0.75</span> + (plc.leftZ / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.85</span>;
+    rightLiftGroup.position.y = <span class="text-amber-300">0.85</span> + (plc.rightZ / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.95</span>;
+    rightExtendGroup.position.x = <span class="text-amber-300">-0.45</span> - (plc.rightX / <span class="text-amber-300">100</span>) * <span class="text-amber-300">1.15</span>;
+    <span class="text-emerald-400">setVacuumState</span>(plc.vacuum);
+  });
+}
+
+<span class="text-slate-400">// 2. 提供全域函式供 C# ExecuteScriptAsync 直接呼叫</span>
+window.<span class="text-amber-300">updateFromCSharp</span> = (plc) =&gt; {
+  <span class="text-emerald-400">setVacuumState</span>(plc.vacuum);
+  <span class="text-emerald-400">updateMechanismPose</span>();
+};
+
+<span class="text-slate-400">// 3. 當使用者在 3D 場景點擊「紅蘑菇頭緊急停止鈕」時回傳給 C#</span>
+<span class="text-sky-400">function</span> <span class="text-amber-300">onEmergencyButtonClick</span>() {
+  <span class="text-sky-400">if</span> (window.chrome &amp;&amp; window.chrome.webview) {
+    window.chrome.webview.<span class="text-emerald-400 font-bold">postMessage</span>(<span class="text-amber-300">'EMERGENCY_STOP'</span>);
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="bg-white border-t border-slate-200 mt-20 py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-cube text-blue-600 text-base"></i>
+        <span class="font-semibold text-slate-700">AI × Web 3D 建模完整教學指南</span>
+      </div>
+      <p>涵蓋 Antigravity、Text-to-3D、Blender MCP 與 Three.js 機電整合丙級第二題數位雙生實戰</p>
+    </div>
+  </footer>
+
+  <!-- Toast 提示容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 互動 UI 腳本 -->
+  <script>
+    // 1. 手機版選單切換
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    if (mobileMenuBtn && mobileMenu) {
+      mobileMenuBtn.addEventListener('click', () => {
+        mobileMenu.classList.toggle('hidden');
+      });
+      mobileMenu.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
+      });
+    }
+
+    // 2. 第二章互動工作流節點資料
+    const workflowData = {
+      1: {
+        title: 'STEP 1：Text-to-3D AI（負責快速產出初稿）',
+        desc: '透過 AI 模型，只需輸入一段文字（例如：「一隻穿著太空衣的柯基犬」）或單張參考圖，幾十秒內即可生成立體網格。優勢是速度極快、無需美術功底即可產生有機曲面；缺點是原始面數往往過高、拓撲凌亂，建議進入下一階段最佳化後再放入網頁。',
+        icon: 'fa-wand-magic-sparkles',
+        bgClass: 'bg-blue-600'
+      },
+      2: {
+        title: 'STEP 2：Blender / Blender MCP（負責加工、減面與綁骨）',
+        desc: '在 Blender 中手動精修，或透過 Blender MCP 讓 Antigravity 自動執行建模指令。將 AI 產生的粗糙模型進行拓撲減面（控制在 1~5 萬面）、將原點對齊底部中心 (Y=0)、壓縮貼圖並匯出為單一 .glb 檔案。',
+        icon: 'fa-cubes',
+        bgClass: 'bg-orange-500'
+      },
+      3: {
+        title: 'STEP 3：Three.js 網頁引擎（負責即時互動與數據連動）',
+        desc: '在瀏覽器中建立 3D 舞台，透過 GLTFLoader 載入最佳化後的 .glb 模型，或使用純程式碼組裝幾何機構（如機丙第二題氣壓雙臂站），結合 OrbitControls 滑鼠旋轉與即時控制面板。',
+        icon: 'fa-display',
+        bgClass: 'bg-emerald-600'
+      }
+    };
+
+    window.selectWorkflowStep = function(step) {
+      const info = workflowData[step];
+      if (!info) return;
+
+      [1, 2, 3].forEach(i => {
+        const rect = document.getElementById(`node-rect-${i}`);
+        if (rect) rect.setAttribute('stroke-width', i === step ? '3.5' : '1.5');
+      });
+
+      const iconEl = document.getElementById('wf-icon');
+      iconEl.className = `w-10 h-10 rounded-lg ${info.bgClass} text-white flex items-center justify-center shrink-0 mt-0.5 transition-colors`;
+      iconEl.innerHTML = `<i class="fa-solid ${info.icon}"></i>`;
+      document.getElementById('wf-title').textContent = info.title;
+      document.getElementById('wf-desc').textContent = info.desc;
+    };
+
+    // 3. 通用剪貼簿複製函式 (相容 iFrame 環境使用 execCommand)
+    window.showToast = function(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-enter bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2';
+      toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> <span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2600);
+    };
+
+    window.copyText = function(text, toastMsg = '已複製到剪貼簿！') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(toastMsg);
+      } catch (err) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(textarea);
+    };
+
+    // 4. 儲存完整獨立的 mechatronics-level-c-q2.html 範例原始碼供展示與複製
+    const fullStandaloneHTML = [
+      '<!DOCTYPE html>',
+      '<html lang="zh-TW">',
+      '<head>',
+      '  <meta charset="UTF-8" />',
+      '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+      '  <title>機電整合丙級第二題：氣壓夾爪與真空吸盤雙臂機構 3D 模擬器</title>',
+      '  <style>',
+      '    * { box-sizing: border-box; margin: 0; padding: 0; }',
+      '    body { overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #141821; color: #f1f5f9; }',
+      '    #canvas-container { width: 100vw; height: 100vh; display: block; }',
+      '    #control-panel {',
+      '      position: absolute; top: 16px; right: 16px; width: 310px;',
+      '      background: rgba(20, 24, 33, 0.9); backdrop-filter: blur(10px);',
+      '      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 18px;',
+      '      box-shadow: 0 12px 32px rgba(0,0,0,0.5);',
+      '    }',
+      '    h3 { color: #fb923c; font-size: 15px; margin-bottom: 4px; }',
+      '    .sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }',
+      '    .control-group { margin-bottom: 11px; }',
+      '    .control-label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }',
+      '    .val { font-family: monospace; color: #38bdf8; font-weight: bold; }',
+      '    input[type="range"] { width: 100%; accent-color: #f97316; cursor: pointer; }',
+      '    .vac-box { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); padding: 10px 12px; border-radius: 8px; margin: 12px 0; }',
+      '    .btn-row { display: flex; gap: 8px; margin-top: 10px; }',
+      '    button { flex: 1; padding: 9px; border: none; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; }',
+      '    #btn-vac { flex: none; padding: 6px 12px; background: #10b981; color: #fff; }',
+      '    #btn-reset { background: #334155; color: #f8fafc; }',
+      '    #btn-demo { background: #f97316; color: #111827; }',
+      '    #status-bar { position: absolute; bottom: 16px; left: 16px; background: rgba(20,24,33,0.82); padding: 8px 14px; border-radius: 8px; font-size: 12px; color: #cbd5e1; }',
+      '  </style>',
+      '  <script type="importmap">',
+      '    {',
+      '      "imports": {',
+      '        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",',
+      '        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"',
+      '      }',
+      '    }',
+      '  </' + 'script>',
+      '</head>',
+      '<body>',
+      '  <div id="canvas-container"></div>',
+      '  <div id="control-panel">',
+      '    <h3>機電整合丙級第二題 3D 模擬器</h3>',
+      '    <div class="sub">氣壓夾爪 × 真空吸盤雙臂搬運組立機構</div>',
+      '    <div class="control-group"><div class="control-label"><span>左臂升降 (Left Z-Lift)</span><span class="val" id="val-lz">48%</span></div><input type="range" id="sl-lz" min="0" max="100" value="48"></div>',
+      '    <div class="control-group"><div class="control-label"><span>左臂夾爪開合 (Left Gripper)</span><span class="val" id="val-lg">65%</span></div><input type="range" id="sl-lg" min="0" max="100" value="65"></div>',
+      '    <div class="control-group"><div class="control-label"><span>右臂升降 (Right Z-Lift)</span><span class="val" id="val-rz">68%</span></div><input type="range" id="sl-rz" min="0" max="100" value="68"></div>',
+      '    <div class="control-group"><div class="control-label"><span>右臂水平伸出 (Right X-Extend)</span><span class="val" id="val-rx">78%</span></div><input type="range" id="sl-rx" min="0" max="100" value="78"></div>',
+      '    <div class="vac-box">',
+      '      <span style="font-size:12.5px;font-weight:600;">真空吸盤 (Vacuum)</span>',
+      '      <button id="btn-vac">吸附中 (ON)</button>',
+      '    </div>',
+      '    <div class="btn-row">',
+      '      <button id="btn-reset">復位歸零</button>',
+      '      <button id="btn-demo">自動循環演示</button>',
+      '    </div>',
+      '  </div>',
+      '  <div id="status-bar">滑鼠左鍵：旋轉 ｜ 滾輪：縮放 ｜ 右鍵：平移</div>',
+      '  <script type="module">',
+      '    import * as THREE from "three";',
+      '    import { OrbitControls } from "three/addons/controls/OrbitControls.js";',
+      '',
+      '    const scene = new THREE.Scene();',
+      '    scene.background = new THREE.Color(0x141821);',
+      '    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);',
+      '    camera.position.set(-2.2, 5.4, 7.6);',
+      '',
+      '    const renderer = new THREE.WebGLRenderer({ antialias: true });',
+      '    renderer.setSize(window.innerWidth, window.innerHeight);',
+      '    renderer.shadowMap.enabled = true;',
+      '    renderer.shadowMap.type = THREE.PCFSoftShadowMap;',
+      '    document.getElementById("canvas-container").appendChild(renderer.domElement);',
+      '',
+      '    const controls = new OrbitControls(camera, renderer.domElement);',
+      '    controls.enableDamping = true;',
+      '    controls.target.set(0.1, 1.5, 0.1);',
+      '',
+      '    scene.add(new THREE.AmbientLight(0xffffff, 0.68));',
+      '    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);',
+      '    dirLight.position.set(-4, 11, 7);',
+      '    dirLight.castShadow = true;',
+      '    dirLight.shadow.mapSize.set(2048, 2048);',
+      '    scene.add(dirLight);',
+      '    scene.add(new THREE.GridHelper(24, 24, 0x334155, 0x1e293b));',
+      '',
+      '    const matAlumLight = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.32 });',
+      '    const matAlumMid   = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });',
+      '    const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.35 });',
+      '    const matBlack     = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.3, roughness: 0.55 });',
+      '    const matCrimson   = new THREE.MeshStandardMaterial({ color: 0x881337, metalness: 0.55, roughness: 0.3 });',
+      '    const matRedBright = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.25, roughness: 0.45 });',
+      '    const matYellowBox = new THREE.MeshStandardMaterial({ color: 0xcab55b, metalness: 0.15, roughness: 0.55 });',
+      '    const matBlueValve = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.25, roughness: 0.4 });',
+      '    const matWhiteTube = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.1, roughness: 0.35 });',
+      '',
+      '    const addBox = (parent, w, h, d, mat, x=0, y=0, z=0) => {',
+      '      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);',
+      '      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;',
+      '    };',
+      '    const addCyl = (parent, rt, rb, h, mat, x=0, y=0, z=0, seg=24) => {',
+      '      const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);',
+      '      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;',
+      '    };',
+      '',
+      '    const stationRoot = new THREE.Group();',
+      '    scene.add(stationRoot);',
+      '',
+      '    // 1. 鋁擠型溝槽底板',
+      '    addBox(stationRoot, 6.2, 0.24, 4.2, matAlumMid, 0, 0.12, 0);',
+      '    for (let i = -5; i <= 5; i++) addBox(stationRoot, 6.22, 0.04, 0.045, matBlack, 0, 0.245, i * 0.34);',
+      '',
+      '    // 2. 左側垂直氣缸＋平行夾爪站',
+      '    const leftStation = new THREE.Group();',
+      '    leftStation.position.set(-2.25, 0.24, -0.45);',
+      '    stationRoot.add(leftStation);',
+      '    addBox(leftStation, 0.85, 0.16, 0.85, matDarkSteel, 0, 0.08, 0);',
+      '    addBox(leftStation, 0.55, 3.35, 0.55, matAlumMid, -0.05, 1.82, 0);',
+      '    addBox(leftStation, 0.78, 0.22, 0.72, matAlumLight, 0, 3.58, 0);',
+      '    addCyl(leftStation, 0.06, 0.06, 3.25, matBlack, 0.22, 1.78, 0.22);',
+      '',
+      '    const leftLiftGroup = new THREE.Group();',
+      '    leftLiftGroup.position.set(0.18, 1.65, 0.12);',
+      '    leftStation.add(leftLiftGroup);',
+      '    addBox(leftLiftGroup, 0.48, 0.52, 0.54, matDarkSteel, 0, 0, 0);',
+      '    addBox(leftLiftGroup, 0.12, 0.78, 0.62, matCrimson, 0.3, 0.05, 0);',
+      '    const rotaryCyl = addCyl(leftLiftGroup, 0.22, 0.22, 0.52, matDarkSteel, 0.62, 0.05, 0);',
+      '    rotaryCyl.rotation.z = Math.PI / 2;',
+      '    addBox(leftLiftGroup, 0.12, 0.68, 0.54, matCrimson, 0.94, 0.05, 0);',
+      '    addBox(leftLiftGroup, 0.55, 0.34, 0.36, matAlumMid, 1.26, 0.05, 0);',
+      '',
+      '    const leftGripperGroup = new THREE.Group();',
+      '    leftGripperGroup.position.set(1.55, 0.08, 0);',
+      '    leftLiftGroup.add(leftGripperGroup);',
+      '    const leftFingerFront = addBox(leftGripperGroup, 0.68, 0.11, 0.08, matCrimson, 0.32, -0.05, 0.24);',
+      '    const leftFingerBack  = addBox(leftGripperGroup, 0.68, 0.11, 0.08, matCrimson, 0.32, 0.08, -0.24);',
+      '',
+      '    // 3. 中央組裝座與斜向滑槽',
+      '    const centerStation = new THREE.Group();',
+      '    centerStation.position.set(-0.05, 0.24, 0.35);',
+      '    stationRoot.add(centerStation);',
+      '    addBox(centerStation, 0.76, 0.65, 0.76, matDarkSteel, 0, 0.325, 0);',
+      '    addCyl(centerStation, 0.34, 0.36, 0.72, matAlumMid, 0, 0.95, 0);',
+      '    addCyl(centerStation, 0.26, 0.26, 0.42, matBlack, 0, 1.48, 0);',
+      '    addCyl(centerStation, 0.16, 0.16, 0.18, matWhiteTube, 0, 1.75, 0);',
+      '    const chute = addBox(centerStation, 0.58, 0.08, 1.35, matDarkSteel, 0, 0.36, 0.72);',
+      '    chute.rotation.x = 0.42;',
+      '',
+      '    // 4. 右側垂直滑台＋水平真空吸盤站',
+      '    const rightStation = new THREE.Group();',
+      '    rightStation.position.set(1.78, 0.24, -0.55);',
+      '    stationRoot.add(rightStation);',
+      '    addBox(rightStation, 0.85, 0.16, 0.85, matDarkSteel, 0, 0.08, 0);',
+      '    addBox(rightStation, 0.56, 3.85, 0.56, matDarkSteel, 0.12, 2.0, 0);',
+      '    addBox(rightStation, 0.32, 3.35, 0.28, matAlumLight, 0.42, 1.75, 0.25);',
+      '',
+      '    const rightLiftGroup = new THREE.Group();',
+      '    rightLiftGroup.position.set(-0.15, 2.18, 0.15);',
+      '    rightStation.add(rightLiftGroup);',
+      '    addBox(rightLiftGroup, 0.52, 0.55, 0.55, matAlumMid, 0.12, 0.15, -0.1);',
+      '    addBox(rightLiftGroup, 0.85, 0.38, 0.34, matCrimson, -0.25, 0, 0.15);',
+      '',
+      '    const rightExtendGroup = new THREE.Group();',
+      '    rightExtendGroup.position.set(-1.35, -0.04, 0.22);',
+      '    rightLiftGroup.add(rightExtendGroup);',
+      '    const redRod = addCyl(rightExtendGroup, 0.14, 0.14, 1.15, matCrimson, 0.45, 0.04, 0);',
+      '    redRod.rotation.z = Math.PI / 2;',
+      '    addBox(rightExtendGroup, 0.78, 0.28, 0.36, matCrimson, -0.32, -0.02, 0.08);',
+      '',
+      '    const vacCurve = new THREE.CatmullRomCurve3([',
+      '      new THREE.Vector3(-0.35, 0.14, 0.08),',
+      '      new THREE.Vector3(0.08, 0.68, -0.05),',
+      '      new THREE.Vector3(0.68, 0.28, -0.15)',
+      '    ]);',
+      '    rightExtendGroup.add(new THREE.Mesh(new THREE.TubeGeometry(vacCurve, 24, 0.032, 12, false), matWhiteTube));',
+      '',
+      '    const suctionHead = new THREE.Group();',
+      '    suctionHead.position.set(-0.35, -0.18, 0.08);',
+      '    rightExtendGroup.add(suctionHead);',
+      '    addCyl(suctionHead, 0.08, 0.1, 0.08, matBlack, 0, -0.02, 0);',
+      '    const yellowBlock = addBox(suctionHead, 0.52, 0.52, 0.52, matYellowBox, 0, -0.31, 0);',
+      '',
+      '    // 5. 操作盒與備料杯',
+      '    const opBox = new THREE.Group();',
+      '    opBox.position.set(-1.62, 0.24, 1.35);',
+      '    stationRoot.add(opBox);',
+      '    addBox(opBox, 1.85, 0.56, 0.92, matDarkSteel, 0, 0.28, 0);',
+      '    addBox(opBox, 0.32, 0.08, 0.32, matYellowBox, 0.58, 0.59, -0.18);',
+      '    addCyl(opBox, 0.16, 0.13, 0.16, matRedBright, 0.58, 0.69, -0.18);',
+      '',
+      '    addCyl(stationRoot, 0.24, 0.24, 0.36, matRedBright, 1.55, 0.42, 1.25);',
+      '    addCyl(stationRoot, 0.24, 0.24, 0.36, matBlack, 2.08, 0.42, 1.15);',
+      '    addCyl(stationRoot, 0.24, 0.24, 0.36, matBlack, 2.58, 0.42, 1.05);',
+      '',
+      '    let vacuumOn = true, isDemo = false;',
+      '    const btnVac = document.getElementById("btn-vac");',
+      '    function setVacuum(state) {',
+      '      vacuumOn = state;',
+      '      btnVac.textContent = vacuumOn ? "吸附中 (ON)" : "已釋放 (OFF)";',
+      '      btnVac.style.background = vacuumOn ? "#10b981" : "#64748b";',
+      '      if (vacuumOn) { suctionHead.attach(yellowBlock); yellowBlock.position.set(0, -0.31, 0); }',
+      '      else { stationRoot.attach(yellowBlock); yellowBlock.position.set(-0.05, 2.28, 0.35); }',
+      '    }',
+      '    function updateKinematics() {',
+      '      const lz = +document.getElementById("sl-lz").value;',
+      '      const lg = +document.getElementById("sl-lg").value;',
+      '      const rz = +document.getElementById("sl-rz").value;',
+      '      const rx = +document.getElementById("sl-rx").value;',
+      '      document.getElementById("val-lz").textContent = Math.round(lz) + "%";',
+      '      document.getElementById("val-lg").textContent = Math.round(lg) + "%";',
+      '      document.getElementById("val-rz").textContent = Math.round(rz) + "%";',
+      '      document.getElementById("val-rx").textContent = Math.round(rx) + "%";',
+      '      leftLiftGroup.position.y = 0.75 + (lz / 100) * 1.85;',
+      '      const gap = 0.16 + (lg / 100) * 0.22;',
+      '      leftFingerFront.position.z = gap; leftFingerBack.position.z = -gap;',
+      '      rightLiftGroup.position.y = 0.85 + (rz / 100) * 1.95;',
+      '      rightExtendGroup.position.x = -0.45 - (rx / 100) * 1.15;',
+      '    }',
+      '    ["sl-lz","sl-lg","sl-rz","sl-rx"].forEach(id => document.getElementById(id).addEventListener("input", () => { isDemo = false; updateKinematics(); }));',
+      '    btnVac.addEventListener("click", () => { isDemo = false; setVacuum(!vacuumOn); });',
+      '    document.getElementById("btn-demo").addEventListener("click", () => { isDemo = !isDemo; });',
+      '    document.getElementById("btn-reset").addEventListener("click", () => {',
+      '      isDemo = false;',
+      '      document.getElementById("sl-lz").value = 48; document.getElementById("sl-lg").value = 65;',
+      '      document.getElementById("sl-rz").value = 68; document.getElementById("sl-rx").value = 78;',
+      '      setVacuum(true); updateKinematics();',
+      '    });',
+      '    updateKinematics();',
+      '    const clock = new THREE.Clock();',
+      '    function animate() {',
+      '      requestAnimationFrame(animate);',
+      '      if (isDemo) {',
+      '        const t = clock.getElapsedTime() % 8;',
+      '        if (t < 2) { document.getElementById("sl-rz").value = 68 - (t / 2) * 24; document.getElementById("sl-lg").value = 85; }',
+      '        else if (t < 4) { if (vacuumOn) setVacuum(false); document.getElementById("sl-lg").value = 85 - ((t - 2) / 2) * 65; document.getElementById("sl-rz").value = 44 + ((t - 2) / 2) * 36; }',
+      '        else if (t < 6) { document.getElementById("sl-rx").value = 78 - ((t - 4) / 2) * 60; document.getElementById("sl-lg").value = 20 + ((t - 4) / 2) * 65; }',
+      '        else { document.getElementById("sl-rx").value = 18 + ((t - 6) / 2) * 60; document.getElementById("sl-rz").value = 80 - ((t - 6) / 2) * 12; if (!vacuumOn && t > 7.4) setVacuum(true); }',
+      '        updateKinematics();',
+      '      }',
+      '      controls.update(); renderer.render(scene, camera);',
+      '    }',
+      '    animate();',
+      '  </' + 'script>',
+      '</body>',
+      '</html>'
+    ].join('\n');
+
+    document.getElementById('source-code-display').textContent = fullStandaloneHTML;
+
+    // 彩色 HTML/CSS/JS 語法高亮渲染函式 (讓 HTML 原始碼檢視器呈現豐富彩色標註)
+    function highlightHtmlCode(rawCode) {
+      const escaped = rawCode
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      return escaped
+        // 註解 (// 或 /* */ 或 <!-- -->)
+        .replace(/(&lt;!--[\s\S]*?--&gt;|\/\/[^\n]*)/g, '<span class="text-slate-500 italic">$1</span>')
+        // HTML 標籤名稱
+        .replace(/(&lt;\/?)([a-zA-Z0-9-]+)(?=[\s&gt;])/g, '$1<span class="text-rose-400 font-semibold">$2</span>')
+        // 雙引號與單引號字串
+        .replace(/("[^"\n]*"|'[^'\n]*')/g, '<span class="text-amber-300">$1</span>')
+        // JS 關鍵字
+        .replace(/\b(const|let|var|function|return|if|else|for|new|import|from)\b/g, '<span class="text-sky-400 font-semibold">$1</span>')
+        // Three.js 與核心類別
+        .replace(/\b(THREE|OrbitControls|Scene|PerspectiveCamera|WebGLRenderer|Group|Mesh|BoxGeometry|CylinderGeometry|TubeGeometry|CatmullRomCurve3|MeshStandardMaterial|Vector3|Clock)\b/g, '<span class="text-emerald-400 font-semibold">$1</span>');
+    }
+
+    document.getElementById('source-code-display').innerHTML = highlightHtmlCode(fullStandaloneHTML);
+
+    window.copyCSharpBridgeCode = function(side) {
+      const el = document.getElementById(side === 'cs' ? 'code-csharp-side' : 'code-js-side');
+      if (el) {
+        copyText(el.textContent, side === 'cs' ? '已複製 C# WebView2 數位雙生呼叫程式碼！' : '已複製 Three.js 接收與回傳程式碼！');
+      }
+    };
+
+    window.copyFullSourceCode = function() {
+      copyText(fullStandaloneHTML, '已複製完整 mechatronics-level-c-q2.html 原始碼！');
+    };
+
+    window.downloadStandaloneHTML = function() {
+      const blob = new Blob([fullStandaloneHTML], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mechatronics-level-c-q2.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已開始下載 mechatronics-level-c-q2.html！');
+    };
+
+    // 5. 第六章 Gemini 4 步驟互動卡片切換與 Prompt 複製
+    const geminiStepsData = {
+      1: {
+        title: 'STEP 01 實戰重點：為什麼要鎖定「單一 HTML + importmap」？',
+        desc: '預設情況下 AI 可能會產出需要 npm install 與 Vite 打包的多檔案專案，導致新手無法直接開啟。只要在提示詞開頭鎖定「單一 HTML 檔案，透過 CDN importmap 載入 Three.js」，就能在 Gemini Canvas 即時預覽，下載後雙擊即可在任何瀏覽器運行。'
+      },
+      2: {
+        title: 'STEP 02 實戰重點：如何寫出讓 3D 模型不走鐘的提示詞？',
+        desc: '避免只說「畫一個機器人」。應明確要求：1) 用 THREE.Group 階層組裝各部位；2) 指定 PBR 材質（metalness 與 roughness）；3) 加入網格地板與 DirectionalLight 陰影；4) 加上 OrbitControls 與控制面板，讓模型一開始就具備專業展示質感。'
+      },
+      3: {
+        title: 'STEP 03 實戰重點：在 Canvas 預覽中多輪迭代微調',
+        desc: '第一版先確認「結構正確、光影正常、無黑畫面報錯」。接著利用自然語言逐步微調細節，例如：「把底座半徑加大 1.5 倍」、「夾爪尖端改為綠色防滑墊材質」或「新增一顆自動循環演示按鈕」。'
+      },
+      4: {
+        title: 'STEP 04 實戰重點：單一網頁分享或轉出 .glb 資產',
+        desc: '完成的單一 HTML 檔案可直接透過 LINE 或 Email 傳給同事與學生，對方雙擊即可互動操作；若需帶進 Blender 或 Unity 後製，則可透過 GLTFExporter 一鍵將場景群組匯出為標準 .glb 檔案。'
+      }
+    };
+
+    window.selectGeminiStep = function(step) {
+      const data = geminiStepsData[step];
+      if (!data) return;
+
+      [1, 2, 3, 4].forEach(i => {
+        const card = document.getElementById(`gemini-step-card-${i}`);
+        const badge = document.getElementById(`gemini-step-badge-${i}`);
+        const icon = document.getElementById(`gemini-step-icon-${i}`);
+        if (!card) return;
+
+        if (i === step) {
+          card.className = 'cursor-pointer p-5 rounded-xl border-2 border-indigo-600 bg-indigo-50/40 transition-all hover:-translate-y-1';
+          if (badge) badge.className = 'px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-bold';
+          if (icon) icon.classList.replace('text-slate-500', 'text-indigo-600');
+        } else {
+          card.className = 'cursor-pointer p-5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition-all hover:-translate-y-1';
+          if (badge) badge.className = 'px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold';
+          if (icon) icon.classList.replace('text-indigo-600', 'text-slate-500');
+        }
+      });
+
+      document.getElementById('gemini-step-detail-title').textContent = data.title;
+      document.getElementById('gemini-step-detail-desc').textContent = data.desc;
+    };
+
+    window.copyPromptTemplate = function(type) {
+      const el = document.getElementById(type === 'A' ? 'prompt-template-a' : 'prompt-template-b');
+      if (el) {
+        copyText(el.textContent, `已複製 Gemini Prompt 範本 ${type}！`);
+      }
+    };
+
+    // 6. 第七章：5 大顏色模組地圖互動切換
+    const colorModulesData = {
+      blue: {
+        badge: '🟦 藍色區塊 · HTML / CSS',
+        badgeBg: 'bg-blue-600',
+        boxClass: 'p-5 rounded-xl bg-blue-50/60 border border-blue-200 transition-all',
+        title: '控制盒 UI 與氣壓/真空狀態面板',
+        tag: '#control-panel & #sim-status-badge',
+        tagClass: 'font-mono text-xs text-blue-700 bg-white px-2.5 py-1 rounded border border-blue-200 w-fit',
+        desc: '模擬真實機電整合檢定的人機監控介面：除了將 3D 畫布設為全螢幕（100vw × 100vh）外，右上角面板整合了左臂升降、左臂夾爪、右臂升降、右臂伸出 4 組氣壓缸行程滑桿，以及真空吸盤電磁閥（ON/OFF）狀態按鈕，讓學員能直覺測試單步動作與全自動循環。'
+      },
+      purple: {
+        badge: '🟪 紫色區塊 · Import Map',
+        badgeBg: 'bg-purple-600',
+        boxClass: 'p-5 rounded-xl bg-purple-50/60 border border-purple-200 transition-all',
+        title: 'Three.js 與 OrbitControls 模組引入',
+        tag: '<script type="importmap">',
+        tagClass: 'font-mono text-xs text-purple-700 bg-white px-2.5 py-1 rounded border border-purple-200 w-fit',
+        desc: '透過瀏覽器原生 importmap 語法，直接從 unpkg CDN 載入 Three.js 核心庫與 OrbitControls 視角控制器，無需安裝 Node.js 或 Vite 打包工具，單一 HTML 檔案在任何教室電腦雙擊即可運行。'
+      },
+      green: {
+        badge: '🟩 綠色區塊 · Scene & Baseboard',
+        badgeBg: 'bg-emerald-600',
+        boxClass: 'p-5 rounded-xl bg-emerald-50/60 border border-emerald-200 transition-all',
+        title: '鋁擠型溝槽底板、工業照明與陰影貼圖',
+        tag: 'T-Slot Baseboard & PCFSoftShadowMap',
+        tagClass: 'font-mono text-xs text-emerald-700 bg-white px-2.5 py-1 rounded border border-emerald-200 w-fit',
+        desc: '以金屬銀灰底板搭配 12 條深色橫向 T 型溝槽還原檢定台面；並配置陽極暗紅（#881337）、霧面黑、拋光銀與工業黃 PBR 材質，開啟 PCFSoftShadowMap 柔和陰影呈現機台立體層次。'
+      },
+      orange: {
+        badge: '🟧 橘色區塊 · Kinematics & Tubes',
+        badgeBg: 'bg-orange-500',
+        boxClass: 'p-5 rounded-xl bg-orange-50/60 border border-orange-200 transition-all',
+        title: '雙臂機構階層樹、氣壓管線與操作盒組裝',
+        tag: 'THREE.Group & TubeGeometry',
+        tagClass: 'font-mono text-xs text-orange-700 bg-white px-2.5 py-1 rounded border border-orange-200 w-fit',
+        desc: '將左右滑台拆分為獨立母子群組（leftLiftGroup、rightLiftGroup -> rightExtendGroup -> suctionHead），並利用 CatmullRomCurve3 搭配 TubeGeometry 生成懸垂的藍色氣壓管與白色真空負壓軟管。'
+      },
+      red: {
+        badge: '🟥 紅色區塊 · PLC Sequence Loop',
+        badgeBg: 'bg-rose-600',
+        boxClass: 'p-5 rounded-xl bg-rose-50/60 border border-rose-200 transition-all',
+        title: '順向運動學滑台連動、吸盤吸附與自動循環狀態機',
+        tag: 'suctionHead.attach() & Auto Cycle',
+        tagClass: 'font-mono text-xs text-rose-700 bg-white px-2.5 py-1 rounded border border-rose-200 w-fit',
+        desc: '將 0%~100% 滑桿數值線性映射至氣壓缸公尺座標；真空吸附時透過 attach() 動態切換工件父節點，並以分時狀態機模擬「下降放料 ➡️ 左爪夾持定位 ➡️ 右臂退回 ➡️ 重新吸附」完整動作時序。'
+      }
+    };
+
+    window.selectColorModule = function(key) {
+      const item = colorModulesData[key];
+      if (!item) return;
+
+      const borderMap = {
+        blue: 'border-blue-500 bg-blue-50/40 shadow-sm',
+        purple: 'border-purple-500 bg-purple-50/40 shadow-sm',
+        green: 'border-emerald-500 bg-emerald-50/40 shadow-sm',
+        orange: 'border-orange-500 bg-orange-50/40 shadow-sm',
+        red: 'border-rose-500 bg-rose-50/40 shadow-sm'
+      };
+      const inactiveMap = {
+        blue: 'border-blue-200 bg-white hover:border-blue-400',
+        purple: 'border-purple-200 bg-white hover:border-purple-400',
+        green: 'border-emerald-200 bg-white hover:border-emerald-400',
+        orange: 'border-orange-200 bg-white hover:border-orange-400',
+        red: 'border-rose-200 bg-white hover:border-rose-400'
+      };
+
+      ['blue', 'purple', 'green', 'orange', 'red'].forEach(k => {
+        const card = document.getElementById(`mod-card-${k}`);
+        if (!card) return;
+        card.className = `cursor-pointer rounded-xl ${k === key ? 'border-2 ' + borderMap[k] : 'border ' + inactiveMap[k]} p-4 transition-all hover:-translate-y-1`;
+      });
+
+      const detailBox = document.getElementById('color-module-detail');
+      detailBox.className = item.boxClass;
+      const badgeEl = document.getElementById('cmd-badge');
+      badgeEl.className = `px-2.5 py-1 rounded-lg ${item.badgeBg} text-white text-xs font-bold`;
+      badgeEl.textContent = item.badge;
+      document.getElementById('cmd-title').textContent = item.title;
+      const tagEl = document.getElementById('cmd-tag');
+      tagEl.className = item.tagClass;
+      tagEl.textContent = item.tag;
+      document.getElementById('cmd-desc').textContent = item.desc;
+    };
+
+    // 7. 第七章：雙臂機構樹狀圖節點點擊解析
+    const fkNodesData = {
+      root: {
+        badge: '節點解析 · stationRoot',
+        badgeBg: 'bg-slate-800',
+        axis: '世界原點 (0, 0, 0)',
+        title: '機丙第二題檢定機台總成（stationRoot）',
+        desc: '整台檢定機構的根節點，錨定在地面網格中央 (0, 0, 0)，底板、左右氣壓站、中央組裝滑槽、操作盒與備料杯皆掛載於此群組之下。',
+        math: 'stationRoot.position.set(0, 0, 0);'
+      },
+      base: {
+        badge: '節點解析 · baseboardAndPanel',
+        badgeBg: 'bg-slate-600',
+        axis: '固定台面與周邊模組',
+        title: '鋁擠型溝槽底板、操作盒、電磁閥與備料區',
+        desc: '包含 12 條 T 型溝槽的銀灰鋁擠型底板、左前斜頂按鈕盒（含黃底紅急停鈕與選擇開關）、中央組裝芯軸與斜向出料滑槽、後方檢測環座，以及右前 1 紅 2 黑備料杯。',
+        math: '// 12 條 T 型溝槽迴圈生成\nfor (let i = -5; i <= 5; i++) addSlot(i * 0.34);'
+      },
+      leftStation: {
+        badge: '節點解析 · leftStationGroup',
+        badgeBg: 'bg-rose-600',
+        axis: '固定立柱 (-2.25, 0.24, -0.45)',
+        title: '左側垂直氣缸＋平行夾爪站',
+        desc: '由深灰鋁擠型立柱、黑色垂直導桿、頂部端蓋、上下極限磁簧開關，以及後方藍色 4 連座 5/2 電磁閥組與藍色氣壓管組成。',
+        math: 'leftStation.position.set(-2.25, 0.24, -0.45);'
+      },
+      leftLift: {
+        badge: '節點解析 · leftLiftGroup',
+        badgeBg: 'bg-rose-500',
+        axis: 'position.y (垂直 Z 軸升降)',
+        title: '左臂垂直滑台與旋轉氣缸座',
+        desc: '沿著左側立柱與黑色導桿上下滑動，承載暗紅色安裝法蘭板、黑色氣壓缸本體與灰色延伸連桿，帶動前方的平行夾爪垂直定位。',
+        math: 'leftLiftGroup.position.y = 0.75 + (lz / 100) * 1.85;'
+      },
+      leftGrip: {
+        badge: '節點解析 · leftGripperGroup',
+        badgeBg: 'bg-rose-800',
+        axis: 'position.z 鏡像開合',
+        title: '左臂平行氣動夾爪（leftFingerA / B）',
+        desc: '位於左臂連桿前端，由上下兩片暗紅色指爪構成，透過改變 Z 軸對稱偏移量（+gap 與 -gap）夾持或放開中央組裝柱上的工件。',
+        math: 'const gap = 0.16 + (lg / 100) * 0.22;\nleftFingerFront.position.z = +gap;\nleftFingerBack.position.z  = -gap;'
+      },
+      rightStation: {
+        badge: '節點解析 · rightStationGroup',
+        badgeBg: 'bg-orange-600',
+        axis: '固定立柱 (1.78, 0.24, -0.55)',
+        title: '右側垂直滑台＋水平真空吸盤站',
+        desc: '位於機台右側的雙軸龍門氣壓站，包含深灰主立柱、右側亮銀直線導軌與後方銀色圓柱料管。',
+        math: 'rightStation.position.set(1.78, 0.24, -0.55);'
+      },
+      rightLift: {
+        badge: '節點解析 · rightLiftGroup',
+        badgeBg: 'bg-orange-500',
+        axis: 'position.y (垂直 Z 軸升降)',
+        title: '右臂垂直 Z 軸滑座',
+        desc: '負責控制右側真空搬運臂的高低位置，下降時可將吸附的黃色方塊精準放置到中央組裝芯軸上。',
+        math: 'rightLiftGroup.position.y = 0.85 + (rz / 100) * 1.95;'
+      },
+      rightExtend: {
+        badge: '節點解析 · rightExtendGroup',
+        badgeBg: 'bg-orange-700',
+        axis: 'position.x (水平 X 軸伸出)',
+        title: '右臂水平伸出滑台與白色真空軟管',
+        desc: '掛載於 rightLiftGroup 之下，沿著負 X 軸向中央站伸出，頂部連接一條由 TubeGeometry 繪製的白色弧形真空負壓管。',
+        math: 'rightExtendGroup.position.x = -0.45 - (rx / 100) * 1.15;'
+      },
+      suction: {
+        badge: '節點解析 · suctionHead',
+        badgeBg: 'bg-amber-600',
+        axis: 'attach() 動態父節點切換',
+        title: '真空吸盤頭與黃色方塊工件',
+        desc: '當真空電磁閥 ON 時，呼叫 suctionHead.attach(yellowBlock) 讓工件隨吸盤移動；當 OFF 釋放時，將工件掛回 stationRoot 並停留在中央組裝座上方。',
+        math: 'if (vacuumOn) suctionHead.attach(yellowBlock);\nelse stationRoot.attach(yellowBlock);'
+      }
+    };
+
+    window.selectFkNode = function(nodeKey) {
+      const data = fkNodesData[nodeKey];
+      if (!data) return;
+
+      ['root', 'j1', 'j2', 'j3', 'j4', 'j5', 'gripper'].forEach(k => {
+        const rect = document.getElementById(`fk-rect-${k}`);
+        if (rect) rect.setAttribute('stroke-width', k === nodeKey ? '3.5' : '1.5');
+      });
+
+      const badge = document.getElementById('fk-detail-badge');
+      badge.className = `px-3 py-1 rounded-full ${data.badgeBg} text-white text-xs font-bold`;
+      badge.textContent = data.badge;
+      document.getElementById('fk-detail-axis').textContent = data.axis;
+      document.getElementById('fk-detail-title').textContent = data.title;
+      document.getElementById('fk-detail-desc').textContent = data.desc;
+      document.getElementById('fk-detail-math').innerHTML = data.math.replace(/\n/g, '<br/>');
+    };
+  </script>
+
+  <!-- =========================================================
+       內嵌於教學網頁中的真實可互動 Three.js 機電整合丙級第二題模擬器
+       ========================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    window.addEventListener('load', () => {
+      const container = document.getElementById('robot-canvas-container');
+      const wrapper = document.getElementById('robot-canvas-wrapper');
+      if (!container || !wrapper) return;
+
+      // 1. 建立場景、相機與渲染器
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x141821);
+      scene.fog = new THREE.Fog(0x141821, 15, 42);
+
+      const width = wrapper.clientWidth || 640;
+      const height = wrapper.clientHeight || 520;
+
+      const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+      camera.position.set(-2.3, 5.2, 7.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // 滑鼠與觸控視角控制器
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.target.set(0.05, 1.55, 0.1);
+
+      // 2. 燈光與地面網格
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
+      dirLight.position.set(-4.5, 11.5, 7.5);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      const d = 6.5;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.5);
+      rimLight.position.set(6, 5, -6);
+      scene.add(rimLight);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(45, 45),
+        new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.9, metalness: 0.05 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+      gridHelper.position.y = 0.004;
+      scene.add(gridHelper);
+
+      // 3. PBR 工業檢定機台材質定義 (精準對齊參考圖片配色)
+      const matAlumLight   = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.65, roughness: 0.3 });
+      const matAlumMid     = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.58, roughness: 0.38 });
+      const matDarkSteel   = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.68, roughness: 0.36 });
+      const matPanelSlate  = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.45, roughness: 0.45 });
+      const matBlack       = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.25, roughness: 0.55 });
+      const matCrimson     = new THREE.MeshStandardMaterial({ color: 0x8b151e, metalness: 0.55, roughness: 0.28 });
+      const matRedBright   = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.2, roughness: 0.42 });
+      const matYellowWork  = new THREE.MeshStandardMaterial({ color: 0xcab55b, metalness: 0.12, roughness: 0.52 });
+      const matYellowCollar= new THREE.MeshStandardMaterial({ color: 0xd9c84e, metalness: 0.15, roughness: 0.45 });
+      const matBlueValve   = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.25, roughness: 0.38 });
+      const matGreenBtn    = new THREE.MeshStandardMaterial({ color: 0x16a34a, metalness: 0.2, roughness: 0.4 });
+      const matPinkBtn     = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, metalness: 0.1, roughness: 0.45 });
+      const matWhiteTube   = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.08, roughness: 0.32 });
+      const matLedBlue     = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 });
+
+      function addBox(parent, w, h, d, mat, x = 0, y = 0, z = 0) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      function addCyl(parent, rt, rb, h, mat, x = 0, y = 0, z = 0, radialSeg = 24, openEnded = false) {
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, radialSeg, 1, openEnded), mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      // 4. 階層式組裝：機電整合丙級第二題總成 (stationRoot)
+      const stationRoot = new THREE.Group();
+      scene.add(stationRoot);
+
+      // ---------------------------------------------------------
+      // 子系統 A：鋁擠型溝槽底板 (12 條橫向 T 型溝槽)
+      // ---------------------------------------------------------
+      const baseboardGroup = new THREE.Group();
+      stationRoot.add(baseboardGroup);
+
+      // 左側較亮銀白區段與主體鋁合金底板
+      addBox(baseboardGroup, 1.35, 0.24, 4.25, matAlumLight, -2.45, 0.12, 0);
+      addBox(baseboardGroup, 4.95, 0.24, 4.25, matAlumMid, 0.7, 0.12, 0);
+      // 前緣包邊金屬條
+      addBox(baseboardGroup, 6.3, 0.26, 0.08, matAlumMid, 0.025, 0.13, 2.13);
+
+      // 12 條橫向 T 型溝槽暗線
+      for (let i = -5; i <= 5; i++) {
+        addBox(baseboardGroup, 6.32, 0.035, 0.045, matBlack, 0.025, 0.245, i * 0.34);
+      }
+
+      // ---------------------------------------------------------
+      // 子系統 B：左側垂直氣缸＋平行夾爪站 (Left Gripper Station)
+      // ---------------------------------------------------------
+      const leftStationGroup = new THREE.Group();
+      leftStationGroup.position.set(-2.22, 0.24, -0.45);
+      stationRoot.add(leftStationGroup);
+
+      // 底座法蘭與垂直鋁擠型立柱
+      addBox(leftStationGroup, 0.88, 0.16, 0.88, matDarkSteel, 0, 0.08, 0);
+      addBox(leftStationGroup, 0.72, 0.14, 0.72, matAlumMid, 0, 0.23, 0);
+      addBox(leftStationGroup, 0.56, 3.32, 0.56, matAlumMid, -0.05, 1.95, 0);
+      addBox(leftStationGroup, 0.12, 3.32, 0.52, matAlumLight, -0.32, 1.95, 0);
+      // 頂部端蓋
+      addBox(leftStationGroup, 0.82, 0.22, 0.74, matAlumMid, 0, 3.68, 0);
+      addBox(leftStationGroup, 0.84, 0.07, 0.76, matAlumLight, 0, 3.81, 0);
+
+      // 黑色垂直導桿與上下極限開關塊
+      addCyl(leftStationGroup, 0.06, 0.06, 3.3, matBlack, 0.22, 1.92, 0.24);
+      addBox(leftStationGroup, 0.18, 0.18, 0.18, matDarkSteel, 0.26, 2.95, 0.24);
+      addBox(leftStationGroup, 0.18, 0.18, 0.18, matDarkSteel, 0.26, 0.92, 0.24);
+
+      // 後方藍色 5/2 電磁閥組 (Solenoid Valve Bank)
+      const valveBank = new THREE.Group();
+      valveBank.position.set(0.45, 0.0, -0.68);
+      leftStationGroup.add(valveBank);
+      addBox(valveBank, 0.96, 0.14, 0.36, matAlumMid, 0.32, 0.07, 0);
+      addBox(valveBank, 0.22, 0.36, 0.32, matAlumLight, -0.02, 0.26, 0);
+      for (let v = 0; v < 4; v++) {
+        addBox(valveBank, 0.15, 0.44, 0.3, matBlueValve, 0.2 + v * 0.18, 0.3, 0);
+      }
+
+      // 藍色氣壓軟管 (從左側立柱後方弧形連向中央後方電磁閥)
+      const blueHoseCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.05, 2.75, -0.22),
+        new THREE.Vector3(1.15, 1.85, -0.52),
+        new THREE.Vector3(2.25, 1.15, -0.82)
+      ]);
+      const blueHose = new THREE.Mesh(new THREE.TubeGeometry(blueHoseCurve, 28, 0.032, 12, false), matBlueValve);
+      blueHose.castShadow = true;
+      leftStationGroup.add(blueHose);
+
+      // 左臂垂直升降滑座 (leftLiftGroup)
+      const leftLiftGroup = new THREE.Group();
+      leftLiftGroup.position.set(0.18, 1.65, 0.12);
+      leftStationGroup.add(leftLiftGroup);
+
+      addBox(leftLiftGroup, 0.5, 0.54, 0.56, matDarkSteel, 0, 0, 0);
+      // 暗紅色氣缸前/後安裝法蘭板與黑色旋轉/伸縮缸
+      addBox(leftLiftGroup, 0.12, 0.82, 0.64, matCrimson, 0.31, 0.05, 0);
+      const leftCylBody = addCyl(leftLiftGroup, 0.23, 0.23, 0.52, matDarkSteel, 0.63, 0.05, 0);
+      leftCylBody.rotation.z = Math.PI / 2;
+      addBox(leftLiftGroup, 0.14, 0.14, 0.52, matBlack, 0.63, 0.05, 0); // 缸體感測環
+      addBox(leftLiftGroup, 0.12, 0.72, 0.56, matCrimson, 0.95, 0.05, 0);
+      // 灰色延伸連桿臂
+      addBox(leftLiftGroup, 0.58, 0.34, 0.36, matAlumMid, 1.28, 0.05, 0);
+
+      // 左臂平行氣動夾爪 (leftGripperGroup -> 雙指對稱開合)
+      const leftGripperGroup = new THREE.Group();
+      leftGripperGroup.position.set(1.56, 0.08, 0);
+      leftLiftGroup.add(leftGripperGroup);
+
+      const leftFingerFront = addBox(leftGripperGroup, 0.68, 0.11, 0.08, matCrimson, 0.32, -0.05, 0.25);
+      addCyl(leftFingerFront, 0.035, 0.035, 0.13, matBlack, 0.16, 0, 0);
+      const leftFingerBack = addBox(leftGripperGroup, 0.68, 0.11, 0.08, matCrimson, 0.32, 0.09, -0.25);
+      addCyl(leftFingerBack, 0.035, 0.035, 0.13, matBlack, 0.16, 0, 0);
+
+      // ---------------------------------------------------------
+      // 子系統 C：中央組裝座、斜向出料滑槽與後方檢測站
+      // ---------------------------------------------------------
+      const centerStationGroup = new THREE.Group();
+      centerStationGroup.position.set(-0.05, 0.24, 0.35);
+      stationRoot.add(centerStationGroup);
+
+      // 前方組裝基座與三階組裝芯軸
+      addBox(centerStationGroup, 0.78, 0.66, 0.78, matDarkSteel, 0, 0.33, 0);
+      addCyl(centerStationGroup, 0.35, 0.37, 0.72, matAlumMid, 0, 0.96, 0);
+      addCyl(centerStationGroup, 0.36, 0.36, 0.08, matAlumLight, 0, 1.32, 0);
+      addCyl(centerStationGroup, 0.26, 0.26, 0.42, matBlack, 0, 1.54, 0);
+      addCyl(centerStationGroup, 0.17, 0.17, 0.14, matWhiteTube, 0, 1.8, 0);
+      addCyl(centerStationGroup, 0.07, 0.07, 0.28, matBlack, 0, 1.98, 0);
+
+      // 斜向出料滑槽 (Angled Discharge Chute)
+      const chuteGroup = new THREE.Group();
+      chuteGroup.position.set(0, 0.38, 0.68);
+      chuteGroup.rotation.x = 0.44;
+      centerStationGroup.add(chuteGroup);
+      addBox(chuteGroup, 0.58, 0.06, 1.32, matAlumMid, 0, 0, 0);
+      addBox(chuteGroup, 0.06, 0.16, 1.32, matDarkSteel, -0.29, 0.07, 0);
+      addBox(chuteGroup, 0.06, 0.16, 1.32, matDarkSteel, 0.29, 0.07, 0);
+
+      // 中央後方檢測環座與微動感測器
+      const rearBufferGroup = new THREE.Group();
+      rearBufferGroup.position.set(-0.62, 0.24, -0.78);
+      stationRoot.add(rearBufferGroup);
+      addBox(rearBufferGroup, 0.74, 0.14, 0.74, matDarkSteel, 0, 0.07, 0);
+      addBox(rearBufferGroup, 0.48, 0.88, 0.48, matDarkSteel, 0, 0.56, 0);
+      addCyl(rearBufferGroup, 0.36, 0.36, 0.26, matAlumMid, 0, 1.08, 0);
+      addBox(rearBufferGroup, 0.18, 0.14, 0.22, matBlack, -0.1, 1.32, -0.26);
+      addBox(rearBufferGroup, 0.06, 0.06, 0.06, matYellowWork, -0.1, 1.34, -0.14);
+
+      // 後方感測器端子排與藍色 LED 指示燈
+      addBox(stationRoot, 1.05, 0.26, 0.24, matDarkSteel, 0.15, 0.37, -0.92);
+      for (let led = 0; led < 4; led++) {
+        addCyl(stationRoot, 0.04, 0.04, 0.06, matLedBlue, -0.22 + led * 0.24, 0.52, -0.92);
+      }
+
+      // ---------------------------------------------------------
+      // 子系統 D：右側垂直滑台＋水平真空吸盤站 (Right Vacuum Gantry)
+      // ---------------------------------------------------------
+      const rightStationGroup = new THREE.Group();
+      rightStationGroup.position.set(1.78, 0.24, -0.55);
+      stationRoot.add(rightStationGroup);
+
+      // 右側立柱底座與雙層立柱（深灰主柱 + 亮銀導軌）
+      addBox(rightStationGroup, 0.88, 0.16, 0.88, matDarkSteel, 0, 0.08, 0);
+      addBox(rightStationGroup, 0.56, 3.85, 0.56, matDarkSteel, 0.14, 2.04, -0.05);
+      addBox(rightStationGroup, 0.62, 0.16, 0.62, matAlumMid, 0.14, 4.02, -0.05);
+      addBox(rightStationGroup, 0.52, 3.15, 0.16, matAlumMid, -0.06, 1.72, 0.24);
+      addBox(rightStationGroup, 0.32, 3.35, 0.28, matAlumLight, 0.44, 1.78, 0.28);
+
+      // 後方銀色圓柱料管
+      addCyl(rightStationGroup, 0.16, 0.16, 1.15, matAlumLight, -0.45, 0.62, -0.62);
+
+      // 右臂垂直 Z 軸滑座 (rightLiftGroup)
+      const rightLiftGroup = new THREE.Group();
+      rightLiftGroup.position.set(-0.15, 2.18, 0.15);
+      rightStationGroup.add(rightLiftGroup);
+
+      addBox(rightLiftGroup, 0.54, 0.56, 0.56, matAlumMid, 0.12, 0.18, -0.1);
+      addBox(rightLiftGroup, 0.16, 0.16, 0.16, matBlack, 0.35, 0.12, 0.15);
+      // 暗紅色水平線性滑台本體
+      addBox(rightLiftGroup, 0.88, 0.38, 0.34, matCrimson, -0.25, 0, 0.15);
+      const rightStopKnob = addCyl(rightLiftGroup, 0.12, 0.12, 0.12, matBlack, -0.15, -0.32, 0.15);
+      rightStopKnob.rotation.x = Math.PI / 2;
+
+      // 右臂水平伸出滑台 (rightExtendGroup)
+      const rightExtendGroup = new THREE.Group();
+      rightExtendGroup.position.set(-1.35, -0.04, 0.22);
+      rightLiftGroup.add(rightExtendGroup);
+
+      const redCylBarrel = addCyl(rightExtendGroup, 0.15, 0.15, 1.12, matCrimson, 0.45, 0.04, 0);
+      redCylBarrel.rotation.z = Math.PI / 2;
+      addBox(rightExtendGroup, 0.82, 0.28, 0.38, matCrimson, -0.32, -0.02, 0.08);
+
+      // 白色弧形真空負壓軟管 (連接吸盤頭頂部與滑台後方)
+      const vacTubeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.35, 0.12, 0.08),
+        new THREE.Vector3(0.08, 0.72, -0.04),
+        new THREE.Vector3(0.72, 0.32, -0.14)
+      ]);
+      const vacTubeMesh = new THREE.Mesh(new THREE.TubeGeometry(vacTubeCurve, 28, 0.032, 12, false), matWhiteTube);
+      vacTubeMesh.castShadow = true;
+      rightExtendGroup.add(vacTubeMesh);
+
+      // 真空吸盤頭與預設吸附的黃色方塊工件
+      const suctionHead = new THREE.Group();
+      suctionHead.position.set(-0.35, -0.16, 0.08);
+      rightExtendGroup.add(suctionHead);
+      addCyl(suctionHead, 0.08, 0.11, 0.08, matBlack, 0, -0.03, 0);
+
+      const yellowBlock = addBox(suctionHead, 0.54, 0.54, 0.54, matYellowWork, 0, -0.33, 0);
+
+      // ---------------------------------------------------------
+      // 子系統 E：左前斜頂操作按鈕盒 (Operator Control Box)
+      // ---------------------------------------------------------
+      const opBoxGroup = new THREE.Group();
+      opBoxGroup.position.set(-1.62, 0.24, 1.35);
+      stationRoot.add(opBoxGroup);
+
+      // 箱體與傾斜上蓋面板
+      addBox(opBoxGroup, 1.88, 0.52, 0.94, matPanelSlate, 0, 0.26, 0);
+      const topSlope = addBox(opBoxGroup, 1.86, 0.12, 0.92, matDarkSteel, 0, 0.54, 0);
+      topSlope.rotation.x = 0.08;
+
+      // 上排 4 顆按鈕 (白粉、黃、綠、黃底紅蘑菇頭緊急停止按鈕)
+      addCyl(opBoxGroup, 0.12, 0.12, 0.08, matBlack, -0.62, 0.61, -0.18);
+      addCyl(opBoxGroup, 0.095, 0.095, 0.09, matPinkBtn, -0.62, 0.64, -0.18);
+
+      addCyl(opBoxGroup, 0.12, 0.12, 0.08, matBlack, -0.22, 0.61, -0.18);
+      addCyl(opBoxGroup, 0.095, 0.095, 0.09, matYellowCollar, -0.22, 0.64, -0.18);
+
+      addCyl(opBoxGroup, 0.12, 0.12, 0.08, matBlack, 0.18, 0.61, -0.18);
+      addCyl(opBoxGroup, 0.095, 0.095, 0.09, matGreenBtn, 0.18, 0.64, -0.18);
+
+      // 緊急停止按鈕 (Emergency Stop)
+      addBox(opBoxGroup, 0.34, 0.08, 0.34, matYellowCollar, 0.58, 0.61, -0.18);
+      addCyl(opBoxGroup, 0.16, 0.13, 0.16, matRedBright, 0.58, 0.71, -0.18);
+
+      // 下排 2 顆黑色旋轉選擇開關與 1 顆綠色指示燈
+      [-0.55, -0.08].forEach(sx => {
+        addCyl(opBoxGroup, 0.11, 0.11, 0.07, matBlack, sx, 0.59, 0.18);
+        addBox(opBoxGroup, 0.04, 0.14, 0.18, matBlack, sx, 0.65, 0.18);
+      });
+      addCyl(opBoxGroup, 0.1, 0.1, 0.08, matGreenBtn, 0.42, 0.59, 0.16);
+
+      // ---------------------------------------------------------
+      // 子系統 F：右前工件備料杯 (1 紅 2 黑圓柱杯)
+      // ---------------------------------------------------------
+      const magGroup = new THREE.Group();
+      magGroup.position.set(1.58, 0.24, 1.24);
+      stationRoot.add(magGroup);
+
+      // 紅色中空工件杯
+      addCyl(magGroup, 0.25, 0.25, 0.38, matRedBright, 0, 0.19, 0, 28, true);
+      addCyl(magGroup, 0.19, 0.19, 0.34, matBlack, 0, 0.18, 0, 24);
+      // 兩顆黑色工件杯
+      addCyl(magGroup, 0.25, 0.25, 0.38, matBlack, 0.52, 0.19, -0.1, 28);
+      addCyl(magGroup, 0.25, 0.25, 0.38, matBlack, 1.02, 0.19, -0.2, 28, true);
+      addCyl(magGroup, 0.19, 0.19, 0.32, matDarkSteel, 1.02, 0.17, -0.2, 24);
+
+      // 5. 滑桿與真空按鈕綁定邏輯
+      const ui = {
+        lz: { slider: document.getElementById('slider-left-z'), label: document.getElementById('val-left-z') },
+        lg: { slider: document.getElementById('slider-left-grip'), label: document.getElementById('val-left-grip') },
+        rz: { slider: document.getElementById('slider-right-z'), label: document.getElementById('val-right-z') },
+        rx: { slider: document.getElementById('slider-right-x'), label: document.getElementById('val-right-x') },
+      };
+
+      const btnVac = document.getElementById('btn-vacuum');
+      const vacSubtext = document.getElementById('vac-subtext');
+      const simStatusBadge = document.getElementById('sim-status-badge');
+      const cycleStepText = document.getElementById('cycle-step-text');
+      let vacuumOn = true;
+
+      function setVacuumState(state, customStepMsg = null) {
+        vacuumOn = state;
+        if (vacuumOn) {
+          btnVac.textContent = '吸附中 (ON)';
+          btnVac.className = 'px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors';
+          vacSubtext.textContent = '目前狀態：ON（已吸附黃色方塊）';
+          simStatusBadge.textContent = '真空吸盤：吸附黃色工件中';
+          simStatusBadge.className = 'px-3 py-1 rounded-full bg-amber-500/90 text-slate-950 text-xs font-bold shadow-sm';
+
+          suctionHead.attach(yellowBlock);
+          yellowBlock.position.set(0, -0.33, 0);
+          yellowBlock.rotation.set(0, 0, 0);
+        } else {
+          btnVac.textContent = '已釋放 (OFF)';
+          btnVac.className = 'px-3.5 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold shadow-sm transition-colors';
+          vacSubtext.textContent = '目前狀態：OFF（工件置於組裝座）';
+          simStatusBadge.textContent = '真空吸盤：已釋放工件';
+          simStatusBadge.className = 'px-3 py-1 rounded-full bg-slate-700/90 text-slate-200 text-xs font-bold shadow-sm';
+
+          stationRoot.attach(yellowBlock);
+          yellowBlock.position.set(-0.05, 2.38, 0.35);
+          yellowBlock.rotation.set(0, 0, 0);
+        }
+        if (customStepMsg) cycleStepText.textContent = customStepMsg;
+      }
+
+      function updateMechanismPose() {
+        const lz = parseFloat(ui.lz.slider.value);
+        const lg = parseFloat(ui.lg.slider.value);
+        const rz = parseFloat(ui.rz.slider.value);
+        const rx = parseFloat(ui.rx.slider.value);
+
+        ui.lz.label.textContent = `${Math.round(lz)}%`;
+        ui.lg.label.textContent = `${Math.round(lg)}%`;
+        ui.rz.label.textContent = `${Math.round(rz)}%`;
+        ui.rx.label.textContent = `${Math.round(rx)}%`;
+
+        // 左臂 Z 軸升降
+        leftLiftGroup.position.y = 0.75 + (lz / 100) * 1.85;
+        // 左臂雙指對稱開合
+        const fingerGap = 0.16 + (lg / 100) * 0.24;
+        leftFingerFront.position.z = fingerGap;
+        leftFingerBack.position.z = -fingerGap;
+
+        // 右臂 Z 軸升降與負 X 軸水平伸出
+        rightLiftGroup.position.y = 0.85 + (rz / 100) * 1.95;
+        rightExtendGroup.position.x = -0.45 - (rx / 100) * 1.15;
+      }
+
+      let isAutoDemo = false;
+      const btnDemo = document.getElementById('btn-demo');
+
+      function toggleDemo(forceState) {
+        isAutoDemo = typeof forceState === 'boolean' ? forceState : !isAutoDemo;
+        if (isAutoDemo) {
+          btnDemo.innerHTML = '<i class="fa-solid fa-pause"></i> 自動循環：運行中';
+          btnDemo.classList.remove('bg-orange-500', 'hover:bg-orange-600');
+          btnDemo.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+        } else {
+          btnDemo.innerHTML = '<i class="fa-solid fa-play"></i> 機丙第二題自動循環演示';
+          btnDemo.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+          btnDemo.classList.add('bg-orange-500', 'hover:bg-orange-600');
+        }
+      }
+
+      Object.values(ui).forEach(({ slider }) => {
+        slider.addEventListener('input', () => {
+          if (isAutoDemo) {
+            toggleDemo(false);
+            cycleStepText.textContent = '手動微調模式：已切換為單軸手動控制';
+          }
+          updateMechanismPose();
+        });
+      });
+
+      btnVac.addEventListener('click', () => {
+        if (isAutoDemo) toggleDemo(false);
+        setVacuumState(!vacuumOn, !vacuumOn ? '手動開啟真空吸盤：吸附黃色工件' : '手動關閉真空吸盤：釋放工件至中央組裝座');
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        toggleDemo(false);
+        ui.lz.slider.value = 48;
+        ui.lg.slider.value = 65;
+        ui.rz.slider.value = 68;
+        ui.rx.slider.value = 78;
+        setVacuumState(true, '復位歸零完成：雙臂回到基準待機位置');
+        updateMechanismPose();
+      });
+
+      btnDemo.addEventListener('click', () => toggleDemo());
+
+      updateMechanismPose();
+
+      // 6. 響應式畫布尺寸調整
+      const resizeObserver = new ResizeObserver(() => {
+        const w = wrapper.clientWidth;
+        const h = wrapper.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      });
+      resizeObserver.observe(wrapper);
+
+      // 7. 機電整合丙級第二題 8 秒循環狀態機與渲染迴圈
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (isAutoDemo) {
+          const t = clock.getElapsedTime() % 8.0;
+          if (t < 2.0) {
+            // 階段 1：右臂帶著黃色方塊下降至中央組裝芯軸上方，左臂張開準備
+            const p = t / 2.0;
+            ui.rx.slider.value = 78;
+            ui.rz.slider.value = 68 - p * 22; // 68 -> 46
+            ui.lz.slider.value = 48 + p * 12; // 48 -> 60
+            ui.lg.slider.value = 65 + p * 25; // 65 -> 90
+            if (!vacuumOn) setVacuumState(true);
+            cycleStepText.textContent = '步驟 1/4：右臂垂直氣缸下降，將黃色工件對準中央組裝芯軸';
+          } else if (t < 4.0) {
+            // 階段 2：真空釋放工件，左臂平行夾爪閉合夾持定位
+            const p = (t - 2.0) / 2.0;
+            if (vacuumOn) setVacuumState(false);
+            ui.lg.slider.value = 90 - p * 75; // 90 -> 15 (夾緊)
+            ui.rz.slider.value = 46 + p * 36; // 46 -> 82 (右臂上升脫離)
+            cycleStepText.textContent = '步驟 2/4：真空吸盤釋放工件，左臂平行夾爪閉合夾持定位';
+          } else if (t < 6.0) {
+            // 階段 3：右臂水平氣缸縮回待機，左臂夾爪鬆開完成組立
+            const p = (t - 4.0) / 2.0;
+            ui.rx.slider.value = 78 - p * 60; // 78 -> 18 (右臂縮回)
+            ui.lg.slider.value = 15 + p * 75; // 15 -> 90 (左爪張開)
+            cycleStepText.textContent = '步驟 3/4：右臂水平氣缸縮回原點，左臂平行夾爪張開鬆開工件';
+          } else {
+            // 階段 4：右臂重新伸出下降吸附工件並回到基準高度，準備下一循環
+            const p = (t - 6.0) / 2.0;
+            ui.rx.slider.value = 18 + p * 60; // 18 -> 78
+            ui.lz.slider.value = 60 - p * 12; // 60 -> 48
+            ui.lg.slider.value = 90 - p * 25; // 90 -> 65
+            if (p < 0.5) {
+              ui.rz.slider.value = 82 - (p * 2) * 36; // 82 -> 46 下降觸碰工件
+              cycleStepText.textContent = '步驟 4/4：右臂伸出下降重新真空吸附工件，準備下一循環';
+            } else {
+              if (!vacuumOn) setVacuumState(true);
+              ui.rz.slider.value = 46 + ((p - 0.5) * 2) * 22; // 46 -> 68 吸起復位
+            }
+          }
+          updateMechanismPose();
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    });
+  </script>
+</body>
+</html>
