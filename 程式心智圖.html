@@ -61,6 +61,7 @@
       background: radial-gradient(circle at 50% 50%, #151e2e 0%, #0b0f19 100%);
       cursor: grab;
       user-select: none;
+      touch-action: none;
     }
     .mindmap-viewport:active {
       cursor: grabbing;
@@ -177,6 +178,38 @@
       padding: 1.5rem;
       flex: 1;
     }
+    @media (max-width: 768px) {
+      .top-navbar {
+        padding: 0 0.75rem;
+        height: 54px;
+        gap: 0.5rem;
+      }
+      .floating-toolbar {
+        left: 0.5rem;
+        right: 0.5rem;
+        top: 0.5rem;
+        border-radius: 14px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 0.35rem 0.5rem;
+      }
+      .floating-toolbar::-webkit-scrollbar {
+        display: none;
+      }
+      .filter-pill, .control-btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .detail-drawer {
+        width: 100vw;
+        max-width: 100vw;
+      }
+      .drawer-content {
+        padding: 1rem;
+      }
+    }
     /* 滾動條 */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: #0f172a; }
@@ -247,9 +280,9 @@
           <i class="fa-solid fa-diagram-project"></i>
         </span>
         <div>
-          <h1 class="font-extrabold text-base text-white tracking-tight flex items-center gap-2">
-            程式心智圖 (1:1 複刻全景心智圖版)
-            <span class="text-2xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <h1 class="font-extrabold text-sm sm:text-base text-white tracking-tight flex items-center gap-2">
+            程式心智圖
+            <span class="hidden md:inline-block text-2xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               58 節點全收錄 · 應用與程式重點深潛
             </span>
           </h1>
@@ -730,6 +763,46 @@
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.12 : 0.88;
         zoom(factor);
+      });
+
+      // 手機單指觸控拖曳 & 雙指捏合縮放
+      let touchPinchDist = 0;
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.target.closest('#detailDrawer') || e.target.closest('.floating-toolbar')) return;
+        if (e.touches.length === 1) {
+          isDragging = true;
+          startX = e.touches[0].clientX - translateX;
+          startY = e.touches[0].clientY - translateY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          touchPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      viewport.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          e.preventDefault();
+          translateX = e.touches[0].clientX - startX;
+          translateY = e.touches[0].clientY - startY;
+          updateTransform();
+        } else if (e.touches.length === 2 && touchPinchDist > 0) {
+          e.preventDefault();
+          const newDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const factor = newDist / touchPinchDist;
+          touchPinchDist = newDist;
+          zoom(factor);
+        }
+      }, { passive: false });
+
+      viewport.addEventListener('touchend', () => {
+        isDragging = false;
+        touchPinchDist = 0;
       });
     }
 
