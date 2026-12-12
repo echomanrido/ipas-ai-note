@@ -1008,22 +1008,37 @@
         /* SVG Node Interactions */
         .mindmap-node {
             cursor: pointer;
-            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: opacity 0.25s ease;
         }
 
-        .mindmap-node:hover circle {
-            filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25));
-            transform-origin: center;
+        .mindmap-node:hover .uml-card-frame {
+            filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.16));
         }
 
-        .mindmap-node:hover text {
-            font-weight: 800;
+        .mindmap-node.uml-row rect.uml-row-bg {
+            fill: transparent;
+            transition: fill 0.15s ease;
         }
 
-        .mindmap-node.active-highlight circle {
+        .mindmap-node.uml-row:hover rect.uml-row-bg {
+            fill: rgba(37, 99, 235, 0.08);
+        }
+
+        .mindmap-node.uml-row:hover text {
+            font-weight: 700;
+            fill: #1d4ed8;
+        }
+
+        .mindmap-node.active-highlight .uml-card-frame {
             stroke: #f59e0b !important;
-            stroke-width: 4px !important;
+            stroke-width: 3px !important;
             animation: nodePulse 1.5s infinite;
+        }
+
+        .mindmap-node.uml-row.active-highlight rect.uml-row-bg {
+            fill: rgba(245, 158, 11, 0.18) !important;
+            stroke: #f59e0b;
+            stroke-width: 1.5px;
         }
 
         @keyframes nodePulse {
@@ -6384,7 +6399,7 @@
                     </div>
 
                     <!-- SVG Root Element -->
-                    <svg id="mindmapSvg" class="mindmap-svg" viewBox="0 0 1450 960" xmlns="http://www.w3.org/2000/svg">
+                    <svg id="mindmapSvg" class="mindmap-svg" viewBox="0 0 1620 940" xmlns="http://www.w3.org/2000/svg">
                         <!-- Populated dynamically by renderMindmapSvg() -->
                     </svg>
 
@@ -6961,7 +6976,8 @@
                 { id: 'semi_pseudo', name: '偽標籤', x: 830, y: 705, r: 18, color: '#d8b4fe', textColor: '#581c87', category: 'semi', desc: '設定機率門檻 (Threshold)，將高信心之模型預測輸出直接賦予偽標籤納入損失訓練。' },
                 { id: 'semi_co', name: '協同訓練', x: 620, y: 865, r: 18, color: '#d8b4fe', textColor: '#581c87', category: 'semi', desc: '將特徵分割為兩個充分獨立視角 (Views)，兩個獨立模型相互為對方提供高信心偽標籤。' },
                 { id: 'semi_prop', name: '標籤傳播', x: 830, y: 865, r: 18, color: '#d8b4fe', textColor: '#581c87', category: 'semi', desc: '構建樣本幾何拓撲圖 (Graph)，依據節點邊權重矩陣將標籤平滑擴散至無標籤樣本。' },
-                { id: 'semi_consist', name: '一致性正則化', x: 725, y: 930, r: 18, color: '#d8b4fe', textColor: '#581c87', category: 'semi', desc: '強制模型對施加微小噪聲/資料增強之同一樣本，輸出高度一致穩健的預測機率分佈。' }
+                { id: 'semi_consist', name: '一致性正則化', x: 725, y: 930, r: 18, color: '#d8b4fe', textColor: '#581c87', category: 'semi', desc: '強制模型對施加微小噪聲/資料增強之同一樣本，輸出高度一致穩健的預測機率分佈。' },
+                { id: 'm_semi_1', name: '半監督評估指標', x: 1125, y: 760, r: 17, color: '#f43f5e', textColor: '#ffffff', category: 'semi', isMetric: true, desc: '半監督評估：偽標籤準確率、測試集準確率與一致性損失。', metric: 'Pseudo-label Acc, Test Accuracy, Label Consistency' }
             ],
             links: [
                 // 核心至四大範式
@@ -7079,145 +7095,338 @@
             }
         }
 
-        // Render Mindmap SVG
+        // Render Mindmap SVG (UML Class Diagram Style)
         function renderMindmapSvg() {
             const svg = document.getElementById('mindmapSvg');
             svg.innerHTML = '';
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+            const el = (tag, attrs = {}, textContent = null) => {
+                const node = document.createElementNS(SVG_NS, tag);
+                for (const [k, v] of Object.entries(attrs)) {
+                    node.setAttribute(k, v);
+                }
+                if (textContent !== null) node.textContent = textContent;
+                return node;
+            };
 
-            // 1. Definition filters for soft shadows
-            const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+            // 1. Defs: Shadow filter
+            const defs = el('defs');
             defs.innerHTML = `
-                <filter id="nodeShadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+                <filter id="nodeShadow" x="-15%" y="-15%" width="130%" height="130%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.1"/>
                 </filter>
             `;
             svg.appendChild(defs);
 
-            // Container group for pan/zoom
-            const rootG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            rootG.id = 'mindmapRootG';
+            const rootG = el('g', { id: 'mindmapRootG' });
             svg.appendChild(rootG);
 
-            // 2. Background Category Boxes
-            const boxesG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            boxesG.id = 'mindmapBoxesG';
+            // 2. UML Package Containers
+            const boxesG = el('g', { id: 'mindmapBoxesG' });
+            const packages = [
+                { id: 'bg_supervised', lblId: 'lbl_supervised', cat: 'supervised', x: 24, y: 175, w: 452, h: 435, tabW: 258, fill: '#f0fdf4', stroke: '#16a34a', tabFill: '#dcfce7', textColor: '#14532d', label: '監督式學習 (Supervised Learning)' },
+                { id: 'bg_unsupervised', lblId: 'lbl_unsupervised', cat: 'unsupervised', x: 500, y: 175, w: 456, h: 435, tabW: 280, fill: '#f0f9ff', stroke: '#0284c7', tabFill: '#e0f2fe', textColor: '#0c4a6e', label: '非監督式學習 (Unsupervised Learning)' },
+                { id: 'bg_semi', lblId: 'lbl_semi', cat: 'semi', x: 980, y: 175, w: 290, h: 305, tabW: 282, fill: '#faf5ff', stroke: '#9333ea', tabFill: '#f3e8ff', textColor: '#581c87', label: '半監督式學習 (Semi-Supervised Learning)' },
+                { id: 'bg_rl', lblId: 'lbl_rl', cat: 'rl', x: 1294, y: 175, w: 302, h: 305, tabW: 266, fill: '#fffbeb', stroke: '#d97706', tabFill: '#fef3c7', textColor: '#78350f', label: '強化學習 (Reinforcement Learning)' }
+            ];
 
-            // 監督式學習卡片
-            boxesG.innerHTML += `
-                <rect id="bg_supervised" x="30" y="150" width="510" height="740" rx="24" fill="#f0fdf4" stroke="#86efac" stroke-width="1.8" opacity="0.95"/>
-                <text id="lbl_supervised" x="520" y="180" text-anchor="end" fill="#15803d" font-size="15" font-weight="800">監督式學習</text>
-            `;
-            // 非監督式學習卡片
-            boxesG.innerHTML += `
-                <rect id="bg_unsupervised" x="800" y="150" width="620" height="460" rx="24" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.8" opacity="0.95"/>
-                <text id="lbl_unsupervised" x="825" y="180" text-anchor="start" fill="#0369a1" font-size="15" font-weight="800">非監督式學習</text>
-            `;
-            // 強化學習卡片
-            boxesG.innerHTML += `
-                <rect id="bg_rl" x="960" y="640" width="460" height="290" rx="24" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.8" opacity="0.95"/>
-                <text id="lbl_rl" x="985" y="670" text-anchor="start" fill="#b45309" font-size="15" font-weight="800">強化學習</text>
-            `;
-            // 半監督式學習卡片
-            boxesG.innerHTML += `
-                <rect id="bg_semi" x="510" y="640" width="430" height="330" rx="24" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.8" opacity="0.95"/>
-                <text id="lbl_semi" x="535" y="670" text-anchor="start" fill="#7e22ce" font-size="15" font-weight="800">半監督式學習</text>
-            `;
-            // 核心機器學習卡片
-            boxesG.innerHTML += `
-                <rect id="bg_core" x="585" y="375" width="180" height="120" rx="20" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
-            `;
+            packages.forEach(p => {
+                const pg = el('g', { id: p.id, 'data-category': p.cat, style: 'transition: opacity 0.25s ease;' });
+                // Package Tab
+                pg.appendChild(el('path', {
+                    d: `M ${p.x + 8} ${p.y - 26} H ${p.x + p.tabW - 10} Q ${p.x + p.tabW} ${p.y - 26} ${p.x + p.tabW + 6} ${p.y} H ${p.x} V ${p.y - 18} Q ${p.x} ${p.y - 26} ${p.x + 8} ${p.y - 26} Z`,
+                    fill: p.tabFill, stroke: p.stroke, 'stroke-width': '1.6'
+                }));
+                pg.appendChild(el('text', {
+                    id: p.lblId, x: p.x + 12, y: p.y - 8,
+                    fill: p.textColor, 'font-size': '12.5', 'font-weight': '800'
+                }, p.label));
+                // Package Main Frame
+                pg.appendChild(el('rect', {
+                    x: p.x, y: p.y, width: p.w, height: p.h, rx: 10,
+                    fill: p.fill, stroke: p.stroke, 'stroke-width': '1.8'
+                }));
+                boxesG.appendChild(pg);
+            });
             rootG.appendChild(boxesG);
 
-            // 3. Render Link Lines (Dashed Gray Lines)
-            const linksG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            linksG.id = 'mindmapLinksG';
+            // 3. UML Relationship Lines (Generalization & <<uses>> Dependencies)
+            const linksG = el('g', { id: 'mindmapLinksG' });
 
-            const nodeMap = {};
-            MINDMAP_DATA.nodes.forEach(n => { nodeMap[n.id] = n; });
+            const addOrthogonalLine = (pts, cat, dashed = false) => {
+                const path = el('path', {
+                    d: pts, fill: 'none', stroke: '#334155',
+                    'stroke-width': '1.8',
+                    'data-category': cat,
+                    style: 'transition: opacity 0.25s ease;'
+                });
+                if (dashed) path.setAttribute('stroke-dasharray', '6,5');
+                linksG.appendChild(path);
+            };
 
-            MINDMAP_DATA.links.forEach((link, idx) => {
-                const src = nodeMap[link.from];
-                const dst = nodeMap[link.to];
-                if (src && dst) {
-                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-                    line.setAttribute('x1', src.x);
-                    line.setAttribute('y1', src.y);
-                    line.setAttribute('x2', dst.x);
-                    line.setAttribute('y2', dst.y);
-                    line.setAttribute('stroke', '#94a3b8');
-                    line.setAttribute('stroke-width', '1.8');
-                    line.setAttribute('stroke-dasharray', '5,5');
-                    line.setAttribute('data-category', link.category);
-                    line.setAttribute('id', `link_${link.from}_${link.to}`);
-                    line.style.transition = 'opacity 0.25s ease';
-                    linksG.appendChild(line);
-                }
-            });
+            const addHollowTriangle = (cx, tipY, cat) => {
+                linksG.appendChild(el('polygon', {
+                    points: `${cx},${tipY} ${cx - 8},${tipY + 13} ${cx + 8},${tipY + 13}`,
+                    fill: '#ffffff', stroke: '#334155', 'stroke-width': '1.8',
+                    'data-category': cat, style: 'transition: opacity 0.25s ease;'
+                }));
+            };
+
+            const addUsesArrow = (x1, y1, y2, cat) => {
+                addOrthogonalLine(`M ${x1} ${y1} V ${y2 - 2}`, cat, true);
+                // Open arrowhead pointing down
+                linksG.appendChild(el('path', {
+                    d: `M ${x1 - 5} ${y2 - 9} L ${x1} ${y2 - 1} L ${x1 + 5} ${y2 - 9}`,
+                    fill: 'none', stroke: '#334155', 'stroke-width': '1.8',
+                    'data-category': cat, style: 'transition: opacity 0.25s ease;'
+                }));
+                // <<uses>> badge
+                const midY = (y1 + y2) / 2;
+                const bg = el('rect', {
+                    x: x1 - 28, y: midY - 10, width: 56, height: 18, rx: 4,
+                    fill: '#f8fafc', 'data-category': cat, style: 'transition: opacity 0.25s ease;'
+                });
+                const txt = el('text', {
+                    x: x1, y: midY + 3, 'text-anchor': 'middle',
+                    fill: '#475569', 'font-size': '11.5', 'font-weight': '600',
+                    'data-category': cat, style: 'transition: opacity 0.25s ease;'
+                }, '«uses»');
+                linksG.appendChild(bg);
+                linksG.appendChild(txt);
+            };
+
+            // Top Generalization: 4 main paradigms -> MachineLearning
+            addOrthogonalLine('M 810 94 V 128', 'all');
+            addOrthogonalLine('M 250 195 V 128 H 810', 'supervised');
+            addOrthogonalLine('M 728 195 V 128 H 810', 'unsupervised');
+            addOrthogonalLine('M 1125 200 V 128 H 810', 'semi');
+            addOrthogonalLine('M 1445 200 V 128 H 810', 'rl');
+            addHollowTriangle(810, 95, 'all');
+
+            // Supervised Subclasses -> sup_main (center x=250, bottom=259)
+            addOrthogonalLine('M 250 259 V 282', 'supervised');
+            addOrthogonalLine('M 128 302 V 282 H 347 V 302', 'supervised');
+            addHollowTriangle(250, 260, 'supervised');
+
+            // Unsupervised Subclasses -> unsup_main (center x=728, bottom=259)
+            addOrthogonalLine('M 728 259 V 282', 'unsupervised');
+            addOrthogonalLine('M 623 302 V 282 H 844 V 302', 'unsupervised');
+            addHollowTriangle(728, 260, 'unsupervised');
+
+            // <<uses>> Dependencies to Bottom Red Interfaces (y=695)
+            addUsesArrow(128, 450, 695, 'supervised');
+            addUsesArrow(347, 528, 695, 'supervised');
+            addUsesArrow(623, 450, 695, 'unsupervised');
+            addUsesArrow(844, 424, 695, 'unsupervised');
+            addUsesArrow(1125, 390, 695, 'semi');
+            addUsesArrow(1445, 364, 695, 'rl');
+
             rootG.appendChild(linksG);
 
-            // 4. Render Nodes
-            const nodesG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            nodesG.id = 'mindmapNodesG';
+            // 4. Render UML Class & Interface Cards
+            const nodesG = el('g', { id: 'mindmapNodesG' });
 
-            MINDMAP_DATA.nodes.forEach(node => {
-                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                g.setAttribute('class', 'mindmap-node');
-                g.setAttribute('id', `node_${node.id}`);
-                g.setAttribute('data-id', node.id);
-                g.setAttribute('data-category', node.category);
-                g.onclick = () => onMindmapNodeClick(node.id);
-                g.ondblclick = () => onMindmapNodeDblClick(node.id);
+            const bindNodeEvents = (g, nodeId) => {
+                g.onclick = (e) => { e.stopPropagation(); onMindmapNodeClick(nodeId); };
+                g.ondblclick = (e) => { e.stopPropagation(); onMindmapNodeDblClick(nodeId); };
+            };
 
-                // Circle Element
-                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                circle.setAttribute('cx', node.x);
-                circle.setAttribute('cy', node.y);
-                circle.setAttribute('r', node.r);
-                circle.setAttribute('fill', node.color);
-                circle.setAttribute('filter', 'url(#nodeShadow)');
-                circle.setAttribute('stroke', '#ffffff');
-                circle.setAttribute('stroke-width', '2');
-                g.appendChild(circle);
-
-                // Label Text
-                if (node.isMetric) {
-                    // 評估指標節點：文字置中在粉紅小球內
-                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                    text.setAttribute('x', node.x);
-                    text.setAttribute('y', node.y + 3.5);
-                    text.setAttribute('text-anchor', 'middle');
-                    text.setAttribute('fill', '#ffffff');
-                    text.setAttribute('font-size', '9.5');
-                    text.setAttribute('font-weight', '700');
-                    text.textContent = '評估指標';
-                    g.appendChild(text);
-                } else if (node.r >= 22) {
-                    // 主範式與核心節點：文字置中在大圓球內
-                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                    text.setAttribute('x', node.x);
-                    text.setAttribute('y', node.y + 4.5);
-                    text.setAttribute('text-anchor', 'middle');
-                    text.setAttribute('fill', node.textColor || '#ffffff');
-                    text.setAttribute('font-size', node.r >= 26 ? '12' : '11');
-                    text.setAttribute('font-weight', '700');
-                    text.textContent = node.name;
-                    g.appendChild(text);
-                } else {
-                    // 演算法節點：外圍顯示文字標籤（圓球旁）
-                    const isLeftColumn = node.category === 'supervised';
-                    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-                    text.setAttribute('x', isLeftColumn ? node.x - 24 : node.x + 24);
-                    text.setAttribute('y', node.y + 4);
-                    text.setAttribute('text-anchor', isLeftColumn ? 'end' : 'start');
-                    text.setAttribute('fill', '#1e293b');
-                    text.setAttribute('font-size', '11.5');
-                    text.setAttribute('font-weight', '700');
-                    text.textContent = node.name;
-                    g.appendChild(text);
-                }
-
-                nodesG.appendChild(g);
+            // 4a. Top Abstract Class: MachineLearning
+            const coreG = el('g', {
+                class: 'mindmap-node', id: 'node_core_ml', 'data-id': 'core_ml', 'data-category': 'all'
             });
+            bindNodeEvents(coreG, 'core_ml');
+            coreG.appendChild(el('rect', {
+                class: 'uml-card-frame', x: 695, y: 22, width: 230, height: 72, rx: 8,
+                fill: '#1e293b', stroke: '#0f172a', 'stroke-width': '1.8', filter: 'url(#nodeShadow)'
+            }));
+            coreG.appendChild(el('text', { x: 810, y: 41, 'text-anchor': 'middle', fill: '#cbd5e1', 'font-size': '11.5', 'font-weight': '600' }, '«abstract»'));
+            coreG.appendChild(el('text', { x: 810, y: 61, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '15', 'font-weight': '800' }, '機器學習'));
+            coreG.appendChild(el('text', { x: 810, y: 80, 'text-anchor': 'middle', fill: '#e2e8f0', 'font-size': '13', 'font-weight': '700' }, '(MachineLearning)'));
+            nodesG.appendChild(coreG);
+
+            // Helper: Render Parent Class Box (Supervised / Unsupervised)
+            const renderParentClass = (nodeId, cat, x, y, w, h, title1, title2, headerColor, borderColor) => {
+                const g = el('g', { class: 'mindmap-node', id: `node_${nodeId}`, 'data-id': nodeId, 'data-category': cat });
+                bindNodeEvents(g, nodeId);
+                g.appendChild(el('rect', {
+                    class: 'uml-card-frame', x, y, width: w, height: h, rx: 8,
+                    fill: '#ffffff', stroke: borderColor, 'stroke-width': '1.8', filter: 'url(#nodeShadow)'
+                }));
+                g.appendChild(el('path', {
+                    d: `M ${x} ${y + 8} Q ${x} ${y} ${x + 8} ${y} H ${x + w - 8} Q ${x + w} ${y} ${x + w} ${y + 8} V ${y + 46} H ${x} Z`,
+                    fill: headerColor
+                }));
+                g.appendChild(el('text', { x: x + w / 2, y: y + 20, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '13.5', 'font-weight': '800' }, title1));
+                g.appendChild(el('text', { x: x + w / 2, y: y + 38, 'text-anchor': 'middle', fill: '#f8fafc', 'font-size': '12', 'font-weight': '600' }, title2));
+                g.appendChild(el('line', { x1: x, y1: y + 46, x2: x + w, y2: y + 46, stroke: borderColor, 'stroke-width': '1.2' }));
+                nodesG.appendChild(g);
+            };
+
+            // Helper: Render UML Class with Clickable Item Rows
+            const renderClassWithRows = (nodeId, cat, x, y, w, headerLines, rows, headerColor, borderColor) => {
+                const headerH = headerLines.length > 1 ? 48 : 34;
+                const rowH = 26;
+                const totalH = headerH + rows.length * rowH + 10;
+
+                // Outer Card Frame (clickable for parent category)
+                const cardG = el('g', { class: 'mindmap-node', id: `node_${nodeId}`, 'data-id': nodeId, 'data-category': cat });
+                bindNodeEvents(cardG, nodeId);
+                cardG.appendChild(el('rect', {
+                    class: 'uml-card-frame', x, y, width: w, height: totalH, rx: 8,
+                    fill: '#ffffff', stroke: borderColor, 'stroke-width': '1.8', filter: 'url(#nodeShadow)'
+                }));
+                cardG.appendChild(el('path', {
+                    d: `M ${x} ${y + 8} Q ${x} ${y} ${x + 8} ${y} H ${x + w - 8} Q ${x + w} ${y} ${x + w} ${y + 8} V ${y + headerH} H ${x} Z`,
+                    fill: headerColor
+                }));
+                if (headerLines.length > 1) {
+                    cardG.appendChild(el('text', { x: x + w / 2, y: y + 20, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '13.5', 'font-weight': '800' }, headerLines[0]));
+                    cardG.appendChild(el('text', { x: x + w / 2, y: y + 39, 'text-anchor': 'middle', fill: '#f8fafc', 'font-size': '12', 'font-weight': '600' }, headerLines[1]));
+                } else {
+                    cardG.appendChild(el('text', { x: x + w / 2, y: y + 22, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '13.5', 'font-weight': '800' }, headerLines[0]));
+                }
+                nodesG.appendChild(cardG);
+
+                // Clickable Algorithm Rows
+                rows.forEach((row, idx) => {
+                    const ry = y + headerH + 5 + idx * rowH;
+                    const rowG = el('g', {
+                        class: 'mindmap-node uml-row', id: `node_${row.id}`,
+                        'data-id': row.id, 'data-category': cat
+                    });
+                    bindNodeEvents(rowG, row.id);
+                    rowG.appendChild(el('rect', {
+                        class: 'uml-row-bg', x: x + 4, y: ry, width: w - 8, height: rowH - 2, rx: 5
+                    }));
+                    rowG.appendChild(el('text', {
+                        x: x + 12, y: ry + 17, fill: '#1e293b', 'font-size': '12.5', 'font-weight': '600'
+                    }, row.label));
+                    nodesG.appendChild(rowG);
+                });
+            };
+
+            // Helper: Render Bottom Red <<interface>> Metric Card
+            const renderInterfaceCard = (nodeId, cat, x, y, w, title1, title2, rows) => {
+                const headerH = 54;
+                const rowH = 23;
+                const totalH = headerH + rows.length * rowH + 10;
+                const g = el('g', { class: 'mindmap-node', id: `node_${nodeId}`, 'data-id': nodeId, 'data-category': cat });
+                bindNodeEvents(g, nodeId);
+
+                g.appendChild(el('rect', {
+                    class: 'uml-card-frame', x, y, width: w, height: totalH, rx: 8,
+                    fill: '#ffffff', stroke: '#ef4444', 'stroke-width': '1.8', filter: 'url(#nodeShadow)'
+                }));
+                g.appendChild(el('path', {
+                    d: `M ${x} ${y + 8} Q ${x} ${y} ${x + 8} ${y} H ${x + w - 8} Q ${x + w} ${y} ${x + w} ${y + 8} V ${y + headerH} H ${x} Z`,
+                    fill: '#ef4444'
+                }));
+                g.appendChild(el('text', { x: x + w / 2, y: y + 16, 'text-anchor': 'middle', fill: '#fee2e2', 'font-size': '11', 'font-weight': '600' }, '«interface»'));
+                g.appendChild(el('text', { x: x + w / 2, y: y + 33, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': '13', 'font-weight': '800' }, title1));
+                g.appendChild(el('text', { x: x + w / 2, y: y + 48, 'text-anchor': 'middle', fill: '#fef2f2', 'font-size': '11.5', 'font-weight': '600' }, title2));
+
+                rows.forEach((txt, idx) => {
+                    const ry = y + headerH + 6 + idx * rowH;
+                    g.appendChild(el('text', {
+                        x: x + 10, y: ry + 15, fill: '#1e293b', 'font-size': '11.5', 'font-weight': '600'
+                    }, txt));
+                });
+                nodesG.appendChild(g);
+            };
+
+            // 4b. Render Supervised Learning Classes
+            renderParentClass('sup_main', 'supervised', 145, 195, 210, 64, '監督式學習', '(SupervisedLearning)', '#16a34a', '#15803d');
+            renderClassWithRows('sup_reg', 'supervised', 40, 302, 176, ['迴歸問題'], [
+                { id: 'sup_reg_linear', label: '+ 線性回歸' },
+                { id: 'sup_reg_ridge', label: '+ Ridge (L2)' },
+                { id: 'sup_reg_lasso', label: '+ Lasso (L1)' },
+                { id: 'sup_reg_elastic', label: '+ Elastic Net' }
+            ], '#22c55e', '#16a34a');
+            renderClassWithRows('sup_cls', 'supervised', 234, 302, 226, ['分類問題'], [
+                { id: 'sup_cls_log', label: '+ 邏輯斯回歸' },
+                { id: 'sup_cls_rf', label: '+ 決策樹 / 隨機森林' },
+                { id: 'sup_cls_gbdt', label: '+ 梯度提升樹 (GBDT)' },
+                { id: 'sup_cls_svm', label: '+ SVM 支持向量機' },
+                { id: 'sup_cls_knn', label: '+ K-近鄰 (KNN)' },
+                { id: 'sup_cls_nb', label: '+ 朴素貝氏' },
+                { id: 'sup_cls_lda', label: '+ LDA / QDA' }
+            ], '#22c55e', '#16a34a');
+
+            // 4c. Render Unsupervised Learning Classes
+            renderParentClass('unsup_main', 'unsupervised', 613, 195, 230, 64, '非監督式學習', '(UnsupervisedLearning)', '#0284c7', '#0369a1');
+            renderClassWithRows('unsup_cluster', 'unsupervised', 516, 302, 214, ['分群 / 聚類 (Clustering)'], [
+                { id: 'unsup_kmeans', label: '+ K-Means' },
+                { id: 'unsup_hier', label: '+ 階層式分群' },
+                { id: 'unsup_dbscan', label: '+ DBSCAN / HDBSCAN' },
+                { id: 'unsup_gmm', label: '+ GMM (高斯混合模型)' }
+            ], '#0ea5e9', '#0284c7');
+            renderClassWithRows('unsup_dim', 'unsupervised', 748, 302, 192, ['降維'], [
+                { id: 'unsup_pca', label: '+ PCA 主成分分析' },
+                { id: 'unsup_tsne', label: '+ t-SNE' },
+                { id: 'unsup_umap', label: '+ UMAP' }
+            ], '#0ea5e9', '#0284c7');
+
+            // 4d. Render Semi-Supervised Learning Class
+            renderClassWithRows('semi_main', 'semi', 1004, 200, 242, ['半監督式學習', '(SemiSupervisedLearning)'], [
+                { id: 'semi_self', label: '+ 自訓練' },
+                { id: 'semi_pseudo', label: '+ 偽標籤' },
+                { id: 'semi_co', label: '+ 協同訓練' },
+                { id: 'semi_prop', label: '+ 標籤傳播' },
+                { id: 'semi_consist', label: '+ 一致性正則化' }
+            ], '#9333ea', '#7e22ce');
+
+            // 4e. Render Reinforcement Learning Class
+            renderClassWithRows('rl_main', 'rl', 1318, 200, 254, ['強化學習', '(ReinforcementLearning)'], [
+                { id: 'rl_q', label: '+ Q-Learning' },
+                { id: 'rl_sarsa', label: '+ SARSA' },
+                { id: 'rl_pg', label: '+ Policy Gradient' },
+                { id: 'rl_ac', label: '+ Actor-Critic (A2C/A3C)' }
+            ], '#d97706', '#b45309');
+
+            // 4f. Render Bottom 6 Red <<interface>> Metric Cards
+            renderInterfaceCard('m_reg_1', 'supervised', 24, 695, 212, '迴歸評估指標', '(RegressionMetrics)', [
+                '+ MSE (均方誤差)',
+                '+ RMSE (均方根誤差)',
+                '+ MAE (平均絕對誤差)',
+                '+ R² (決定係數)',
+                '+ evaluate()'
+            ]);
+            renderInterfaceCard('m_cls_1', 'supervised', 254, 695, 242, '分類評估指標', '(ClassificationMetrics)', [
+                '+ Accuracy (準確率)',
+                '+ Precision (精準率)',
+                '+ Recall (召回率) / F1-Score',
+                '+ ROC-AUC',
+                '+ 混淆矩陣 (Confusion Matrix)',
+                '+ evaluate()'
+            ]);
+            renderInterfaceCard('m_clu_1', 'unsupervised', 514, 695, 224, '分群評估指標', '(ClusteringMetrics)', [
+                '+ Silhouette (輪廓係數)',
+                '+ DBI (戴維森堡丁指數)',
+                '+ Calinski-Harabasz 指數',
+                '+ ARI (調整蘭德指數)',
+                '+ evaluate()'
+            ]);
+            renderInterfaceCard('m_dim_1', 'unsupervised', 756, 695, 244, '降維評估指標', '(DimReductionMetrics)', [
+                '+ 解釋方差比 (Explained Variance)',
+                '+ 重構誤差 (Reconstruction Error)',
+                '+ 可信度 (Trustworthiness)',
+                '+ evaluate()'
+            ]);
+            renderInterfaceCard('m_semi_1', 'semi', 1018, 695, 258, '半監督評估指標', '(SemiSupervisedMetrics)', [
+                '+ 偽標籤準確率 (Pseudo-label Acc)',
+                '+ 測試集準確率 (Test Accuracy)',
+                '+ 標籤一致性 (Label Consistency)',
+                '+ evaluate()'
+            ]);
+            renderInterfaceCard('m_rl_1', 'rl', 1294, 695, 282, '強化學習評估指標', '(RLMetrics)', [
+                '+ 累積回報 (Cumulative Reward)',
+                '+ 平均回合回報 (Episode Return)',
+                '+ 成功率 (Success Rate)',
+                '+ 收斂速度 (Convergence Speed)',
+                '+ evaluate()'
+            ]);
+
             rootG.appendChild(nodesG);
         }
 
@@ -7236,48 +7445,25 @@
                 if (cat === 'semi' && b.classList.contains('semi')) b.classList.add('active');
             });
 
-            // Adjust opacity of boxes, lines and nodes
-            const boxes = ['bg_supervised', 'lbl_supervised', 'bg_unsupervised', 'lbl_unsupervised', 'bg_rl', 'lbl_rl', 'bg_semi', 'lbl_semi'];
-            const catMap = {
-                supervised: ['bg_supervised', 'lbl_supervised'],
-                unsupervised: ['bg_unsupervised', 'lbl_unsupervised'],
-                rl: ['bg_rl', 'lbl_rl'],
-                semi: ['bg_semi', 'lbl_semi']
-            };
-
-            // Nodes & Lines
+            // Nodes & UML Elements
             const nodes = document.querySelectorAll('.mindmap-node');
-            const lines = document.querySelectorAll('#mindmapLinksG line');
-
             nodes.forEach(n => {
                 const nodeCat = n.getAttribute('data-category');
-                if (cat === 'all' || nodeCat === 'all' || nodeCat === cat) {
-                    n.style.opacity = '1';
-                } else {
-                    n.style.opacity = '0.18';
-                }
+                n.style.opacity = (cat === 'all' || nodeCat === 'all' || nodeCat === cat) ? '1' : '0.16';
             });
 
-            lines.forEach(l => {
+            // Relationship Lines, Arrows & Badges
+            const linkEls = document.querySelectorAll('#mindmapLinksG [data-category]');
+            linkEls.forEach(l => {
                 const lineCat = l.getAttribute('data-category');
-                if (cat === 'all' || lineCat === cat) {
-                    l.style.opacity = '1';
-                } else {
-                    l.style.opacity = '0.15';
-                }
+                l.style.opacity = (cat === 'all' || lineCat === 'all' || lineCat === cat) ? '1' : '0.12';
             });
 
-            // Boxes opacity
-            boxes.forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                if (cat === 'all') {
-                    el.style.opacity = '1';
-                } else if (catMap[cat] && catMap[cat].includes(id)) {
-                    el.style.opacity = '1';
-                } else {
-                    el.style.opacity = '0.2';
-                }
+            // Package Boxes
+            const boxEls = document.querySelectorAll('#mindmapBoxesG [data-category]');
+            boxEls.forEach(b => {
+                const boxCat = b.getAttribute('data-category');
+                b.style.opacity = (cat === 'all' || boxCat === cat) ? '1' : '0.2';
             });
         }
 
